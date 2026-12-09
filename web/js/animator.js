@@ -1,5 +1,6 @@
 // Interactive Multi-Frame Pixel Art Animation Studio (xLights-inspired, ultra-intuitive)
 import { MiniGIFEncoder } from './gif-encoder.js';
+import { generateTemplate } from './templates.js';
 
 export class AnimationStudio {
   constructor(app) {
@@ -456,121 +457,17 @@ export class AnimationStudio {
 
   /* ---- Built-in Pixel Art Templates ---- */
   loadTemplate(name) {
-    const w = this.width, h = this.height;
-    const mk = () => this._emptyFrame(w, h);
-    const putScaled = (buf, grid, palette) => {
-      const gh = grid.length, gw = grid[0].length;
-      const sx = w / gw, sy = h / gh;
-      for (let y = 0; y < h; y++) {
-        const gy = Math.min(gh - 1, Math.floor(y / sy));
-        for (let x = 0; x < w; x++) {
-          const gx = Math.min(gw - 1, Math.floor(x / sx));
-          const ch = grid[gy][gx];
-          const col = palette[ch];
-          if (col) this._setPixelRaw(buf, x, y, col);
-        }
-      }
-    };
-
-    if (name === 'heart') {
-      const f1 = mk(), f2 = mk(), f3 = mk();
-      const big = [
-        '........',
-        '.RR..RR.',
-        'RRRRRRRR',
-        'RRRRRRRR',
-        '.RRRRRR.',
-        '..RRRR..',
-        '...RR...',
-        '........',
-      ];
-      const small = [
-        '........',
-        '........',
-        '..R..R..',
-        '.RRRRRR.',
-        '..RRRR..',
-        '...RR...',
-        '........',
-        '........',
-      ];
-      putScaled(f1, small, { R: [180, 15, 55] });
-      putScaled(f2, big, { R: [255, 25, 85] });
-      putScaled(f3, big, { R: [255, 110, 160] });
-      this.frames = [f1, f2, f3, f2];
-      document.getElementById('anim-name').value = 'Cœur Battant';
-      this.fps = 6;
-    } else if (name === 'invader') {
-      const f1 = mk(), f2 = mk();
-      const g1 = [
-        '..G.....G..',
-        '...G...G...',
-        '..GGGGGGG..',
-        '.GG.GGG.GG.',
-        'GGGGGGGGGGG',
-        'G.GGGGGGG.G',
-        'G.G.....G.G',
-        '...GG.GG...',
-      ];
-      const g2 = [
-        '..G.....G..',
-        'G..G...G..G',
-        'G.GGGGGGG.G',
-        'GGG.GGG.GGG',
-        'GGGGGGGGGGG',
-        '.GGGGGGGGG.',
-        '..G.....G..',
-        '.G.......G.',
-      ];
-      putScaled(f1, g1, { G: [34, 211, 238] });
-      putScaled(f2, g2, { G: [139, 92, 246] });
-      this.frames = [f1, f2];
-      document.getElementById('anim-name').value = 'Space Invader';
-      this.fps = 4;
-    } else if (name === 'star') {
-      const cols = [[250, 204, 21], [255, 255, 255], [6, 182, 212], [236, 72, 153]];
-      this.frames = cols.map((col, idx) => {
-        const f = mk();
-        const cx = Math.floor(w / 2), cy = Math.floor(h / 2);
-        const r = Math.max(2, Math.floor(Math.min(w, h) * (idx % 2 === 0 ? 0.42 : 0.28)));
-        this._drawLine(f, cx - r, cy, cx + r, cy, col, false);
-        this._drawLine(f, cx, cy - r, cx, cy + r, col, false);
-        const d = Math.round(r * 0.65);
-        this._drawLine(f, cx - d, cy - d, cx + d, cy + d, col, false);
-        this._drawLine(f, cx - d, cy + d, cx + d, cy - d, col, false);
-        return f;
-      });
-      document.getElementById('anim-name').value = 'Étoile Scintillante';
-      this.fps = 6;
-    } else if (name === 'eq') {
-      this.frames = Array.from({ length: 6 }, (_, fi) => {
-        const f = mk();
-        const bars = Math.min(8, w);
-        const bw = Math.max(1, Math.floor(w / bars));
-        for (let b = 0; b < bars; b++) {
-          const level = 0.25 + 0.7 * Math.abs(Math.sin(fi * 0.9 + b * 0.8));
-          const bh = Math.max(1, Math.round(level * h));
-          for (let y = h - bh; y < h; y++) {
-            const ratio = (h - y) / h;
-            const rgb = ratio > 0.75 ? [239, 68, 68] : ratio > 0.45 ? [245, 158, 11] : [34, 197, 94];
-            for (let x = b * bw; x < Math.min(w, (b + 1) * bw - (bw > 2 ? 1 : 0)); x++) {
-              this._setPixelRaw(f, x, y, rgb);
-            }
-          }
-        }
-        return f;
-      });
-      document.getElementById('anim-name').value = 'Égaliseur Néon';
-      this.fps = 10;
-    }
-
+    const tpl = generateTemplate(name, this.width, this.height);
+    this.frames = tpl.frames;
+    this.fps = tpl.fps;
     this.currentId = '';
     this.currentFrame = 0;
+    document.getElementById('anim-name').value = tpl.name;
     document.getElementById('anim-fps').value = this.fps;
     document.getElementById('val-anim-fps').textContent = `${this.fps} FPS`;
     this.renderEditor();
     this.renderTimeline();
-    this.app.toast('Modèle chargé dans le Studio !', 'ok');
+    this.app.toast(`Modèle "${tpl.name}" chargé (${tpl.frames.length} frames) !`, 'ok');
   }
 
   /* ---- Undo / Redo ---- */

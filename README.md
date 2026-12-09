@@ -68,10 +68,12 @@ docker run -d --name wled-studio \
 
 ### 🏠 Add-on Home Assistant (HAOS / Supervised + Ingress)
 
-1. Remplacez `OWNER` par votre nom d'utilisateur GitHub dans [repository.yaml](repository.yaml), [wled-studio/config.yaml](wled-studio/config.yaml) et [wled-studio/Dockerfile](wled-studio/Dockerfile).
-2. Dans **Home Assistant** : **Paramètres → Modules complémentaires → Boutique de modules complémentaires → Menu `⋮` → Dépôts**.
-3. Ajoutez l'URL de votre dépôt GitHub puis installez **WLED Studio**.
-4. Activez **Afficher dans la barre latérale** : l'interface complète s'ouvre directement dans Home Assistant (Web & App Companion) via **Ingress**, avec scan LAN et AudioSync UDP `11988` fonctionnels !
+[![Open your Home Assistant instance and show the add add-on repository dialog with a specific repository URL pre-filled.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Flycosasupositwar%2Fwled-studio)
+
+Ou manuellement :
+1. Dans **Home Assistant** : **Paramètres → Modules complémentaires → Boutique de modules complémentaires → Menu `⋮` → Dépôts**.
+2. Ajoutez l'URL : `https://github.com/lycosasupositwar/wled-studio` puis installez **WLED Studio**.
+3. Activez **Afficher dans la barre latérale** : l'interface complète s'ouvre directement dans Home Assistant (Web & App Companion) via **Ingress**, avec scan LAN et AudioSync UDP `11988` fonctionnels !
 
 > **Astuce :** Le workflow [.github/workflows/docker-publish.yml](.github/workflows/docker-publish.yml) compile automatiquement les images multi-architectures (`amd64`, `aarch64`, `armv7`) sur GHCR pour une installation en quelques secondes sur Raspberry Pi.
 

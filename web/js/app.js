@@ -45,7 +45,7 @@ class WLEDStudioApp {
 
   async loadConfig() {
     try {
-      const resp = await fetch('/api/config');
+      const resp = await fetch('api/config');
       this.config = await resp.json();
       const m = this.config.matrix;
       this.pipeline.setSize(m.width, m.height);
@@ -76,7 +76,7 @@ class WLEDStudioApp {
       gamma: Math.max(1.0, Math.min(3.0, Number(document.getElementById('matrix-gamma').value) || 2.2)),
       brightness: Number(document.getElementById('master-brightness').value) / 100,
     };
-    await fetch('/api/matrix', {
+    await fetch('api/matrix', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(m),
@@ -89,11 +89,12 @@ class WLEDStudioApp {
     this.devices.render();
   }
 
-  /* ---- WebSocket Binary Streaming ---- */
+  /* ---- WebSocket Binary Streaming (Ingress-safe relative path) ---- */
   startStream() {
     if (this.streaming) return;
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${proto}//${location.host}/ws/stream?source=${encodeURIComponent(this.sources.activeType)}`;
+    const basePath = location.pathname.endsWith('/') ? location.pathname : location.pathname.replace(/[^/]*$/, '');
+    const wsUrl = `${proto}//${location.host}${basePath}ws/stream?source=${encodeURIComponent(this.sources.activeType)}`;
     this.ws = new WebSocket(wsUrl);
     this.ws.binaryType = 'arraybuffer';
 
@@ -191,7 +192,7 @@ class WLEDStudioApp {
     });
     document.getElementById('btn-blackout').addEventListener('click', async () => {
       this.stopStream();
-      await fetch('/api/blackout', { method: 'POST' });
+      await fetch('api/blackout', { method: 'POST' });
       this.toast('Blackout envoyé à tous les contrôleurs', 'ok');
     });
 
@@ -318,7 +319,7 @@ class WLEDStudioApp {
       });
     });
     document.getElementById('btn-stop-server-fx').addEventListener('click', async () => {
-      await fetch('/api/effect/stop', { method: 'POST' });
+      await fetch('api/effect/stop', { method: 'POST' });
       document.querySelectorAll('#server-fx-grid .fx-tile').forEach((t) => t.classList.remove('active'));
       this.toast('Effet serveur arrêté', 'ok');
     });
@@ -420,7 +421,7 @@ class WLEDStudioApp {
       try {
         const text = await file.text();
         const parsed = JSON.parse(text);
-        await fetch('/api/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(parsed) });
+        await fetch('api/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(parsed) });
         await this.loadConfig();
         this.toast('Configuration importée avec succès', 'ok');
       } catch {
@@ -493,7 +494,7 @@ class WLEDStudioApp {
       color1: document.getElementById('fx-color1').value,
       color2: document.getElementById('fx-color2').value,
     };
-    await fetch('/api/effect/start', {
+    await fetch('api/effect/start', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ effect, params }),
@@ -514,7 +515,7 @@ class WLEDStudioApp {
     this.stopStream();
     this.wledAudioActive = true;
     const mode = this.sources.audioMode || 'bars';
-    await fetch('/api/effect/start', {
+    await fetch('api/effect/start', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -529,7 +530,7 @@ class WLEDStudioApp {
 
   async _pollStats() {
     try {
-      const resp = await fetch('/api/stats');
+      const resp = await fetch('api/stats');
       const data = await resp.json();
       const s = data.stream;
       const srv = data.server;
@@ -561,7 +562,7 @@ class WLEDStudioApp {
 
   async _loadNetworkQR() {
     try {
-      const resp = await fetch('/api/network');
+      const resp = await fetch('api/network');
       const net = await resp.json();
       const ips = net.ips && net.ips.length ? net.ips : [location.hostname];
       const primaryUrl = `${location.protocol}//${ips[0]}:${net.port || location.port || 8090}`;
@@ -579,8 +580,9 @@ class WLEDStudioApp {
   }
 
   _initPWA() {
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    // Skip Service Worker when running inside Home Assistant Ingress proxy
+    if ('serviceWorker' in navigator && !location.pathname.includes('/hassio_ingress/')) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
     }
     let deferredPrompt = null;
     const installBtn = document.getElementById('btn-install-pwa');

@@ -626,7 +626,7 @@ export class AnimationStudio {
   /* ---- Server Persistence & Autonomous Playback ---- */
   async loadLibrary() {
     try {
-      const resp = await fetch('/api/animations');
+      const resp = await fetch('api/animations');
       this.savedAnimations = await resp.json();
       this.renderLibrary();
     } catch {}
@@ -660,7 +660,7 @@ export class AnimationStudio {
     if (!anim) return;
     if (libAct === 'play-server') {
       this.app.stopStream();
-      await fetch(`/api/animation/play/${encodeURIComponent(id)}`, { method: 'POST' });
+      await fetch(`api/animation/play/${encodeURIComponent(id)}`, { method: 'POST' });
       this.app.toast(`Animation "${anim.name}" lancée en mode serveur autonome !`, 'ok');
     } else if (libAct === 'edit') {
       this.currentId = anim.id;
@@ -678,7 +678,7 @@ export class AnimationStudio {
       this.renderTimeline();
       this.app.toast(`Animation "${anim.name}" chargée dans l’éditeur`, 'ok');
     } else if (libAct === 'delete') {
-      await fetch(`/api/animations/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      await fetch(`api/animations/${encodeURIComponent(id)}`, { method: 'DELETE' });
       await this.loadLibrary();
       this.app.toast('Animation supprimée', 'ok');
     }
@@ -694,7 +694,7 @@ export class AnimationStudio {
       fps: this.fps,
       frames: this.frames.map((f) => uint8ToBase64(f)),
     };
-    const resp = await fetch('/api/animations', {
+    const resp = await fetch('api/animations', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"log"
@@ -9,6 +10,8 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -24,6 +27,11 @@ import (
 const appVersion = "1.0.0"
 
 func main() {
+	defaultData := "./data"
+	if d := os.Getenv("DATA_DIR"); d != "" {
+		defaultData = d
+	}
+
 	defaultAddr := ":8090"
 	if p := os.Getenv("PORT"); p != "" {
 		if !strings.HasPrefix(p, ":") {
@@ -31,9 +39,14 @@ func main() {
 		}
 		defaultAddr = p
 	}
-	defaultData := "./data"
-	if d := os.Getenv("DATA_DIR"); d != "" {
-		defaultData = d
+	// Support Home Assistant Add-on /data/options.json port override
+	if raw, err := os.ReadFile(filepath.Join(defaultData, "options.json")); err == nil {
+		var haOpts struct {
+			Port int `json:"port"`
+		}
+		if json.Unmarshal(raw, &haOpts) == nil && haOpts.Port > 0 && haOpts.Port <= 65535 {
+			defaultAddr = ":" + strconv.Itoa(haOpts.Port)
+		}
 	}
 
 	addr := flag.String("addr", defaultAddr, "HTTP listen address (e.g. :8090)")

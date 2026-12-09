@@ -5,6 +5,7 @@
 <br />
 
 [![Docker Size](https://img.shields.io/badge/Docker-~8%20Mo%20(scratch)-2496ED?style=for-the-badge&logo=docker&logoColor=white)](#-démarrage-rapide)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Add--on%20%2B%20Ingress-18BCF2?style=for-the-badge&logo=homeassistant&logoColor=white)](#-add-on-home-assistant-haos--supervised--ingress)
 [![Go](https://img.shields.io/badge/Go-1.23%20Zero--Dep-00ADD8?style=for-the-badge&logo=go&logoColor=white)](#-architecture)
 [![Protocols](https://img.shields.io/badge/DDP%20%7C%20Art--Net%20%7C%20E1.31-8B5CF6?style=for-the-badge)](#-protocoles-supportés)
 [![PWA Ready](https://img.shields.io/badge/Mobile%20PWA-iOS%20%26%20Android-10B981?style=for-the-badge&logo=pwa&logoColor=white)](#-application-mobile-pwa--qr-code)
@@ -34,9 +35,10 @@
 | :--- | :--- |
 | 🖥️ **Capture & Médias** | Capture d'**écran / fenêtre / onglet**, **vidéos locales** (MP4, WebM, MOV), **GIFs & WebP animés** (décodage multi-frames natif), **images** (PNG, JPG, WebP) avec recadrage, zoom, luminosité, contraste, saturation et gamma. |
 | 📷 **Caméra PC & Mobile** | Transformez votre webcam ou votre smartphone (caméra avant/arrière) en source vidéo temps réel vers votre matrice LED. |
-| 🎨 **Studio d'Animation Pixel Art** | Éditeur multi-frames intuitif (façon *xLights* simplifié) : pinceau, gomme, pot de peinture, pipette, formes, **miroir H/V**, **pelure d'oignon**, décalage de pixels, générateurs *Auto-Défilement* / *Auto-Pulsation*, modèles intégrés, **export GIF** et **lecture autonome serveur**. |
+| 🎨 **Studio d'Animation Pixel Art** | Éditeur multi-frames intuitif (façon *xLights* simplifié) : pinceau, gomme, pot de peinture, pipette, formes, **miroir H/V**, **pelure d'oignon**, décalage de pixels, générateurs *Auto-Défilement* / *Auto-Pulsation*, **16 scènes animées prêtes à l'emploi**, **export GIF** et **lecture autonome serveur**. |
 | 💬 **Texte Défilant & Horloge** | Messages multi-lignes ou défilants avec jetons dynamiques `{TIME}` et `{DATE}`, choix de police, couleurs, fond transparent / bandeau / plein et bouton **Diffuser en 1 clic**. |
-| 🎵 **Visualiseur Audio FFT** | Analyse spectrale temps réel 60 FPS avec 4 modes (*Barres*, *Miroir*, *Onde Radiale*, *VU-Mètre Plasma*). |
+| 🎵 **Visualiseur Audio FFT & Micro WLED** | Compatible **Micro WLED AudioSync (UDP 11988, mode autonome serveur)** et **Micro PC / Mobile**, avec 4 modes (*Barres*, *Miroir*, *Onde Radiale*, *VU-Mètre Plasma*). |
+| 🏠 **Home Assistant Add-on + Ingress** | Installable directement dans **Home Assistant OS** avec ouverture dans la barre latérale (**Ingress**), `host_network` et backups automatiques `/data`. |
 | 🔁 **Playlist & Effets Autonomes** | Enchaînez automatiquement effets, textes et animations ; lancez des effets (*Plasma, Feu, Arc-en-Ciel, Matrix, Strobe, Mire*) ou vos animations **directement sur le serveur** (continue de tourner navigateur fermé). |
 | 🧩 **Mur Multi-Matrices WLED** | Combinez plusieurs contrôleurs WLED en un seul écran virtuel (`offsetX/Y`, rotation `0/90/180/270°`, miroir H/V, câblage serpentin horizontal/vertical, ordre `RGB/GRB/...`). |
 | 🔍 **Découverte LAN & Contrôle** | Scan automatique des contrôleurs WLED sur le réseau local, détection des dimensions 2D (`/json/info`), contrôle Power ON/OFF et **QR Code** d'accès mobile immédiat. |
@@ -63,6 +65,15 @@ docker run -d --name wled-studio \
 ```
 
 > Ouvrez ensuite **`http://localhost:8090`** (ou `http://<IP-DU-SERVEUR>:8090` depuis un smartphone).
+
+### 🏠 Add-on Home Assistant (HAOS / Supervised + Ingress)
+
+1. Remplacez `OWNER` par votre nom d'utilisateur GitHub dans [repository.yaml](repository.yaml), [wled-studio/config.yaml](wled-studio/config.yaml) et [wled-studio/Dockerfile](wled-studio/Dockerfile).
+2. Dans **Home Assistant** : **Paramètres → Modules complémentaires → Boutique de modules complémentaires → Menu `⋮` → Dépôts**.
+3. Ajoutez l'URL de votre dépôt GitHub puis installez **WLED Studio**.
+4. Activez **Afficher dans la barre latérale** : l'interface complète s'ouvre directement dans Home Assistant (Web & App Companion) via **Ingress**, avec scan LAN et AudioSync UDP `11988` fonctionnels !
+
+> **Astuce :** Le workflow [.github/workflows/docker-publish.yml](.github/workflows/docker-publish.yml) compile automatiquement les images multi-architectures (`amd64`, `aarch64`, `armv7`) sur GHCR pour une installation en quelques secondes sur Raspberry Pi.
 
 ### 🐧 Linux Natif & Raspberry Pi
 
@@ -95,7 +106,7 @@ L'onglet **Studio Animation** permet de créer des animations complètes pour ma
 
 - **Outils** : Pinceau (1/2/3 px), Gomme, Pot de peinture, Pipette, Ligne, Rectangle, Cercle, Annuler / Rétablir (30 étapes).
 - **Aides créatives** : **Pelure d'oignon** (*Onion Skin*) pour voir la frame précédente, **Symétrie Miroir H/V** en temps réel, boutons de décalage `← ↑ ↓ →` avec bouclage.
-- **Générateurs en 1 clic** : *Auto-Défilement*, *Auto-Pulsation*, et modèles prêts à l'emploi (❤️ *Cœur battant*, 👾 *Space Invader*, ⭐ *Étoile*, 📊 *Égaliseur*).
+- **16 modèles prêts à l'emploi** : 🎅 *Traîneau du Père Noël*, 🎄 *Sapin de Noël*, ⛄ *Bonhomme de Neige*, 🎃 *Citrouille Halloween*, 🎆 *Feu d'Artifice*, 🌅 *Synthwave Rétro*, ⛈️ *Orage & Éclairs*, 🔥 *Feu de Camp*, 🚀 *Fusée Spatiale*, 🛸 *OVNI*, 🟡 *Pac-Man*, 🦕 *Dino Runner*, 🌈 *Nyan Cat*, 🐠 *Aquarium*, ❤️ *Cœur Battant*, 👾 *Space Invader*.
 - **Sauvegarde & Mode Autonome** : cliquez sur **Sauvegarder** puis sur **▶ Autonome** dans la bibliothèque — votre animation Pixel Art tourne alors directement depuis le conteneur Docker/Linux même si vous éteignez votre PC ou téléphone !
 
 ---

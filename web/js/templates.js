@@ -564,6 +564,523 @@ function genInvader(w, h) {
   return { name: 'Space Invader', fps: 8, frames };
 }
 
+/* ==================== 9. HALLOWEEN PUMPKIN & BAT (28 frames) ==================== */
+function genHalloween(w, h) {
+  const frameCount = 28;
+  const frames = [];
+  const batA = [
+    'P.....P',
+    'PP.P.PP',
+    '.PPPPP.',
+    '..P.P..',
+  ];
+  const batB = [
+    '..P.P..',
+    '.PPPPP.',
+    'PP...PP',
+    'P.....P',
+  ];
+  const cx = Math.floor(w / 2);
+  const cy = Math.floor(h * 0.62);
+  const rx = Math.max(4, Math.floor(w * 0.30));
+  const ry = Math.max(3, Math.floor(h * 0.28));
+
+  for (let f = 0; f < frameCount; f++) {
+    const buf = mkFrame(w, h);
+    // Spooky purple-black night sky
+    for (let y = 0; y < h; y++) {
+      const k = y / Math.max(1, h - 1);
+      for (let x = 0; x < w; x++) {
+        setPx(buf, w, h, x, y, Math.round(18 + k * 24), 4, Math.round(30 + k * 14));
+      }
+    }
+
+    // Full spooky pale moon top-left
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        if (dx * dx + dy * dy <= 5) setPx(buf, w, h, 4 + dx, 4 + dy, 255, 240, 180);
+      }
+    }
+
+    // Flying bat across upper sky
+    const bx = Math.round(-7 + (f / frameCount) * (w + 12));
+    const by = 2 + Math.round(Math.sin(f * 0.5) * 1.5);
+    drawSprite(buf, w, h, f % 2 === 0 ? batA : batB, { P: [15, 10, 25] }, bx, by);
+
+    // Pumpkin body
+    for (let y = cy - ry; y <= cy + ry; y++) {
+      for (let x = cx - rx; x <= cx + rx; x++) {
+        const nx = (x - cx) / rx;
+        const ny = (y - cy) / ry;
+        if (nx * nx + ny * ny <= 1.0) {
+          const rib = Math.abs(Math.sin(nx * Math.PI * 2.5));
+          setPx(buf, w, h, x, y, Math.round(215 + rib * 40), Math.round(85 + rib * 30), 8);
+        }
+      }
+    }
+    // Green stem
+    setPx(buf, w, h, cx, cy - ry - 1, 34, 150, 50);
+    setPx(buf, w, h, cx + 1, cy - ry - 2, 24, 120, 40);
+
+    // Flickering candle-lit eyes & jagged mouth
+    const flicker = 0.72 + 0.28 * Math.sin(f * 1.3) * Math.cos(f * 0.7);
+    const gr = Math.round(255 * flicker);
+    const gg = Math.round(220 * flicker);
+    const gb = Math.round(40 * flicker);
+    const eyeOffX = Math.max(2, Math.floor(rx * 0.42));
+    const eyeY = cy - Math.max(1, Math.floor(ry * 0.25));
+    // Triangular glowing eyes
+    for (const ex of [cx - eyeOffX, cx + eyeOffX]) {
+      setPx(buf, w, h, ex, eyeY - 1, gr, gg, gb);
+      setPx(buf, w, h, ex - 1, eyeY, gr, gg, gb);
+      setPx(buf, w, h, ex, eyeY, gr, gg, gb);
+      setPx(buf, w, h, ex + 1, eyeY, gr, gg, gb);
+    }
+    // Jagged smile
+    const mouthY = cy + Math.max(1, Math.floor(ry * 0.35));
+    for (let dx = -eyeOffX; dx <= eyeOffX; dx++) {
+      const zig = Math.abs(dx) % 2 === 0 ? 0 : -1;
+      setPx(buf, w, h, cx + dx, mouthY + zig, gr, gg, gb);
+    }
+
+    frames.push(buf);
+  }
+  return { name: 'Citrouille Halloween', fps: 10, frames };
+}
+
+/* ==================== 10. WAVING SNOWMAN (24 frames) ==================== */
+function genSnowman(w, h) {
+  const frameCount = 24;
+  const frames = [];
+  const cx = Math.floor(w / 2);
+  const snow = Array.from({ length: 16 }, (_, i) => ({ x: (i * 13 + 1) % w, y: (i * 9) % h }));
+
+  for (let f = 0; f < frameCount; f++) {
+    const buf = mkFrame(w, h);
+    // Crisp winter blue sky
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) setPx(buf, w, h, x, y, 8, 20, 48);
+    }
+    // Snow ground
+    for (let y = h - 2; y < h; y++) {
+      for (let x = 0; x < w; x++) setPx(buf, w, h, x, y, 225, 240, 255);
+    }
+
+    // Bottom snowball
+    const bR = Math.max(3, Math.floor(h * 0.20));
+    const bY = h - 2 - bR;
+    for (let dy = -bR; dy <= bR; dy++) {
+      for (let dx = -bR; dx <= bR; dx++) {
+        if (dx * dx + dy * dy <= bR * bR) setPx(buf, w, h, cx + dx, bY + dy, 235, 245, 255);
+      }
+    }
+    // Coal buttons
+    setPx(buf, w, h, cx, bY - 1, 20, 25, 35);
+    setPx(buf, w, h, cx, bY + 1, 20, 25, 35);
+
+    // Head snowball
+    const hR = Math.max(2, Math.floor(h * 0.14));
+    const hY = bY - bR - hR + 1;
+    for (let dy = -hR; dy <= hR; dy++) {
+      for (let dx = -hR; dx <= hR; dx++) {
+        if (dx * dx + dy * dy <= hR * hR) setPx(buf, w, h, cx + dx, hY + dy, 245, 250, 255);
+      }
+    }
+    // Red scarf
+    for (let dx = -hR; dx <= hR; dx++) setPx(buf, w, h, cx + dx, hY + hR, 235, 30, 50);
+    setPx(buf, w, h, cx + hR - 1, hY + hR + 1, 235, 30, 50);
+    setPx(buf, w, h, cx + hR - 1, hY + hR + 2, 200, 20, 40);
+
+    // Eyes & carrot nose
+    setPx(buf, w, h, cx - 1, hY - 1, 15, 20, 30);
+    setPx(buf, w, h, cx + 1, hY - 1, 15, 20, 30);
+    setPx(buf, w, h, cx, hY, 249, 115, 22);
+    setPx(buf, w, h, cx + 1, hY, 249, 115, 22);
+
+    // Top hat
+    const hatY = hY - hR;
+    for (let dx = -hR - 1; dx <= hR + 1; dx++) setPx(buf, w, h, cx + dx, hatY, 20, 22, 30);
+    for (let dy = 1; dy <= 3; dy++) {
+      for (let dx = -hR + 1; dx <= hR - 1; dx++) {
+        setPx(buf, w, h, cx + dx, hatY - dy, dy === 1 ? 225 : 25, dy === 1 ? 30 : 28, dy === 1 ? 50 : 38);
+      }
+    }
+
+    // Waving stick arms
+    const wave = Math.round(Math.sin(f * 0.55) * 2);
+    for (let i = 1; i <= 4; i++) {
+      setPx(buf, w, h, cx - bR - i + 1, bY - 1 - Math.round((i * wave) / 4), 130, 78, 35);
+      setPx(buf, w, h, cx + bR + i - 1, bY - 1 + Math.round((i * wave) / 4), 130, 78, 35);
+    }
+
+    // Falling snow
+    for (const s of snow) {
+      const sy = (s.y + f) % h;
+      blendPx(buf, w, h, s.x, sy, 255, 255, 255, 0.7);
+    }
+    frames.push(buf);
+  }
+  return { name: 'Bonhomme de Neige', fps: 8, frames };
+}
+
+/* ==================== 11. SYNTHWAVE RETRO SUNSET (28 frames) ==================== */
+function genSynthwave(w, h) {
+  const frameCount = 28;
+  const frames = [];
+  const horizon = Math.floor(h * 0.56);
+  const cx = (w - 1) / 2;
+  const sunR = Math.max(4, Math.min(w, h) * 0.30);
+
+  for (let f = 0; f < frameCount; f++) {
+    const buf = mkFrame(w, h);
+    const scroll = f / frameCount;
+
+    // Sky gradient (deep indigo -> violet -> hot pink at horizon)
+    for (let y = 0; y < horizon; y++) {
+      const k = y / Math.max(1, horizon - 1);
+      const r = Math.round(14 + k * 110);
+      const g = Math.round(6 + k * 14);
+      const b = Math.round(48 + k * 75);
+      for (let x = 0; x < w; x++) setPx(buf, w, h, x, y, r, g, b);
+    }
+
+    // Striped retro sun
+    for (let y = 0; y < horizon; y++) {
+      for (let x = 0; x < w; x++) {
+        const dx = x - cx;
+        const dy = y - (horizon - sunR * 0.55);
+        if (dx * dx + dy * dy <= sunR * sunR) {
+          // Horizontal scanline cutouts in lower half of sun
+          if (y > horizon - sunR * 0.45 && (y + Math.floor(f / 7)) % 3 === 0) continue;
+          const sy = (y - (horizon - sunR * 1.55)) / (sunR * 1.8);
+          const r = 255;
+          const g = Math.max(20, Math.min(230, Math.round(230 - sy * 185)));
+          const b = Math.max(10, Math.min(180, Math.round(40 + sy * 120)));
+          setPx(buf, w, h, x, y, r, g, b);
+        }
+      }
+    }
+
+    // Neon perspective grid below horizon
+    for (let y = horizon; y < h; y++) {
+      const dy = (y - horizon + 1) / Math.max(1, h - horizon);
+      for (let x = 0; x < w; x++) {
+        setPx(buf, w, h, x, y, 12, 5, 28);
+      }
+      // Scrolling horizontal grid lines
+      const z = (1.5 / dy + scroll * 2.0) % 1.0;
+      const isHLine = z < 0.14;
+      for (let x = 0; x < w; x++) {
+        const px = ((x - cx) / Math.max(0.25, dy)) * 0.25;
+        const gx = Math.abs((px % 1 + 1) % 1 - 0.5);
+        const isVLine = gx < 0.08;
+        if (isHLine || isVLine) {
+          const glow = 0.45 + 0.55 * dy;
+          setPx(buf, w, h, x, y, Math.round(30 * glow), Math.round(220 * glow), Math.round(255 * glow));
+        }
+      }
+    }
+    // Bright magenta horizon line
+    for (let x = 0; x < w; x++) setPx(buf, w, h, x, horizon, 244, 63, 180);
+
+    frames.push(buf);
+  }
+  return { name: 'Synthwave Rétro', fps: 12, frames };
+}
+
+/* ==================== 12. THUNDERSTORM & LIGHTNING (30 frames) ==================== */
+function genStorm(w, h) {
+  const frameCount = 30;
+  const frames = [];
+  const drops = Array.from({ length: 22 }, (_, i) => ({
+    x: (i * 11 + 3) % w,
+    y: (i * 7) % h,
+  }));
+  const boltFrames = new Set([6, 7, 19, 20, 21]);
+
+  for (let f = 0; f < frameCount; f++) {
+    const buf = mkFrame(w, h);
+    const flash = boltFrames.has(f);
+    const bgR = flash ? 35 : 5;
+    const bgG = flash ? 45 : 8;
+    const bgB = flash ? 75 : 22;
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) setPx(buf, w, h, x, y, bgR, bgG, bgB);
+    }
+
+    // Dark storm clouds at top
+    const cloudH = Math.max(3, Math.floor(h * 0.25));
+    for (let y = 0; y < cloudH; y++) {
+      for (let x = 0; x < w; x++) {
+        const puff = Math.sin((x + f * 0.4) * 0.55) * 1.4;
+        if (y < cloudH - 1 + puff) {
+          const c = flash ? 120 : 38 + (cloudH - y) * 6;
+          setPx(buf, w, h, x, y, c, c + 5, c + 18);
+        }
+      }
+    }
+
+    // Slanted rain streaks
+    for (const d of drops) {
+      const ry = (d.y + f * 2) % h;
+      const rx = ((d.x - f) % w + w) % w;
+      if (ry >= cloudH) {
+        blendPx(buf, w, h, rx, ry, 100, 175, 255, 0.75);
+        blendPx(buf, w, h, (rx + 1) % w, Math.max(cloudH, ry - 1), 60, 110, 200, 0.4);
+      }
+    }
+
+    // Zigzag lightning bolt
+    if (flash) {
+      let lx = f < 14 ? Math.floor(w * 0.35) : Math.floor(w * 0.68);
+      for (let y = cloudH - 1; y < h; y++) {
+        setPx(buf, w, h, lx, y, 255, 255, 255);
+        blendPx(buf, w, h, lx - 1, y, 140, 210, 255, 0.7);
+        blendPx(buf, w, h, lx + 1, y, 140, 210, 255, 0.7);
+        lx += ((y + f) % 3 === 0 ? 1 : (y % 2 === 0 ? -1 : 0));
+      }
+    }
+    frames.push(buf);
+  }
+  return { name: 'Orage & Éclairs', fps: 14, frames };
+}
+
+/* ==================== 13. DINO RUNNER JUMP (32 frames) ==================== */
+function genDinoRunner(w, h) {
+  const frameCount = 32;
+  const frames = [];
+  const dinoA = [
+    '...GGGG',
+    '...GWG.',
+    '...GGGG',
+    'G..GGG.',
+    'GGGGGG.',
+    '.GGGG..',
+    '..G..G.',
+  ];
+  const dinoB = [
+    '...GGGG',
+    '...GWG.',
+    '...GGGG',
+    'G..GGG.',
+    'GGGGGG.',
+    '.GGGG..',
+    '.G..G..',
+  ];
+  const cactus = [
+    '..C..',
+    'C.C.C',
+    'CCC.C',
+    '..CCC',
+    '..C..',
+  ];
+  const pal = {
+    G: [52, 211, 153],
+    W: [255, 255, 255],
+    C: [34, 197, 94],
+  };
+
+  const groundY = h - 2;
+  const dinoX = Math.max(2, Math.floor(w * 0.16));
+
+  for (let f = 0; f < frameCount; f++) {
+    const buf = mkFrame(w, h);
+    // Warm desert sky
+    for (let y = 0; y < groundY; y++) {
+      for (let x = 0; x < w; x++) setPx(buf, w, h, x, y, 12, 16, 28);
+    }
+    // Desert sand ground with moving pebbles
+    for (let x = 0; x < w; x++) {
+      setPx(buf, w, h, x, groundY, 217, 175, 98);
+      setPx(buf, w, h, x, groundY + 1, 160, 120, 62);
+      if ((x + f) % 6 === 0) setPx(buf, w, h, x, groundY + 1, 120, 88, 42);
+    }
+
+    // Cactus approaching from right to left
+    const cacX = Math.round(w + 2 - (f / frameCount) * (w + 10));
+    drawSprite(buf, w, h, cactus, pal, cacX, groundY - 5);
+
+    // Dino jumps smoothly when cactus is near!
+    const dist = cacX - (dinoX + 3);
+    let jumpH = 0;
+    if (dist > -6 && dist < 8) {
+      const phase = (8 - dist) / 14; // 0..1
+      jumpH = Math.round(Math.sin(phase * Math.PI) * Math.max(6, h * 0.34));
+    }
+    const dinoY = groundY - 7 - jumpH;
+    drawSprite(buf, w, h, f % 2 === 0 ? dinoA : dinoB, pal, dinoX, dinoY);
+
+    frames.push(buf);
+  }
+  return { name: 'Dino Runner', fps: 12, frames };
+}
+
+/* ==================== 14. STARRY CAMPFIRE (24 frames) ==================== */
+function genCampfire(w, h) {
+  const frameCount = 24;
+  const frames = [];
+  const cx = Math.floor(w / 2);
+  const stars = Array.from({ length: 12 }, (_, i) => ({ x: (i * 17 + 2) % w, y: (i * 5 + 1) % Math.max(3, Math.floor(h * 0.45)) }));
+
+  for (let f = 0; f < frameCount; f++) {
+    const buf = mkFrame(w, h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) setPx(buf, w, h, x, y, 4, 6, 16);
+    }
+    // Stars
+    for (let i = 0; i < stars.length; i++) {
+      const tw = 0.4 + 0.6 * Math.sin(f * 0.5 + i);
+      blendPx(buf, w, h, stars[i].x, stars[i].y, 230, 240, 255, tw);
+    }
+    // Ground
+    for (let x = 0; x < w; x++) setPx(buf, w, h, x, h - 1, 22, 34, 24);
+    // Crossed wooden logs
+    for (let dx = -4; dx <= 4; dx++) {
+      setPx(buf, w, h, cx + dx, h - 2, 125, 70, 30);
+      if (Math.abs(dx) <= 3) setPx(buf, w, h, cx + dx, h - 3, 95, 50, 22);
+    }
+    // Layered dancing flame
+    const flameH = Math.max(5, Math.floor(h * 0.42));
+    for (let dy = 0; dy < flameH; dy++) {
+      const k = dy / flameH;
+      const sway = Math.round(Math.sin(f * 0.65 + dy * 0.6) * (1 + k));
+      const halfW = Math.max(0, Math.round((1 - k) * Math.max(3, w * 0.14)));
+      for (let dx = -halfW; dx <= halfW; dx++) {
+        const y = h - 3 - dy;
+        const inner = Math.abs(dx) <= halfW * 0.45 && k < 0.65;
+        if (inner) setPx(buf, w, h, cx + dx + sway, y, 255, 240, 120);
+        else if (k < 0.55) setPx(buf, w, h, cx + dx + sway, y, 255, 130, 15);
+        else setPx(buf, w, h, cx + dx + sway, y, 220, 40, 10);
+      }
+    }
+    // Floating embers rising into the sky
+    for (let e = 0; e < 4; e++) {
+      const ey = h - 5 - ((f + e * 6) % Math.max(5, Math.floor(h * 0.7)));
+      const ex = cx + Math.round(Math.sin(f * 0.4 + e * 2.1) * 3);
+      blendPx(buf, w, h, ex, ey, 255, 180, 50, 0.85);
+    }
+    frames.push(buf);
+  }
+  return { name: 'Feu de Camp', fps: 10, frames };
+}
+
+/* ==================== 15. NYAN RAINBOW CAT (28 frames) ==================== */
+function genNyanCat(w, h) {
+  const frameCount = 28;
+  const frames = [];
+  const catSpr = [
+    '.PPPPPP..G.G',
+    'PPKPKPP.GGGG',
+    'PPPPPPP.GWGW',
+    'PPKPPKP.GGGG',
+    '.PPPPPP..GG.',
+    '.G..G....G.G',
+  ];
+  const pal = {
+    P: [244, 114, 182],
+    K: [236, 72, 153],
+    G: [148, 163, 184],
+    W: [255, 255, 255],
+  };
+  const rainbowCols = [
+    [239, 68, 68], [249, 115, 22], [250, 204, 21],
+    [34, 197, 94], [56, 189, 248], [139, 92, 246],
+  ];
+
+  const catX = Math.max(4, Math.floor(w * 0.48));
+  const cy = Math.max(2, Math.floor((h - 6) / 2));
+
+  for (let f = 0; f < frameCount; f++) {
+    const buf = mkFrame(w, h);
+    // Deep blue space
+    for (let i = 0; i < w * h; i++) {
+      buf[i * 3] = 8; buf[i * 3 + 1] = 18; buf[i * 3 + 2] = 54;
+    }
+    // Fast stars
+    for (let s = 0; s < 14; s++) {
+      const sx = (((s * 13) - f * 2) % w + w) % w;
+      const sy = (s * 7 + 1) % h;
+      setPx(buf, w, h, sx, sy, 240, 248, 255);
+    }
+    // Wavy 6-band rainbow trail behind cat
+    for (let x = 0; x <= catX + 1; x++) {
+      const wave = Math.round(Math.sin((x - f * 1.4) * 0.55));
+      for (let b = 0; b < 6; b++) {
+        const c = rainbowCols[b];
+        setPx(buf, w, h, x, cy + b + wave, c[0], c[1], c[2]);
+      }
+    }
+    // Cat bobbing slightly
+    const bob = f % 4 < 2 ? 0 : 1;
+    drawSprite(buf, w, h, catSpr, pal, catX, cy + bob);
+    frames.push(buf);
+  }
+  return { name: 'Nyan Arc-en-Ciel', fps: 12, frames };
+}
+
+/* ==================== 16. UFO TRACTOR BEAM (32 frames) ==================== */
+function genUFO(w, h) {
+  const frameCount = 32;
+  const frames = [];
+  const ufoSpr = [
+    '...CCC...',
+    '..CCCCC..',
+    '.SSSSSSS.',
+    'SLSLSLSLS',
+    '.SSSSSSS.',
+  ];
+
+  for (let f = 0; f < frameCount; f++) {
+    const buf = mkFrame(w, h);
+    // Starry night + green hills at bottom
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) setPx(buf, w, h, x, y, 5, 8, 22);
+    }
+    for (let x = 0; x < w; x++) {
+      const hill = h - 2 - Math.round(Math.sin(x * 0.25) * 1.2);
+      for (let y = hill; y < h; y++) setPx(buf, w, h, x, y, 16, 75, 42);
+    }
+
+    // UFO flies in, hovers in center to fire tractor beam, then flies out
+    const cx = Math.floor((w - 9) / 2);
+    let ux = cx;
+    let beamOn = false;
+    if (f < 8) {
+      ux = Math.round(-9 + (f / 8) * (cx + 9));
+    } else if (f < 24) {
+      ux = cx;
+      beamOn = true;
+    } else {
+      ux = Math.round(cx + ((f - 24) / 8) * (w - cx + 2));
+    }
+    const uy = Math.max(1, Math.floor(h * 0.16) + Math.round(Math.sin(f * 0.6) * 1));
+
+    // Glowing green tractor beam cone
+    if (beamOn) {
+      const beamCx = ux + 4;
+      for (let y = uy + 5; y < h - 1; y++) {
+        const progress = (y - (uy + 5)) / Math.max(1, h - 1 - (uy + 5));
+        const halfW = Math.round(1 + progress * 4);
+        const pulse = ((y - f) % 3 === 0) ? 0.85 : 0.40;
+        for (let dx = -halfW; dx <= halfW; dx++) {
+          blendPx(buf, w, h, beamCx + dx, y, 52, 255, 140, pulse);
+        }
+      }
+    }
+
+    const lightCol = f % 2 === 0 ? [250, 204, 21] : [236, 72, 153];
+    drawSprite(buf, w, h, ufoSpr, {
+      C: [56, 189, 248],
+      S: [148, 163, 184],
+      L: lightCol,
+    }, ux, uy);
+
+    frames.push(buf);
+  }
+  return { name: 'OVNI Rayon Tracteur', fps: 10, frames };
+}
+
 export function generateTemplate(id, w, h) {
   switch (id) {
     case 'santa': return genSantaSleigh(w, h);
@@ -573,6 +1090,14 @@ export function generateTemplate(id, w, h) {
     case 'pacman': return genPacMan(w, h);
     case 'aquarium': return genAquarium(w, h);
     case 'invader': return genInvader(w, h);
+    case 'halloween': return genHalloween(w, h);
+    case 'snowman': return genSnowman(w, h);
+    case 'synthwave': return genSynthwave(w, h);
+    case 'storm': return genStorm(w, h);
+    case 'dino': return genDinoRunner(w, h);
+    case 'campfire': return genCampfire(w, h);
+    case 'nyan': return genNyanCat(w, h);
+    case 'ufo': return genUFO(w, h);
     case 'heart':
     default: return genHeart(w, h);
   }

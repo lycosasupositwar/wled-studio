@@ -77,7 +77,7 @@ export class DeviceManager {
       this.openModal(dev);
     } else if (act === 'toggle' && dev) {
       dev.enabled = !dev.enabled;
-      await fetch(`/api/devices/${encodeURIComponent(dev.id)}`, {
+      await fetch(`api/devices/${encodeURIComponent(dev.id)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(dev),
@@ -85,12 +85,12 @@ export class DeviceManager {
       await this.app.loadConfig();
       this.app.toast(`${dev.name}: ${dev.enabled ? 'activé' : 'en pause'}`, 'ok');
     } else if (act === 'delete' && dev) {
-      await fetch(`/api/devices/${encodeURIComponent(dev.id)}`, { method: 'DELETE' });
+      await fetch(`api/devices/${encodeURIComponent(dev.id)}`, { method: 'DELETE' });
       await this.app.loadConfig();
       this.app.toast(`Contrôleur supprimé`, 'ok');
     } else if (act === 'power-on' || act === 'power-off') {
       const on = act === 'power-on';
-      const resp = await fetch(`/api/wled/state?host=${encodeURIComponent(host)}`, {
+      const resp = await fetch(`api/wled/state?host=${encodeURIComponent(host)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ on }),
@@ -155,7 +155,7 @@ export class DeviceManager {
       priority: 100,
     };
 
-    const url = id ? `/api/devices/${encodeURIComponent(id)}` : '/api/devices';
+    const url = id ? `api/devices/${encodeURIComponent(id)}` : 'api/devices';
     const method = id ? 'PUT' : 'POST';
     const resp = await fetch(url, {
       method,
@@ -175,7 +175,7 @@ export class DeviceManager {
     const host = document.getElementById('dev-host').value.trim();
     if (!host) return this.app.toast('Entrez une IP WLED d’abord', 'err');
     try {
-      const resp = await fetch(`/api/wled/info?host=${encodeURIComponent(host)}`);
+      const resp = await fetch(`api/wled/info?host=${encodeURIComponent(host)}`);
       if (!resp.ok) throw new Error();
       const info = await resp.json();
       if (info.name) document.getElementById('dev-name').value = info.name;
@@ -197,7 +197,7 @@ export class DeviceManager {
     btn.disabled = true;
     btn.textContent = '⏳ Scan en cours...';
     try {
-      const resp = await fetch('/api/wled/discover');
+      const resp = await fetch('api/wled/discover');
       const found = await resp.json();
       if (!found || found.length === 0) {
         this.discoveredEl.innerHTML = `<div class="muted">Aucun appareil WLED détecté automatiquement sur le sous-réseau local. Ajoutez-le manuellement avec son IP.</div>`;

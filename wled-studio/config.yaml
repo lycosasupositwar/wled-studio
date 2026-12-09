@@ -1,0 +1,26 @@
+name: WLED Studio
+version: "1.0.0"
+slug: wled_studio
+description: "Studio Web & Mobile PWA ultra-léger (~8 Mo) pour matrices LED WLED : Vidéo, GIF, Caméra, AudioSync micro WLED, Texte & Studio Pixel Art (DDP, Art-Net, E1.31)."
+url: https://github.com/lycosasupositwar/wled-studio
+arch:
+  - aarch64
+  - amd64
+  - armv7
+  - armhf
+startup: application
+boot: auto
+init: false
+ingress: true
+ingress_port: 8090
+panel_icon: mdi:led-strip-variant
+panel_title: WLED Studio
+panel_admin: false
+host_network: true
+# Décommentez la ligne ci-dessous après avoir activé GitHub Actions (GHCR)
+# pour installer l'image pré-compilée en 3 secondes sans compilation locale :
+# image: "ghcr.io/lycosasupositwar/wled-studio-{arch}"
+options:
+  port: 8090
+schema:
+  port: port

@@ -7,7 +7,7 @@ ARG TARGETARCH
 ARG REPO_URL=https://github.com/lycosasupositwar/wled-studio.git
 ARG REPO_BRANCH=main
 
-RUN apk add --no-cache git
+RUN apk add --no-cache git ca-certificates
 WORKDIR /src
 RUN git clone --depth 1 --branch "${REPO_BRANCH}" "${REPO_URL}" .
 
@@ -20,6 +20,7 @@ LABEL io.hass.name="WLED Studio" \
       io.hass.description="Ultra-lightweight WLED Matrix Live & Pixel Art Studio" \
       io.hass.type="addon"
 
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=builder /out/wledsync /wledsync
 COPY --from=builder /out/data /data
 

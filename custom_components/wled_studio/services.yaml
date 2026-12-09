@@ -1,0 +1,26 @@
+notify:
+  name: Envoyer une notification flash
+  description: Affiche un message défilant lumineux sur la matrice LED WLED pendant quelques secondes puis reprend l'animation en cours.
+  fields:
+    text:
+      name: Message
+      description: Texte à faire défiler sur la matrice LED.
+      required: true
+      example: "SONNETTE !"
+      selector:
+        text:
+    color:
+      name: Couleur (Hex)
+      description: Couleur du message (ex. #facc15 ou #ef4444).
+      default: "#facc15"
+      selector:
+        text:
+    duration:
+      name: Durée (secondes)
+      description: Temps d'affichage de la notification avant reprise automatique.
+      default: 8
+      selector:
+        number:
+          min: 2
+          max: 60
+          unit_of_measurement: s

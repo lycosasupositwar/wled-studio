@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>WLED Studio — LED Matrix Live &amp; Animation Controller</title>
-  <link rel="stylesheet" href="css/style.css?v=9" />
+  <link rel="stylesheet" href="css/style.css?v=13" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -37,6 +37,10 @@
         <button class="nav-item" data-view="create">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
           <span>Studio Animation</span>
+        </button>
+        <button class="nav-item" data-view="arcade">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/></svg>
+          <span>Arcade LED</span>
         </button>
         <button class="nav-item" data-view="devices">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
@@ -323,26 +327,94 @@
             </div>
           </div>
 
-          <!-- Playlist Sequencer -->
-          <div class="card mt-16">
-            <div class="card-header">
-              <div>
-                <h2>Playlist Automatique (Séquences)</h2>
-                <p class="muted">Enchaînez automatiquement effets, textes et animations sauvegardées selon la durée choisie.</p>
+          <!-- Autonomous Clock & Weather + Flash Notification -->
+          <div class="grid-2 mt-16">
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h3>🕒 Horloge &amp; Météo Autonome</h3>
+                  <p class="muted-sm">Affiche l'heure + météo Open-Meteo (gratuit, sans clé API) même navigateur fermé.</p>
+                </div>
+                <button id="btn-start-clock" class="btn btn-primary btn-sm">▶ Lancer</button>
               </div>
-              <button id="btn-pl-toggle" class="btn btn-primary btn-sm">▶ Lancer Playlist</button>
+              <div class="form-grid-3">
+                <label class="field"><span>Ville</span><input type="text" id="weather-city" value="Paris" /></label>
+                <label class="field"><span>Latitude</span><input type="number" step="0.0001" id="weather-lat" value="48.8566" /></label>
+                <label class="field"><span>Longitude</span><input type="number" step="0.0001" id="weather-lon" value="2.3522" /></label>
+              </div>
+              <div class="row-between mt-12">
+                <label class="field inline"><span>Couleur Horloge</span><input type="color" id="clock-color" value="#22d3ee" /></label>
+                <button id="btn-save-weather" class="btn btn-soft btn-sm">Enregistrer position</button>
+              </div>
             </div>
-            <div class="pl-add-bar">
-              <select id="pl-type">
-                <option value="effect">Effet (plasma, rainbow, matrix)</option>
-                <option value="text">Texte / Horloge</option>
-                <option value="animation">Animation Pixel Art</option>
-              </select>
-              <input type="text" id="pl-value" placeholder="Nom effet, texte ou animation..." />
-              <input type="number" id="pl-duration" min="2" max="600" value="10" title="Durée (secondes)" />
-              <button id="btn-pl-add" class="btn btn-soft btn-sm">+ Ajouter</button>
+
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h3>🔔 Notification Flash (API / HA)</h3>
+                  <p class="muted-sm">Interrompt brièvement la matrice pour afficher une alerte puis reprend automatiquement.</p>
+                </div>
+              </div>
+              <div class="form-stack">
+                <div class="input-with-btn">
+                  <input type="text" id="notify-text" placeholder="Ex: SONNETTE ! ou LIVRAISON" value="HELLO WLED !" />
+                  <input type="color" id="notify-color" value="#facc15" style="width:44px;height:36px;border-radius:8px;border:1px solid var(--border);background:transparent;" />
+                </div>
+                <div class="row-between">
+                  <label class="field inline"><span>Durée (s)</span><input type="number" id="notify-duration" min="2" max="60" value="8" style="width:72px;" /></label>
+                  <button id="btn-send-notify" class="btn btn-primary btn-sm">⚡ Envoyer Flash</button>
+                </div>
+              </div>
             </div>
-            <div id="playlist-items" class="pl-list"></div>
+          </div>
+
+          <!-- Playlist 24/7 Server & Daily Scheduler -->
+          <div class="grid-2 mt-16">
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h3>🔁 Playlist Serveur 24/7</h3>
+                  <p class="muted-sm">Tourne directement sur le serveur Go (navigateur fermé).</p>
+                </div>
+                <div class="row-gap">
+                  <button id="btn-pl-toggle" class="btn btn-primary btn-sm">▶ Serveur 24/7</button>
+                  <button id="btn-pl-stop" class="btn btn-soft btn-sm">⏹</button>
+                </div>
+              </div>
+              <div class="pl-add-bar">
+                <select id="pl-type">
+                  <option value="effect">Effet (plasma, fire, matrix...)</option>
+                  <option value="clock">Horloge &amp; Météo</option>
+                  <option value="text">Texte défilant</option>
+                  <option value="animation">Animation Pixel Art</option>
+                </select>
+                <input type="text" id="pl-value" placeholder="Nom effet, texte ou animation..." />
+                <input type="number" id="pl-duration" min="2" max="600" value="15" title="Durée (secondes)" />
+                <button id="btn-pl-add" class="btn btn-soft btn-sm">+</button>
+              </div>
+              <div id="playlist-items" class="pl-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h3>📅 Planificateur Quotidien</h3>
+                  <p class="muted-sm">Déclenche automatiquement une action chaque jour à l'heure choisie.</p>
+                </div>
+              </div>
+              <div class="pl-add-bar">
+                <input type="time" id="sched-time" value="18:00" />
+                <select id="sched-action">
+                  <option value="playlist">Lancer Playlist 24/7</option>
+                  <option value="clock">Horloge &amp; Météo</option>
+                  <option value="effect">Effet (ex: fire)</option>
+                  <option value="blackout">Blackout (Éteindre)</option>
+                </select>
+                <input type="text" id="sched-target" placeholder="Cible (ex: fire)" />
+                <button id="btn-sched-add" class="btn btn-soft btn-sm">+</button>
+              </div>
+              <div id="schedules-list" class="pl-list"></div>
+            </div>
           </div>
         </section>
 
@@ -356,6 +428,8 @@
               </div>
               <div class="row-gap">
                 <input type="text" id="anim-name" class="input-inline" value="Mon Animation" placeholder="Nom de l'animation" />
+                <input type="file" id="anim-import-file" accept="image/*" class="hidden" />
+                <button id="btn-anim-import" class="btn btn-soft btn-sm" title="Importer une image ou un GIF animé en frames éditables">📥 Import Img/GIF</button>
                 <button id="btn-anim-stream" class="btn btn-primary btn-sm">📡 Diffuser Live</button>
                 <button id="btn-anim-save" class="btn btn-soft btn-sm">💾 Sauvegarder</button>
                 <button id="btn-anim-gif" class="btn btn-soft btn-sm">🎞️ Export GIF</button>
@@ -460,6 +534,10 @@
                     </select>
                     <button id="btn-auto-anim" class="btn btn-primary btn-sm">✨ Auto-Animer</button>
                   </div>
+                  <div class="input-with-btn mt-12">
+                    <input type="text" id="anim-text-input" placeholder="Texte → Frames Pixel Art..." />
+                    <button id="btn-anim-gen-text" class="btn btn-soft btn-sm">💬 Générer</button>
+                  </div>
                 </div>
 
                 <div class="tool-section">
@@ -552,6 +630,49 @@
           </div>
         </section>
 
+        <!-- ================= VIEW 6: ARCADE LED GAMES ================= -->
+        <section id="view-arcade" class="view">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>🎮 Arcade LED — Mini-Jeux sur Matrice WLED</h2>
+                <p class="muted">Jouez au clavier (flèches + Espace) ou au pavé tactile sur votre smartphone directement sur votre panneau LED !</p>
+              </div>
+              <div class="row-gap">
+                <span id="game-score" class="badge">Score : 0</span>
+                <button id="btn-game-start" class="btn btn-primary btn-sm">▶ Rejouer</button>
+              </div>
+            </div>
+
+            <div class="fx-grid mb-8" style="grid-template-columns: repeat(3, 1fr);">
+              <button class="fx-tile active" data-game="snake"><span>🐍</span><strong>Snake</strong></button>
+              <button class="fx-tile" data-game="tetris"><span>🧱</span><strong>Tetris</strong></button>
+              <button class="fx-tile" data-game="invaders"><span>👾</span><strong>Space Invaders</strong></button>
+            </div>
+
+            <div class="arcade-grid mt-16">
+              <div class="paint-wrap">
+                <canvas id="game-preview" width="320" height="320"></canvas>
+              </div>
+
+              <div class="arcade-pad-wrap">
+                <div class="dpad-grid">
+                  <div></div>
+                  <button class="dpad-btn" data-pad="up">▲</button>
+                  <div></div>
+                  <button class="dpad-btn" data-pad="left">◀</button>
+                  <button class="dpad-btn dpad-action" data-pad="action">●</button>
+                  <button class="dpad-btn" data-pad="right">▶</button>
+                  <div></div>
+                  <button class="dpad-btn" data-pad="down">▼</button>
+                  <div></div>
+                </div>
+                <button class="btn btn-primary btn-full mt-16" data-pad="action">🔥 Tirer / Tourner / Action</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- ================= VIEW 4: CONTROLEURS WLED & MUR ================= -->
         <section id="view-devices" class="view">
           <div class="card">
@@ -628,6 +749,10 @@
       <button class="mnav-item" data-view="create">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
         <span>Créer</span>
+      </button>
+      <button class="mnav-item" data-view="arcade">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/></svg>
+        <span>Jeux</span>
       </button>
       <button class="mnav-item" data-view="devices">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
@@ -743,6 +868,6 @@
   <video id="hidden-video" playsinline muted class="hidden"></video>
   <img id="hidden-image" class="hidden" alt="" />
 
-  <script type="module" src="js/app.js?v=12"></script>
+  <script type="module" src="js/app.js?v=13"></script>
 </body>
 </html>

@@ -89,9 +89,16 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/network", s.handleNetwork)
 	s.mux.HandleFunc("/api/blackout", s.handleBlackout)
 
-	// Server-side headless effects & Pixel Art animations
+	// Server-side headless effects, Pixel Art animations, Clock/Weather, Notify, Playlist & Schedules
 	s.mux.HandleFunc("/api/effect/start", s.handleEffectStart)
 	s.mux.HandleFunc("/api/effect/stop", s.handleEffectStop)
+	s.mux.HandleFunc("/api/clock/start", s.handleClockStart)
+	s.mux.HandleFunc("/api/weather", s.handleWeather)
+	s.mux.HandleFunc("/api/notify", s.handleNotify)
+	s.mux.HandleFunc("/api/playlist", s.handlePlaylist)
+	s.mux.HandleFunc("/api/playlist/start", s.handlePlaylistStart)
+	s.mux.HandleFunc("/api/playlist/stop", s.handlePlaylistStop)
+	s.mux.HandleFunc("/api/schedules", s.handleSchedules)
 	s.mux.HandleFunc("/api/animations", s.handleAnimations)
 	s.mux.HandleFunc("/api/animations/", s.handleAnimationByID)
 	s.mux.HandleFunc("/api/animation/play/", s.handleAnimationPlay)
@@ -432,6 +439,124 @@ func (s *Server) handleAnimationPlay(w http.ResponseWriter, r *http.Request) {
 	}
 	s.engine.StartAnimation(anim)
 	writeJSON(w, http.StatusOK, s.engine.Status())
+}
+
+func (s *Server) handleClockStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		Color string `json:"color"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	s.engine.StartClockWeather(body.Color)
+	writeJSON(w, http.StatusOK, s.engine.Status())
+}
+
+func (s *Server) handleWeather(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		writeJSON(w, http.StatusOK, s.store.Get().Weather)
+	case http.MethodPut:
+		var wc config.WeatherConfig
+		if err := json.NewDecoder(r.Body).Decode(&wc); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if err := s.store.UpdateWeather(wc); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, s.store.Get().Weather)
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
+}
+
+func (s *Server) handleNotify(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		Text     string `json:"text"`
+		Color    string `json:"color"`
+		Duration int    `json:"duration"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if strings.TrimSpace(body.Text) == "" {
+		writeError(w, http.StatusBadRequest, "missing text")
+		return
+	}
+	s.engine.Notify(body.Text, body.Color, body.Duration)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handlePlaylist(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		writeJSON(w, http.StatusOK, s.store.Get().ServerPlaylist)
+	case http.MethodPut:
+		var items []config.PlaylistItem
+		if err := json.NewDecoder(r.Body).Decode(&items); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if err := s.store.UpdateServerPlaylist(items); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, s.store.Get().ServerPlaylist)
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
+}
+
+func (s *Server) handlePlaylistStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	items := s.store.Get().ServerPlaylist
+	if len(items) == 0 {
+		writeError(w, http.StatusBadRequest, "playlist is empty")
+		return
+	}
+	s.engine.StartServerPlaylist(items, s.animStore)
+	writeJSON(w, http.StatusOK, s.engine.Status())
+}
+
+func (s *Server) handlePlaylistStop(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	s.engine.Stop()
+	writeJSON(w, http.StatusOK, s.engine.Status())
+}
+
+func (s *Server) handleSchedules(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		writeJSON(w, http.StatusOK, s.store.Get().Schedules)
+	case http.MethodPut:
+		var rules []config.ScheduleRule
+		if err := json.NewDecoder(r.Body).Decode(&rules); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if err := s.store.UpdateSchedules(rules); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, s.store.Get().Schedules)
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
 }
 
 func (s *Server) handleWLEDDiscover(w http.ResponseWriter, r *http.Request) {

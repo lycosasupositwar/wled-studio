@@ -1,5 +1,6 @@
 // Interactive Multi-Frame Pixel Art Animation Studio (xLights-inspired, ultra-intuitive)
 import { MiniGIFEncoder } from './gif-encoder.js';
+import { AnimatedImagePlayer } from './gif-decoder.js';
 import { generateTemplate } from './templates.js';
 
 export class AnimationStudio {
@@ -191,6 +192,57 @@ export class AnimationStudio {
     document.getElementById('btn-auto-anim').addEventListener('click', () => {
       const style = document.getElementById('auto-anim-style').value;
       this.autoAnimateFromCurrentFrame(style);
+    });
+
+    // Import Image or Animated GIF -> Editable Pixel Art Frames
+    const importInput = document.getElementById('anim-import-file');
+    document.getElementById('btn-anim-import').addEventListener('click', () => importInput.click());
+    importInput.addEventListener('change', (e) => {
+      if (e.target.files[0]) {
+        this.importMediaToFrames(e.target.files[0]);
+        importInput.value = '';
+      }
+    });
+
+    // Generate Scrolling Pixel Art Text Frames
+    document.getElementById('btn-anim-gen-text').addEventListener('click', () => {
+      const txt = document.getElementById('anim-text-input').value.trim();
+      if (!txt) return this.app.toast('Entrez un texte à convertir en frames', 'err');
+      this.generateTextFrames(txt, this.color);
+    });
+
+    // Keyboard shortcuts when Studio Animation tab is active
+    window.addEventListener('keydown', (e) => {
+      const view = document.getElementById('view-create');
+      if (!view || !view.classList.contains('active')) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        this.undo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        this.redo();
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        document.getElementById('btn-anim-play').click();
+      } else if (e.key === 'ArrowLeft' && this.frames.length > 1) {
+        e.preventDefault();
+        this.currentFrame = (this.currentFrame - 1 + this.frames.length) % this.frames.length;
+        this.renderEditor();
+        this._highlightTimelineActive();
+      } else if (e.key === 'ArrowRight' && this.frames.length > 1) {
+        e.preventDefault();
+        this.currentFrame = (this.currentFrame + 1) % this.frames.length;
+        this.renderEditor();
+        this._highlightTimelineActive();
+      } else if (e.key.toLowerCase() === 'b') {
+        document.querySelector('[data-anim-tool="brush"]')?.click();
+      } else if (e.key.toLowerCase() === 'e') {
+        document.querySelector('[data-anim-tool="eraser"]')?.click();
+      } else if (e.key.toLowerCase() === 'g') {
+        document.querySelector('[data-anim-tool="fill"]')?.click();
+      }
     });
 
     // Playback & FPS
@@ -617,6 +669,115 @@ export class AnimationStudio {
     this.app.toast(`Modèle "${tpl.name}" chargé (${tpl.frames.length} frames) !`, 'ok');
   }
 
+  /* ---- Import Image / Animated GIF -> Editable Pixel Art Frames ---- */
+  async importMediaToFrames(file) {
+    const tmp = document.createElement('canvas');
+    tmp.width = this.width;
+    tmp.height = this.height;
+    const tctx = tmp.getContext('2d', { willReadFrequently: true });
+
+    const extractRGB = (source) => {
+      tctx.fillStyle = '#000000';
+      tctx.fillRect(0, 0, this.width, this.height);
+      const sw = source.naturalWidth || source.width;
+      const sh = source.naturalHeight || source.height;
+      const scale = Math.min(this.width / sw, this.height / sh);
+      const dw = sw * scale, dh = sh * scale;
+      tctx.imageSmoothingEnabled = true;
+      tctx.drawImage(source, (this.width - dw) / 2, (this.height - dh) / 2, dw, dh);
+      const rgba = tctx.getImageData(0, 0, this.width, this.height).data;
+      const rgb = new Uint8ClampedArray(this.width * this.height * 3);
+      for (let i = 0, p = 0; i < rgba.length; i += 4, p += 3) {
+        rgb[p] = rgba[i]; rgb[p + 1] = rgba[i + 1]; rgb[p + 2] = rgba[i + 2];
+      }
+      return rgb;
+    };
+
+    try {
+      if (file.type === 'image/gif' || file.type === 'image/webp') {
+        const player = new AnimatedImagePlayer();
+        const isAnim = await player.loadFile(file);
+        if (isAnim && player.frames.length > 1) {
+          const maxF = Math.min(player.frames.length, 60);
+          this.frames = [];
+          for (let i = 0; i < maxF; i++) {
+            this.frames.push(extractRGB(player.frames[i].canvas));
+          }
+          const avgMs = player.frames[0].durationMs || 100;
+          this.fps = Math.max(2, Math.min(25, Math.round(1000 / avgMs)));
+          document.getElementById('anim-fps').value = this.fps;
+          document.getElementById('val-anim-fps').textContent = `${this.fps} FPS`;
+          document.getElementById('anim-name').value = file.name.replace(/\.[^.]+$/, '');
+          this.currentId = '';
+          this.currentFrame = 0;
+          this.renderEditor();
+          this.renderTimeline();
+          this.app.toast(`GIF importé : ${this.frames.length} frames éditables !`, 'ok');
+          return;
+        }
+      }
+
+      // Static image -> current frame
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+      this._pushUndo();
+      this.frames[this.currentFrame] = extractRGB(img);
+      URL.revokeObjectURL(url);
+      this.renderEditor();
+      this.renderTimeline();
+      this.app.toast(`Image importée dans la frame #${this.currentFrame + 1}`, 'ok');
+    } catch {
+      this.app.toast('Impossible d’importer ce fichier image/GIF', 'err');
+    }
+  }
+
+  /* ---- Convert Text into Editable Scrolling Pixel Art Frames ---- */
+  generateTextFrames(text, colorHex) {
+    const tmp = document.createElement('canvas');
+    tmp.width = this.width;
+    tmp.height = this.height;
+    const tctx = tmp.getContext('2d', { willReadFrequently: true });
+    const fontSize = Math.max(7, Math.min(this.height - 2, Math.round(this.height * 0.62)));
+    tctx.font = `bold ${fontSize}px monospace`;
+    const textW = Math.ceil(tctx.measureText(text).width);
+    const totalScroll = this.width + textW + 2;
+    const maxFrames = 48;
+    const step = Math.max(1, totalScroll / maxFrames);
+    const count = Math.min(maxFrames, Math.ceil(totalScroll / step));
+
+    const generated = [];
+    for (let i = 0; i < count; i++) {
+      tctx.fillStyle = '#000000';
+      tctx.fillRect(0, 0, this.width, this.height);
+      tctx.font = `bold ${fontSize}px monospace`;
+      tctx.textBaseline = 'middle';
+      tctx.fillStyle = colorHex || '#06b6d4';
+      const x = Math.round(this.width - i * step);
+      tctx.fillText(text, x, Math.round(this.height / 2));
+
+      const rgba = tctx.getImageData(0, 0, this.width, this.height).data;
+      const rgb = new Uint8ClampedArray(this.width * this.height * 3);
+      for (let j = 0, p = 0; j < rgba.length; j += 4, p += 3) {
+        rgb[p] = rgba[j]; rgb[p + 1] = rgba[j + 1]; rgb[p + 2] = rgba[j + 2];
+      }
+      generated.push(rgb);
+    }
+
+    this.frames = generated;
+    this.currentFrame = 0;
+    this.fps = 12;
+    document.getElementById('anim-fps').value = 12;
+    document.getElementById('val-anim-fps').textContent = '12 FPS';
+    document.getElementById('anim-name').value = text.slice(0, 20);
+    this.playing = true;
+    this._updatePlayBtn();
+    this._ensurePlaybackTicker();
+    this.renderEditor();
+    this.renderTimeline();
+    this.app.toast(`Texte converti en ${generated.length} frames Pixel Art !`, 'ok');
+  }
+
   /* ---- Undo / Redo ---- */
   _pushUndo() {
     this.undoStack.push({
@@ -786,8 +947,11 @@ export class AnimationStudio {
     }
     this.libraryEl.innerHTML = this.savedAnimations.map((a) => `
       <div class="device-row">
-        <div class="device-info">
-          <div class="device-title"><strong>${escapeHTML(a.name)}</strong><span class="badge">${a.width}×${a.height} • ${a.frames.length}f @ ${a.fps} FPS</span></div>
+        <div class="row-gap">
+          <canvas class="lib-thumb" data-lib-thumb="${escapeHTML(a.id)}" width="${a.width}" height="${a.height}"></canvas>
+          <div class="device-info">
+            <div class="device-title"><strong>${escapeHTML(a.name)}</strong><span class="badge">${a.width}×${a.height} • ${a.frames.length}f @ ${a.fps} FPS</span></div>
+          </div>
         </div>
         <div class="device-actions">
           <button class="btn btn-primary btn-sm" data-lib-act="play-server" data-id="${escapeHTML(a.id)}" title="Tourne directement sur le serveur Linux/Docker">▶ Autonome</button>
@@ -796,6 +960,20 @@ export class AnimationStudio {
         </div>
       </div>
     `).join('');
+
+    // Render live preview thumbnail of frame #1 for each saved animation
+    this.savedAnimations.forEach((a) => {
+      if (!a.frames || !a.frames[0]) return;
+      const c = this.libraryEl.querySelector(`canvas[data-lib-thumb="${CSS.escape(a.id)}"]`);
+      if (!c) return;
+      const ctx = c.getContext('2d');
+      const rgb = base64ToUint8(a.frames[0]);
+      const img = ctx.createImageData(a.width, a.height);
+      for (let i = 0, p = 0; i < rgb.length && p < img.data.length; i += 3, p += 4) {
+        img.data[p] = rgb[i]; img.data[p + 1] = rgb[i + 1]; img.data[p + 2] = rgb[i + 2]; img.data[p + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+    });
 
     this.libraryEl.querySelectorAll('button[data-lib-act]').forEach((btn) => {
       btn.addEventListener('click', () => this._handleLibraryAction(btn.dataset));

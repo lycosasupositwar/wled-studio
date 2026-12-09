@@ -10,16 +10,18 @@ COPY web ./web
 ARG TARGETOS=linux
 ARG TARGETARCH=amd64
 
-RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
+RUN apk add --no-cache ca-certificates \
+    && CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
     go build -trimpath -ldflags="-s -w" -o /out/wledsync ./cmd/wledsync \
     && mkdir -p /out/data
 
-# Stage 2: Ultra-lightweight scratch image (~8 MB total)
+# Stage 2: Ultra-lightweight scratch image (~8.5 MB total)
 FROM scratch
 
 LABEL org.opencontainers.image.title="WLED Studio" \
       org.opencontainers.image.description="Ultra-lightweight WLED Matrix Video, Pixel Art & Live Controller (DDP, Art-Net, E1.31)"
 
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=builder /out/wledsync /wledsync
 COPY --from=builder --chown=65532:65532 /out/data /data
 

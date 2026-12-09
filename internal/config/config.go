@@ -73,11 +73,39 @@ type Preset struct {
 	Color    string            `json:"color,omitempty"`
 }
 
+// ScheduleRule triggers an autonomous action at a daily HH:MM time.
+type ScheduleRule struct {
+	ID       string `json:"id"`
+	Enabled  bool   `json:"enabled"`
+	Time     string `json:"time"`   // "HH:MM"
+	Action   string `json:"action"` // "effect" | "animation" | "clock" | "playlist" | "blackout"
+	Target   string `json:"target"` // effect name or animation ID
+}
+
+// PlaylistItem defines one step of the autonomous server-side playlist.
+type PlaylistItem struct {
+	ID       string `json:"id"`
+	Type     string `json:"type"`     // "effect" | "animation" | "clock" | "text"
+	Value    string `json:"value"`    // effect name, animation ID, or text
+	Duration int    `json:"duration"` // seconds
+	Color    string `json:"color,omitempty"`
+}
+
+// WeatherConfig stores coordinates/city for autonomous Open-Meteo clock & weather mode.
+type WeatherConfig struct {
+	City string  `json:"city"`
+	Lat  float64 `json:"lat"`
+	Lon  float64 `json:"lon"`
+}
+
 // AppConfig is the root persistent configuration.
 type AppConfig struct {
-	Matrix  MatrixConfig `json:"matrix"`
-	Devices []Device     `json:"devices"`
-	Presets []Preset     `json:"presets"`
+	Matrix         MatrixConfig   `json:"matrix"`
+	Devices        []Device       `json:"devices"`
+	Presets        []Preset       `json:"presets"`
+	Schedules      []ScheduleRule `json:"schedules"`
+	ServerPlaylist []PlaylistItem `json:"serverPlaylist"`
+	Weather        WeatherConfig  `json:"weather"`
 }
 
 // Store manages thread-safe access and JSON persistence for AppConfig.
@@ -147,6 +175,17 @@ func DefaultConfig() AppConfig {
 				Effect: "matrix",
 				Params: map[string]any{"speed": 1.1, "color": "#00ff66"},
 			},
+		},
+		Schedules: []ScheduleRule{},
+		ServerPlaylist: []PlaylistItem{
+			{ID: "sp-1", Type: "clock", Value: "", Duration: 12, Color: "#22d3ee"},
+			{ID: "sp-2", Type: "effect", Value: "fire", Duration: 15},
+			{ID: "sp-3", Type: "effect", Value: "plasma", Duration: 15},
+		},
+		Weather: WeatherConfig{
+			City: "Paris",
+			Lat:  48.8566,
+			Lon:  2.3522,
 		},
 	}
 }
@@ -223,6 +262,15 @@ func normalizeConfig(c AppConfig) AppConfig {
 	if c.Presets == nil {
 		c.Presets = []Preset{}
 	}
+	if c.Schedules == nil {
+		c.Schedules = []ScheduleRule{}
+	}
+	if c.ServerPlaylist == nil {
+		c.ServerPlaylist = []PlaylistItem{}
+	}
+	if c.Weather.City == "" && c.Weather.Lat == 0 && c.Weather.Lon == 0 {
+		c.Weather = WeatherConfig{City: "Paris", Lat: 48.8566, Lon: 2.3522}
+	}
 	return c
 }
 
@@ -245,7 +293,36 @@ func (s *Store) Get() AppConfig {
 	cp := s.cfg
 	cp.Devices = append([]Device(nil), s.cfg.Devices...)
 	cp.Presets = append([]Preset(nil), s.cfg.Presets...)
+	cp.Schedules = append([]ScheduleRule(nil), s.cfg.Schedules...)
+	cp.ServerPlaylist = append([]PlaylistItem(nil), s.cfg.ServerPlaylist...)
 	return cp
+}
+
+// UpdateSchedules replaces the daily schedule rules and saves to disk.
+func (s *Store) UpdateSchedules(rules []ScheduleRule) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cfg.Schedules = rules
+	s.cfg = normalizeConfig(s.cfg)
+	return s.saveLocked()
+}
+
+// UpdateServerPlaylist replaces the autonomous server playlist and saves to disk.
+func (s *Store) UpdateServerPlaylist(items []PlaylistItem) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cfg.ServerPlaylist = items
+	s.cfg = normalizeConfig(s.cfg)
+	return s.saveLocked()
+}
+
+// UpdateWeather updates the Open-Meteo location settings.
+func (s *Store) UpdateWeather(w WeatherConfig) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cfg.Weather = w
+	s.cfg = normalizeConfig(s.cfg)
+	return s.saveLocked()
 }
 
 // Update replaces the full config and saves it to disk.

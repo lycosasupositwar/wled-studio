@@ -1,0 +1,16 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connecter WLED Studio",
+        "description": "Entrez l'adresse de votre serveur WLED Studio (Docker, Linux ou Add-on HA).",
+        "data": {
+          "url": "URL de WLED Studio"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Impossible de joindre WLED Studio à cette adresse."
+    }
+  }
+}

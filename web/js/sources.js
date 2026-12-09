@@ -7,6 +7,7 @@ export class SourceManager {
     this.imgEl = imgEl;
     this.gifPlayer = new AnimatedImagePlayer();
     this.animatorProvider = null; // Set by app.js -> AnimationStudio
+    this.arcadeProvider = null;   // Set by app.js -> ArcadeManager
 
     this.fxCanvas = document.createElement('canvas');
     this.fxCanvas.width = 64;
@@ -161,6 +162,8 @@ export class SourceManager {
         return this.fxCanvas;
       case 'animation':
         return this.animatorProvider ? this.animatorProvider.getLiveCanvas() : null;
+      case 'game':
+        return this.arcadeProvider ? this.arcadeProvider.getLiveCanvas() : null;
       case 'text':
         return null; // Solid background + overlay text rendered by LEDPipeline
       case 'effect':

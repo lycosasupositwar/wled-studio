@@ -80,6 +80,7 @@ func main() {
 
 	eng := engine.New(store, dispatcher, audioSync)
 	defer eng.Stop()
+	eng.StartScheduler(animStore)
 
 	wledClient := wled.NewClient()
 

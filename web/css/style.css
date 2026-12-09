@@ -820,6 +820,59 @@ html, body {
 .toast.ok { border-color: rgba(34, 197, 94, 0.5); }
 .toast.err { border-color: rgba(239, 68, 68, 0.5); }
 
+.lib-thumb {
+  width: 38px;
+  height: 38px;
+  border-radius: 6px;
+  background: #05070b;
+  border: 1px solid var(--border);
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+
+/* Arcade LED Games & Touch D-Pad */
+.arcade-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+  gap: 20px;
+  align-items: center;
+}
+#game-preview {
+  max-width: 100%;
+  image-rendering: pixelated;
+  border-radius: 8px;
+}
+.arcade-pad-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.dpad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 64px);
+  grid-template-rows: repeat(3, 64px);
+  gap: 8px;
+}
+.dpad-btn {
+  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-soft);
+  color: #fff;
+  font-size: 22px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+}
+.dpad-btn:active {
+  background: var(--accent);
+  transform: scale(0.94);
+}
+.dpad-action {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  border-color: transparent;
+}
+
 /* Mobile Bottom Nav (Hidden on Desktop) */
 .mobile-nav { display: none; }
 
@@ -827,7 +880,7 @@ html, body {
 @media (max-width: 900px) {
   .sidebar { display: none; }
   .mobile-logo { display: block; }
-  .studio-grid, .grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .studio-grid, .grid-2, .arcade-grid { grid-template-columns: minmax(0, 1fr); }
   .form-grid-4 { grid-template-columns: repeat(2, 1fr); }
   .form-grid-3 { grid-template-columns: 1fr 1fr; }
   .content { padding: 14px 12px calc(var(--mnav-h) + 20px + env(safe-area-inset-bottom)); }
@@ -843,7 +896,7 @@ html, body {
     border-top: 1px solid var(--border);
     backdrop-filter: blur(18px);
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(6, 1fr);
     z-index: 50;
   }
   .mnav-item {

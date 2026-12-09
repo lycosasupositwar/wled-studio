@@ -564,3 +564,7 @@ func minInt(a, b int) int {
 	}
 	return b
 }
+
+func newRand() *rand.Rand {
+	return rand.New(rand.NewSource(time.Now().UnixNano()))
+}

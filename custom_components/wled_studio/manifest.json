@@ -1,0 +1,11 @@
+{
+  "domain": "wled_studio",
+  "name": "WLED Studio",
+  "version": "1.0.0",
+  "documentation": "https://github.com/lycosasupositwar/wled-studio",
+  "issue_tracker": "https://github.com/lycosasupositwar/wled-studio/issues",
+  "codeowners": ["@lycosasupositwar"],
+  "config_flow": true,
+  "iot_class": "local_polling",
+  "requirements": []
+}

@@ -3,6 +3,7 @@ import { SourceManager } from './sources.js';
 import { DeviceManager } from './devices.js';
 import { AnimationStudio } from './animator.js';
 import { PlaylistManager } from './playlist.js';
+import { ArcadeManager } from './games.js';
 import { MiniGIFEncoder } from './gif-encoder.js';
 import { renderQRCodeSVG } from './qrcode.js';
 
@@ -26,6 +27,8 @@ class WLEDStudioApp {
     this.devices = new DeviceManager(this);
     this.animator = new AnimationStudio(this);
     this.sources.animatorProvider = this.animator;
+    this.arcade = new ArcadeManager(this);
+    this.sources.arcadeProvider = this.arcade;
     this.playlist = new PlaylistManager(this);
 
     this._initNavigation();
@@ -50,6 +53,14 @@ class WLEDStudioApp {
       const m = this.config.matrix;
       this.pipeline.setSize(m.width, m.height);
       this.animator.setMatrixSize(m.width, m.height);
+      this.arcade.setMatrixSize(m.width, m.height);
+      this.playlist.load(this.config.serverPlaylist || []);
+      if (this.config.weather) {
+        document.getElementById('weather-city').value = this.config.weather.city || 'Paris';
+        document.getElementById('weather-lat').value = this.config.weather.lat ?? 48.8566;
+        document.getElementById('weather-lon').value = this.config.weather.lon ?? 2.3522;
+      }
+      this._renderSchedules();
 
       document.getElementById('matrix-w').value = m.width;
       document.getElementById('matrix-h').value = m.height;
@@ -84,6 +95,7 @@ class WLEDStudioApp {
     this.config.matrix = m;
     this.pipeline.setSize(m.width, m.height);
     this.animator.setMatrixSize(m.width, m.height);
+    this.arcade.setMatrixSize(m.width, m.height);
     document.getElementById('matrix-pixel-count').textContent = `${m.width * m.height} LEDs`;
     document.getElementById('stat-size').textContent = `${m.width}×${m.height}`;
     this.devices.render();
@@ -410,6 +422,61 @@ class WLEDStudioApp {
       document.getElementById('val-overlay-size').textContent = `${e.target.value} px`;
     });
 
+    // Autonomous Clock & Weather + Flash Notify + Daily Scheduler
+    document.getElementById('btn-start-clock').addEventListener('click', async () => {
+      this.stopStream();
+      const color = document.getElementById('clock-color').value;
+      await fetch('api/clock/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ color }),
+      });
+      this.toast('Horloge & Météo autonome démarrée !', 'ok');
+    });
+    document.getElementById('btn-save-weather').addEventListener('click', async () => {
+      const wc = {
+        city: document.getElementById('weather-city').value.trim() || 'Paris',
+        lat: Number(document.getElementById('weather-lat').value) || 48.8566,
+        lon: Number(document.getElementById('weather-lon').value) || 2.3522,
+      };
+      await fetch('api/weather', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(wc),
+      });
+      this.toast(`Position météo enregistrée (${wc.city})`, 'ok');
+    });
+    document.getElementById('btn-send-notify').addEventListener('click', async () => {
+      const text = document.getElementById('notify-text').value.trim();
+      if (!text) return this.toast('Entrez un message d’alerte', 'err');
+      const color = document.getElementById('notify-color').value;
+      const duration = Number(document.getElementById('notify-duration').value) || 8;
+      await fetch('api/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, color, duration }),
+      });
+      this.toast(`Notification "${text}" envoyée (${duration}s) !`, 'ok');
+    });
+    document.getElementById('btn-sched-add').addEventListener('click', async () => {
+      const rule = {
+        id: `sch-${Date.now()}`,
+        enabled: true,
+        time: document.getElementById('sched-time').value || '18:00',
+        action: document.getElementById('sched-action').value,
+        target: document.getElementById('sched-target').value.trim() || 'fire',
+      };
+      const rules = [...(this.config.schedules || []), rule];
+      await fetch('api/schedules', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(rules),
+      });
+      this.config.schedules = rules;
+      this._renderSchedules();
+      this.toast(`Règle ${rule.time} ajoutée`, 'ok');
+    });
+
     // Export / Import Config
     document.getElementById('btn-export-config').addEventListener('click', () => {
       const blob = new Blob([JSON.stringify(this.config, null, 2)], { type: 'application/json' });
@@ -571,6 +638,34 @@ class WLEDStudioApp {
         .map((ip) => `<div class="lan-url-pill">${location.protocol}//${ip}:${net.port || 8090}</div>`)
         .join('');
     } catch {}
+  }
+
+  _renderSchedules() {
+    const el = document.getElementById('schedules-list');
+    if (!el) return;
+    const rules = this.config?.schedules || [];
+    if (rules.length === 0) {
+      el.innerHTML = `<div class="muted-sm">Aucune règle planifiée (ex: 18:00 Playlist, 23:00 Blackout).</div>`;
+      return;
+    }
+    el.innerHTML = rules.map((r) => `
+      <div class="pl-row">
+        <div><strong>${r.time}</strong> → ${r.action}${r.action === 'effect' || r.action === 'animation' ? ` (${r.target})` : ''}</div>
+        <button class="btn btn-ghost btn-sm" data-sched-del="${r.id}">✕</button>
+      </div>
+    `).join('');
+    el.querySelectorAll('[data-sched-del]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const next = rules.filter((x) => x.id !== b.dataset.schedDel);
+        await fetch('api/schedules', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(next),
+        });
+        this.config.schedules = next;
+        this._renderSchedules();
+      });
+    });
   }
 
   _handleURLShortcuts() {

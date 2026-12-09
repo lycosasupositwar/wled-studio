@@ -1,107 +1,211 @@
-# WLED Studio — Alternative Web & Mobile PWA à WLEDVideoSync
+<div align="center">
 
-**WLED Studio** est une application web moderne, intuitive et ultra-légère permettant de diffuser en temps réel votre **écran**, vos **vidéos / images / GIFs**, votre **caméra PC ou smartphone**, un **visualiseur audio FFT**, du **Pixel Art tactile**, du **texte défilant / horloge** ou des **effets autonomes serveur** vers un ou plusieurs contrôleurs **WLED** (ou tout récepteur **DDP**, **Art-Net**, **E1.31 / sACN**).
+<img src="docs/banner.svg" alt="WLED Studio Banner" width="100%" />
 
----
+<br />
 
-## Points forts
+[![Docker Size](https://img.shields.io/badge/Docker-~8%20Mo%20(scratch)-2496ED?style=for-the-badge&logo=docker&logoColor=white)](#-démarrage-rapide)
+[![Go](https://img.shields.io/badge/Go-1.23%20Zero--Dep-00ADD8?style=for-the-badge&logo=go&logoColor=white)](#-architecture)
+[![Protocols](https://img.shields.io/badge/DDP%20%7C%20Art--Net%20%7C%20E1.31-8B5CF6?style=for-the-badge)](#-protocoles-supportés)
+[![PWA Ready](https://img.shields.io/badge/Mobile%20PWA-iOS%20%26%20Android-10B981?style=for-the-badge&logo=pwa&logoColor=white)](#-application-mobile-pwa--qr-code)
+[![Linux & RPi](https://img.shields.io/badge/Linux%20%26%20Raspberry%20Pi-amd64%20%7C%20arm64-F59E0B?style=for-the-badge&logo=linux&logoColor=white)](#-linux-natif--raspberry-pi)
 
-- **Micro-Docker (~8 Mo total, ~10 Mo RAM)** : binaire Go statique compilé sans **aucune dépendance externe** dans une image `FROM scratch`.
-- **Natif Linux & Raspberry Pi** : un seul binaire autonome (`amd64` / `arm64`) avec interface web entièrement embarquée (`go:embed`).
-- **Interface Desktop + Mobile PWA** :
-  - **Vue Web Bureau** : Studio complet avec aperçu réaliste de la matrice LED, réglages image/gamma/cadrage, éditeur de mur multi-matrices et télémétrie temps réel (FPS, kbps).
-  - **Vue Mobile PWA** : Installable sur iOS et Android (barre de navigation inférieure, manifest, Service Worker, icônes PNG/SVG), QR Code de connexion directe, caméra mobile → WLED et dessin tactile au doigt.
-- **Protocoles professionnels** :
-  - **DDP** (UDP `4048`, recommandé pour WLED — découpage automatique en paquets de 480 pixels)
-  - **Art-Net** (UDP `6454`, multi-univers 510 canaux)
-  - **E1.31 / sACN** (UDP `5568`, Unicast & Multicast `239.255.x.x`)
-- **Mur Multi-Matrices (Virtual Wall)** : combinez plusieurs contrôleurs WLED avec `offsetX/Y`, rotation (`0/90/180/270°`), miroir H/V, câblage serpentin (horizontal/vertical) et ordre de couleurs (`RGB/GRB/BRG/...`).
-- **Mode Serveur Autonome** : lancez un effet (Plasma, Feu, Arc-en-Ciel, Pluie Matrix, Mire de calibration...) directement sur le serveur Linux/Docker et fermez votre navigateur.
-- **Export GIF intégré** : enregistrez directement l'aperçu LED au format `.gif` aux dimensions exactes de votre matrice.
-- **Découverte LAN WLED** : scan automatique du sous-réseau local + lecture de `/json/info` (détection automatique du nom et des dimensions 2D) et contrôle Power ON/OFF.
+<p>
+  <strong>Diffusez votre écran, vidéos, GIFs animés, images, caméra, audio, texte et animations Pixel Art vers vos matrices LED WLED depuis une interface Web moderne et une Mobile PWA installable.</strong>
+</p>
+
+[Fonctionnalités](#-fonctionnalités) • [Aperçu](#-aperçu-web--mobile-pwa) • [Démarrage rapide](#-démarrage-rapide) • [Studio Pixel Art](#-studio-danimation-pixel-art) • [Architecture](#-architecture) • [API](#-api-rest--websocket)
+
+</div>
 
 ---
 
-## Démarrage rapide
+## ✨ Aperçu Web & Mobile PWA
 
-### Option 1 : Micro-Docker (Recommandé — ~8 Mo)
+<div align="center">
+  <img src="docs/preview.svg" alt="Aperçu Desktop Studio et Mobile PWA" width="100%" />
+</div>
+
+---
+
+## 🚀 Fonctionnalités
+
+| Catégorie | Ce que WLED Studio sait faire |
+| :--- | :--- |
+| 🖥️ **Capture & Médias** | Capture d'**écran / fenêtre / onglet**, **vidéos locales** (MP4, WebM, MOV), **GIFs & WebP animés** (décodage multi-frames natif), **images** (PNG, JPG, WebP) avec recadrage, zoom, luminosité, contraste, saturation et gamma. |
+| 📷 **Caméra PC & Mobile** | Transformez votre webcam ou votre smartphone (caméra avant/arrière) en source vidéo temps réel vers votre matrice LED. |
+| 🎨 **Studio d'Animation Pixel Art** | Éditeur multi-frames intuitif (façon *xLights* simplifié) : pinceau, gomme, pot de peinture, pipette, formes, **miroir H/V**, **pelure d'oignon**, décalage de pixels, générateurs *Auto-Défilement* / *Auto-Pulsation*, modèles intégrés, **export GIF** et **lecture autonome serveur**. |
+| 💬 **Texte Défilant & Horloge** | Messages multi-lignes ou défilants avec jetons dynamiques `{TIME}` et `{DATE}`, choix de police, couleurs, fond transparent / bandeau / plein et bouton **Diffuser en 1 clic**. |
+| 🎵 **Visualiseur Audio FFT** | Analyse spectrale temps réel 60 FPS avec 4 modes (*Barres*, *Miroir*, *Onde Radiale*, *VU-Mètre Plasma*). |
+| 🔁 **Playlist & Effets Autonomes** | Enchaînez automatiquement effets, textes et animations ; lancez des effets (*Plasma, Feu, Arc-en-Ciel, Matrix, Strobe, Mire*) ou vos animations **directement sur le serveur** (continue de tourner navigateur fermé). |
+| 🧩 **Mur Multi-Matrices WLED** | Combinez plusieurs contrôleurs WLED en un seul écran virtuel (`offsetX/Y`, rotation `0/90/180/270°`, miroir H/V, câblage serpentin horizontal/vertical, ordre `RGB/GRB/...`). |
+| 🔍 **Découverte LAN & Contrôle** | Scan automatique des contrôleurs WLED sur le réseau local, détection des dimensions 2D (`/json/info`), contrôle Power ON/OFF et **QR Code** d'accès mobile immédiat. |
+
+---
+
+## ⚡ Démarrage rapide
+
+### 🐳 Micro-Docker (Recommandé — Image ~8 Mo, < 15 Mo RAM)
 
 ```bash
 docker compose up -d --build
 ```
 
-Ou manuellement :
+Ou en une commande `docker run` :
 
 ```bash
 docker build -t wled-studio:latest .
 docker run -d --name wled-studio \
   --network host \
   --restart unless-stopped \
-  -v $(pwd)/data:/data \
+  -v wled_data:/data \
   wled-studio:latest
 ```
 
-Ouvrez ensuite **http://localhost:8090** (ou l'IP de votre serveur Linux depuis votre téléphone).
+> Ouvrez ensuite **`http://localhost:8090`** (ou `http://<IP-DU-SERVEUR>:8090` depuis un smartphone).
 
-### Option 2 : Linux Natif (sans Docker)
+### 🐧 Linux Natif & Raspberry Pi
 
 ```bash
-# Compilation & lancement direct
+# Lancement direct avec Go
 go run ./cmd/wledsync -addr :8090 -data ./data
 
-# Ou installation en service systemd :
+# Installation en service systemd
 chmod +x scripts/install-linux.sh
 ./scripts/install-linux.sh
 ```
 
-### Option 3 : Cross-compilation Raspberry Pi (ARM64)
+<details>
+<summary>🍓 Cross-compilation pour Raspberry Pi (ARM64) ou serveur Linux (AMD64)</summary>
 
 ```bash
-make linux-arm64
-# Copiez dist/wledsync-linux-arm64 sur votre Raspberry Pi et lancez :
-./wledsync-linux-arm64 -addr :8090 -data ./data
+make linux-arm64   # génère dist/wledsync-linux-arm64
+make linux-amd64   # génère dist/wledsync-linux-amd64
 ```
 
----
+Le binaire généré est **100 % statique** et contient déjà toute l'interface Web/PWA : copiez-le simplement sur votre machine cible et exécutez `./wledsync-linux-arm64 -addr :8090`.
 
-## Installation Mobile PWA & Caméra sur LAN
-
-1. Ouvrez l'onglet **Mobile PWA & QR** sur votre PC et scannez le QR Code avec votre smartphone (sur le même Wi-Fi).
-2. **Android (Chrome)** : Menu `⋮` → *Installer l'application* (ou bouton *Installer l'app* dans le menu).
-3. **iOS (Safari)** : Bouton *Partager* → *Sur l'écran d'accueil*.
-
-> **Note sur la Caméra / Micro sur mobile en réseau local :**
-> Les navigateurs mobiles n'autorisent `getUserMedia` (caméra/micro) que sur `localhost` ou en **HTTPS**. Pour diffuser la caméra de votre téléphone vers votre serveur Linux/Docker, placez un léger reverse-proxy HTTPS devant le port `8090` (ex. Caddy, Nginx Proxy Manager ou Traefik). Tous les autres modes (Effets serveur, Vidéos/Images locales, Dessin tactile, Contrôleurs WLED) fonctionnent immédiatement en HTTP simple.
+</details>
 
 ---
 
-## Architecture du projet
+## 🎨 Studio d'Animation Pixel Art
+
+L'onglet **Studio Animation** permet de créer des animations complètes pour matrices LED sans logiciel lourd :
+
+- **Outils** : Pinceau (1/2/3 px), Gomme, Pot de peinture, Pipette, Ligne, Rectangle, Cercle, Annuler / Rétablir (30 étapes).
+- **Aides créatives** : **Pelure d'oignon** (*Onion Skin*) pour voir la frame précédente, **Symétrie Miroir H/V** en temps réel, boutons de décalage `← ↑ ↓ →` avec bouclage.
+- **Générateurs en 1 clic** : *Auto-Défilement*, *Auto-Pulsation*, et modèles prêts à l'emploi (❤️ *Cœur battant*, 👾 *Space Invader*, ⭐ *Étoile*, 📊 *Égaliseur*).
+- **Sauvegarde & Mode Autonome** : cliquez sur **Sauvegarder** puis sur **▶ Autonome** dans la bibliothèque — votre animation Pixel Art tourne alors directement depuis le conteneur Docker/Linux même si vous éteignez votre PC ou téléphone !
+
+---
+
+## 📱 Application Mobile PWA & QR Code
+
+1. Ouvrez l'onglet **Mobile PWA & QR** sur votre ordinateur et scannez le QR Code avec votre téléphone sur le même Wi-Fi.
+2. **Android (Chrome)** : Menu `⋮` → **Installer l'application** (ou via le bouton intégré).
+3. **iOS (Safari)** : Partager → **Sur l'écran d'accueil**.
+
+> **Note sur la Caméra / Micro depuis un téléphone sur le LAN :**
+> Les navigateurs mobiles exigent **HTTPS** (ou `localhost`) pour autoriser `getUserMedia`. Placez un simple reverse-proxy HTTPS (Caddy, Nginx Proxy Manager ou Traefik) devant le port `8090` si vous souhaitez diffuser la caméra de votre téléphone. Toutes les autres fonctions (effets, animations, vidéos/images locales, texte, contrôleurs WLED) fonctionnent directement en HTTP.
+
+---
+
+## 📡 Protocoles supportés
+
+| Protocole | Port UDP | Capacité / Paquet | Notes |
+| :--- | :---: | :---: | :--- |
+| **DDP** *(Recommandé)* | `4048` | 480 pixels RGB (1440 octets) | Natif WLED, faible latence, découpage multi-paquets avec flag `PUSH`. |
+| **Art-Net (ArtDMX)** | `6454` | 170 pixels RGB / univers | Support multi-univers automatique (510 canaux/univers). |
+| **E1.31 (sACN)** | `5568` | 170 pixels RGB / univers | Unicast & Multicast (`239.255.x.x`), priorité configurable. |
+
+---
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    subgraph Client ["🌐 Navigateur Desktop / 📱 Mobile PWA"]
+        S1["🖥️ Écran / Fenêtre"]
+        S2["🎬 Vidéo / GIF / Image"]
+        S3["📷 Caméra & 🎵 Audio FFT"]
+        S4["🎨 Studio Pixel Art & 💬 Texte"]
+        P["Canvas Pipeline + Gamma"]
+        S1 & S2 & S3 & S4 --> P
+    end
+
+    subgraph Server ["🐳 Micro-Docker / Linux (Binaire Go ~8 Mo)"]
+        WS["WebSocket Binaire /ws/stream"]
+        ENG["Moteur Autonome Serveur<br/>(Effets & Animations)"]
+        MAP["Mapper Multi-Matrices<br/>(Crop, Serpentin, Rotation, LUT)"]
+        UDP["Dispatcher UDP"]
+        WS --> MAP
+        ENG --> MAP
+        MAP --> UDP
+    end
+
+    subgraph Hardware ["💡 Contrôleurs LED"]
+        W1["WLED #1 (DDP :4048)"]
+        W2["WLED #2 (Art-Net :6454)"]
+        W3["WLED #3 (E1.31 :5568)"]
+    end
+
+    P -- "Trames RGB brutes (WS)" --> WS
+    UDP --> W1 & W2 & W3
+```
+
+<details>
+<summary>📂 Structure des fichiers du projet</summary>
 
 ```text
 ├── cmd/wledsync/main.go        # Point d'entrée CLI & serveur HTTP
 ├── internal/
-│   ├── config/config.go        # Persistance JSON (matrice, contrôleurs, presets)
+│   ├── config/
+│   │   ├── config.go           # Persistance JSON (matrice, contrôleurs, presets)
+│   │   └── animations.go       # Persistance JSON des animations Pixel Art
 │   ├── protocol/
 │   │   ├── ddp.go              # Protocole DDP (UDP 4048)
 │   │   ├── artnet.go           # Protocole Art-Net ArtDMX (UDP 6454)
 │   │   ├── e131.go             # Protocole ANSI E1.31 / sACN (UDP 5568)
-│   │   ├── mapper.go           # Découpage multi-matrices, serpentin, gamma LUT
-│   │   └── sender.go           # Dispatcher UDP temps réel & télémétrie
-│   ├── wled/client.go          # API WLED (/json/info, /json/state) & scan LAN
-│   ├── engine/effects.go       # Moteur d'effets autonomes côté serveur
+│   │   ├── mapper.go           # Mapping multi-matrices, serpentin, rotation, LUT gamma
+│   │   └── sender.go           # Dispatcher UDP haute performance & télémétrie
+│   ├── wled/client.go          # API WLED (/json/info, /json/state) & découverte LAN
+│   ├── engine/effects.go       # Moteur autonome serveur (effets + lecteur d'animations)
 │   └── server/
 │       ├── ws.go               # WebSocket RFC 6455 pur Go (zéro dépendance)
 │       ├── icons.go            # Génération dynamique des icônes PNG PWA
-│       └── server.go           # API REST, WebSocket /ws/stream & assets SPA
-├── web/                        # Frontend Desktop + Mobile PWA embarqué
-│   ├── index.html
-│   ├── manifest.json
-│   ├── sw.js
+│       └── server.go           # API REST, WebSocket /ws/stream & SPA embarquée
+├── web/                        # Interface Desktop + Mobile PWA (go:embed)
+│   ├── index.html, manifest.json, sw.js
 │   ├── css/style.css
-│   ├── icons/icon.svg
-│   └── js/                     # app.js, pipeline.js, sources.js, devices.js, gif-encoder.js, qrcode.js
+│   └── js/                     # app, pipeline, sources, animator, playlist, devices, gif-decoder, gif-encoder, qrcode
 ├── Dockerfile                  # Build multi-stage -> FROM scratch (~8 Mo)
 ├── docker-compose.yml
 ├── Makefile
 └── scripts/install-linux.sh
 ```
+
+</details>
+
+---
+
+## 🔌 API REST & WebSocket
+
+<details>
+<summary>Voir les endpoints disponibles</summary>
+
+| Méthode | Endpoint | Description |
+| :---: | :--- | :--- |
+| `WS` | `/ws/stream?source=...` | Flux binaire temps réel : `[wHi, wLo, hHi, hLo, R, G, B, ...]` |
+| `GET / PUT` | `/api/config` | Lecture / mise à jour de la configuration complète |
+| `PUT` | `/api/matrix` | Dimensions virtuelles, FPS cible, luminosité globale, gamma |
+| `GET / POST / PUT / DELETE` | `/api/devices` | Gestion des contrôleurs WLED et de leur zone sur le mur |
+| `GET / POST / PUT / DELETE` | `/api/animations` | Bibliothèque d'animations Pixel Art sauvegardées |
+| `POST` | `/api/animation/play/{id}` | Lance une animation Pixel Art en mode serveur autonome |
+| `POST` | `/api/effect/start` / `stop` | Démarre / arrête un effet serveur autonome |
+| `POST` | `/api/blackout` | Extinction instantanée de toutes les LEDs |
+| `GET` | `/api/wled/discover` | Scan LAN des contrôleurs WLED |
+| `GET / POST` | `/api/wled/info` / `state` | Proxy `/json/info` et `/json/state` vers un contrôleur WLED |
+| `GET` | `/api/stats` | Télémétrie temps réel (FPS, paquets/s, kbps, statut serveur) |
+
+</details>

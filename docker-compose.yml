@@ -1,7 +1,6 @@
 services:
   wled-studio:
     build: .
-    image: wled-studio:latest
     container_name: wled-studio
     restart: unless-stopped
     # Recommandé sur Linux : accès direct au LAN pour le scan WLED, QR Code IP locale et E1.31 Multicast

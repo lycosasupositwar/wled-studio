@@ -41,7 +41,7 @@
 | 🏠 **Home Assistant (Add-on + HACS)** | Disponible en **Add-on HAOS (Ingress)** ET en **intégration HACS** (`custom_components/wled_studio`) avec entités `select`, `number`, `button`, `sensor` et service `wled_studio.notify`. |
 | 🔁 **Playlist 24/7, Horloge/Météo & Planificateur** | Enchaînez effets, animations et **Horloge + Météo Open-Meteo** (sans clé API) **directement sur le serveur** avec planification quotidienne (`HH:MM`) et **Notifications Flash** (`POST /api/notify`). |
 | 🎮 **Arcade LED (Mobile & Clavier)** | Jouez à **🐍 Snake**, **🧱 Tetris** et **👾 Space Invaders** directement sur votre matrice WLED depuis le pavé tactile Mobile PWA ou le clavier ! |
-| 🧩 **Mur Multi-Matrices WLED** | Combinez plusieurs contrôleurs WLED en un seul écran virtuel (`offsetX/Y`, rotation `0/90/180/270°`, miroir H/V, câblage serpentin horizontal/vertical, ordre `RGB/GRB/...`). |
+| 🧩 **Mur Multi-Matrices, Mode Indépendant & 🌉 Storyboard** | Combinez plusieurs contrôleurs en **un seul mur**, pilotez **chaque matrice indépendamment en simultané**, ou créez un **🌉 Storyboard Multi-Matrices** avec plages de frames (`#1–12` sur Panneau 1, `#13–28` sur Panneau 2...), décors persistants et traversées directionnelles (`→ ← ↓ ↑`) ! |
 | 🔍 **Découverte LAN & Contrôle** | Scan automatique des contrôleurs WLED sur le réseau local, détection des dimensions 2D (`/json/info`), contrôle Power ON/OFF et **QR Code** d'accès mobile immédiat. |
 
 ---
@@ -111,6 +111,8 @@ L'onglet **Studio Animation** permet de créer des animations complètes pour ma
 - **Aides créatives** : **Pelure d'oignon** (*Onion Skin*) pour voir la frame précédente, **Symétrie Miroir H/V** en temps réel, boutons de décalage `← ↑ ↓ →` avec bouclage.
 - **Auto-Animation depuis 1 seule frame (8 styles)** : dessinez une image et générez instantanément de vraies frames éditables dans la timeline (*Défilement H/V*, *Pulsation*, *Cycle Arc-en-Ciel*, *Flottement / Rebond*, *Scintillement Étoilé*, *Rotation 90°*, *Glitch Néon*).
 - **16 modèles prêts à l'emploi (adaptés `8×8`, `16×16` et `32×32+`)** : 🎅 *Traîneau du Père Noël*, 🎄 *Sapin de Noël*, ⛄ *Bonhomme de Neige*, 🎃 *Citrouille Halloween*, 🎆 *Feu d'Artifice*, 🌅 *Synthwave Rétro*, ⛈️ *Orage & Éclairs*, 🔥 *Feu de Camp*, 🚀 *Fusée Spatiale*, 🛸 *OVNI*, 🟡 *Pac-Man*, 🦕 *Dino Runner*, 🌈 *Nyan Cat*, 🐠 *Aquarium*, ❤️ *Cœur Battant*, 👾 *Space Invader*.
+- **🌉 Storyboard & Parcours Multi-Matrices** : attribuez une **plage de frames** (`#1–12`, `#13–28`, `#29–40`...) ou une **animation dédiée** à chaque panneau pour raconter une histoire continue entre plusieurs matrices (avec option *Garder le décor allumé* après le passage du personnage), ou faites glisser librement un sprite dans n'importe quelle direction (`→`, `←`, `↓`, `↑`) !
+- **📥 Import Image / GIF & 💬 Texte → Frames** : importez un PNG/JPG/GIF ou générez un texte défilant directement en frames éditables, avec raccourcis clavier (`Ctrl+Z`, `Espace`, `←/→`, `B/E/G`).
 - **Sauvegarde & Mode Autonome** : cliquez sur **Sauvegarder** puis sur **▶ Autonome** dans la bibliothèque — votre animation Pixel Art tourne alors directement depuis le conteneur Docker/Linux même si vous éteignez votre PC ou téléphone !
 
 ---
@@ -187,7 +189,11 @@ flowchart LR
 │   ├── wled/
 │   │   ├── client.go           # API WLED (/json/info, /json/state) & découverte LAN
 │   │   └── audiosync.go        # Récepteur UDP WLED AudioSync V1/V2 (port 11988)
-│   ├── engine/effects.go       # Moteur autonome serveur (effets, AudioSync & animations)
+│   ├── engine/
+│   │   ├── effects.go          # 8 effets temps réel + 4 visualiseurs Micro WLED AudioSync
+│   │   ├── font5x7.go          # Police bitmap 4x5 & icônes météo pixel art
+│   │   ├── autonomous.go       # Horloge/Météo Open-Meteo, Notifications Flash, Playlist 24/7 & Planificateur
+│   │   └── manager.go          # Contrôle indépendant par matrice & Chorégraphie Multi-Matrices (Relay)
 │   └── server/
 │       ├── ws.go               # WebSocket RFC 6455 pur Go (zéro dépendance)
 │       ├── icons.go            # Génération dynamique des icônes PNG PWA
@@ -195,7 +201,9 @@ flowchart LR
 ├── web/                        # Interface Desktop + Mobile PWA (go:embed, Ingress-safe)
 │   ├── index.html, manifest.json, sw.js
 │   ├── css/style.css
-│   └── js/                     # app, pipeline, sources, animator, templates, templates-small, playlist, devices, gif-decoder, gif-encoder, qrcode
+│   └── js/                     # app, pipeline, sources, animator, templates, templates-small, games, playlist, devices, gif-decoder, gif-encoder, qrcode
+├── custom_components/wled_studio/ # Intégration HACS Home Assistant (select, number, button, sensor, notify)
+├── hacs.json                   # Manifest HACS
 ├── wled-studio/                # Add-on Home Assistant (config.yaml, Dockerfile, DOCS.md)
 ├── repository.yaml             # Dépôt Add-on Home Assistant
 ├── .github/workflows/          # Build & publication multi-arch GHCR (amd64, aarch64, armv7)
@@ -221,7 +229,8 @@ flowchart LR
 | `PUT` | `/api/matrix` | Dimensions virtuelles, FPS cible, luminosité globale, gamma |
 | `GET / POST / PUT / DELETE` | `/api/devices` | Gestion des contrôleurs WLED et de leur zone sur le mur |
 | `GET / POST / PUT / DELETE` | `/api/animations` | Bibliothèque d'animations Pixel Art sauvegardées |
-| `POST` | `/api/animation/play/{id}` | Lance une animation Pixel Art en mode serveur autonome |
+| `POST` | `/api/animation/play/{id}?target=...` | Lance une animation Pixel Art en mode autonome (toutes ou matrice précise) |
+| `POST` | `/api/animation/relay/{id}` | Mode **🌉 Traversée** : fait glisser l'animation de panneau en panneau |
 | `POST` | `/api/effect/start` / `stop` | Démarre / arrête un effet serveur autonome |
 | `POST` | `/api/blackout` | Extinction instantanée de toutes les LEDs |
 | `GET` | `/api/wled/discover` | Scan LAN des contrôleurs WLED |

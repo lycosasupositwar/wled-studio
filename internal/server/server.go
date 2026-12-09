@@ -20,7 +20,7 @@ type Server struct {
 	store      *config.Store
 	animStore  *config.AnimationStore
 	dispatcher *protocol.Dispatcher
-	engine     *engine.Engine
+	manager    *engine.Manager
 	wledClient *wled.Client
 	audioSync  *wled.AudioSyncReceiver
 	webFS      fs.FS
@@ -34,7 +34,7 @@ func New(
 	store *config.Store,
 	animStore *config.AnimationStore,
 	dispatcher *protocol.Dispatcher,
-	eng *engine.Engine,
+	mgr *engine.Manager,
 	wledClient *wled.Client,
 	audioSync *wled.AudioSyncReceiver,
 	webFS fs.FS,
@@ -45,7 +45,7 @@ func New(
 		store:      store,
 		animStore:  animStore,
 		dispatcher: dispatcher,
-		engine:     eng,
+		manager:    mgr,
 		wledClient: wledClient,
 		audioSync:  audioSync,
 		webFS:      webFS,
@@ -102,6 +102,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/animations", s.handleAnimations)
 	s.mux.HandleFunc("/api/animations/", s.handleAnimationByID)
 	s.mux.HandleFunc("/api/animation/play/", s.handleAnimationPlay)
+	s.mux.HandleFunc("/api/animation/relay/", s.handleAnimationRelay)
 
 	// WLED discovery & control proxy
 	s.mux.HandleFunc("/api/wled/discover", s.handleWLEDDiscover)
@@ -136,9 +137,10 @@ func (s *Server) handleWSStream(w http.ResponseWriter, r *http.Request) {
 	if sourceName == "" {
 		sourceName = "web"
 	}
+	targetID := r.URL.Query().Get("target")
 
-	// Stop headless effect when a live browser stream connects
-	s.engine.Stop()
+	// Stop autonomous engine for this target when a live browser stream connects
+	s.manager.StopTarget(targetID)
 
 	const maxFrameBytes = 4 * 1024 * 1024 // 4 MB safety cap
 	for {
@@ -152,15 +154,21 @@ func (s *Server) handleWSStream(w http.ResponseWriter, r *http.Request) {
 			rgb := payload[4:]
 			if width > 0 && height > 0 && len(rgb) >= width*height*3 {
 				cfg := s.store.Get()
-				s.dispatcher.SendFrame(rgb, width, height, sourceName, cfg)
+				s.dispatcher.SendFrameTo(rgb, width, height, sourceName, cfg, targetID)
 			}
 		} else if op == wsOpText {
-			// Optional control message: {"source":"camera"}
 			var msg struct {
 				Source string `json:"source"`
+				Target string `json:"target"`
 			}
-			if json.Unmarshal(payload, &msg) == nil && msg.Source != "" {
-				sourceName = msg.Source
+			if json.Unmarshal(payload, &msg) == nil {
+				if msg.Source != "" {
+					sourceName = msg.Source
+				}
+				if msg.Target != "" {
+					targetID = msg.Target
+					s.manager.StopTarget(targetID)
+				}
 			}
 		}
 	}
@@ -302,10 +310,11 @@ func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
 		as = s.audioSync.Latest()
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"stream":    s.dispatcher.Stats(),
-		"server":    s.engine.Status(),
-		"audioSync": as,
-		"version":   s.version,
+		"stream":        s.dispatcher.Stats(),
+		"server":        s.manager.WallStatus(),
+		"deviceEngines": s.manager.DeviceStatuses(),
+		"audioSync":     as,
+		"version":       s.version,
 	})
 }
 
@@ -329,8 +338,9 @@ func (s *Server) handleBlackout(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	s.engine.Stop()
-	s.dispatcher.Blackout(s.store.Get())
+	target := r.URL.Query().Get("target")
+	s.manager.StopTarget(target)
+	s.dispatcher.BlackoutTarget(s.store.Get(), target)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -342,6 +352,7 @@ func (s *Server) handleEffectStart(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Effect string         `json:"effect"`
 		Params map[string]any `json:"params"`
+		Target string         `json:"target"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -350,8 +361,13 @@ func (s *Server) handleEffectStart(w http.ResponseWriter, r *http.Request) {
 	if body.Effect == "" {
 		body.Effect = "plasma"
 	}
-	s.engine.Start(body.Effect, body.Params)
-	writeJSON(w, http.StatusOK, s.engine.Status())
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	eng := s.manager.TargetForStart(target)
+	eng.Start(body.Effect, body.Params)
+	writeJSON(w, http.StatusOK, eng.Status())
 }
 
 func (s *Server) handleEffectStop(w http.ResponseWriter, r *http.Request) {
@@ -359,8 +375,9 @@ func (s *Server) handleEffectStop(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	s.engine.Stop()
-	writeJSON(w, http.StatusOK, s.engine.Status())
+	target := r.URL.Query().Get("target")
+	s.manager.StopTarget(target)
+	writeJSON(w, http.StatusOK, s.manager.WallStatus())
 }
 
 func (s *Server) handleAnimations(w http.ResponseWriter, r *http.Request) {
@@ -437,8 +454,31 @@ func (s *Server) handleAnimationPlay(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "animation not found")
 		return
 	}
-	s.engine.StartAnimation(anim)
-	writeJSON(w, http.StatusOK, s.engine.Status())
+	target := r.URL.Query().Get("target")
+	eng := s.manager.TargetForStart(target)
+	eng.StartAnimation(anim)
+	writeJSON(w, http.StatusOK, eng.Status())
+}
+
+func (s *Server) handleAnimationRelay(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	id := strings.TrimPrefix(r.URL.Path, "/api/animation/relay/")
+	anim, ok := s.animStore.Get(id)
+	if !ok {
+		writeError(w, http.StatusNotFound, "animation not found")
+		return
+	}
+	var body struct {
+		Gap   int                `json:"gap"`
+		Speed float64            `json:"speed"`
+		Steps []engine.RelayStep `json:"steps"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	s.manager.StartRelayAnimation(anim, s.animStore, body.Gap, body.Speed, body.Steps)
+	writeJSON(w, http.StatusOK, s.manager.WallStatus())
 }
 
 func (s *Server) handleClockStart(w http.ResponseWriter, r *http.Request) {
@@ -447,11 +487,17 @@ func (s *Server) handleClockStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Color string `json:"color"`
+		Color  string `json:"color"`
+		Target string `json:"target"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
-	s.engine.StartClockWeather(body.Color)
-	writeJSON(w, http.StatusOK, s.engine.Status())
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	eng := s.manager.TargetForStart(target)
+	eng.StartClockWeather(body.Color)
+	writeJSON(w, http.StatusOK, eng.Status())
 }
 
 func (s *Server) handleWeather(w http.ResponseWriter, r *http.Request) {
@@ -483,6 +529,7 @@ func (s *Server) handleNotify(w http.ResponseWriter, r *http.Request) {
 		Text     string `json:"text"`
 		Color    string `json:"color"`
 		Duration int    `json:"duration"`
+		Target   string `json:"target"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -492,7 +539,12 @@ func (s *Server) handleNotify(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "missing text")
 		return
 	}
-	s.engine.Notify(body.Text, body.Color, body.Duration)
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	eng := s.manager.TargetForStart(target)
+	eng.Notify(body.Text, body.Color, body.Duration)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -526,8 +578,10 @@ func (s *Server) handlePlaylistStart(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "playlist is empty")
 		return
 	}
-	s.engine.StartServerPlaylist(items, s.animStore)
-	writeJSON(w, http.StatusOK, s.engine.Status())
+	target := r.URL.Query().Get("target")
+	eng := s.manager.TargetForStart(target)
+	eng.StartServerPlaylist(items, s.animStore)
+	writeJSON(w, http.StatusOK, eng.Status())
 }
 
 func (s *Server) handlePlaylistStop(w http.ResponseWriter, r *http.Request) {
@@ -535,8 +589,9 @@ func (s *Server) handlePlaylistStop(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	s.engine.Stop()
-	writeJSON(w, http.StatusOK, s.engine.Status())
+	target := r.URL.Query().Get("target")
+	s.manager.StopTarget(target)
+	writeJSON(w, http.StatusOK, s.manager.WallStatus())
 }
 
 func (s *Server) handleSchedules(w http.ResponseWriter, r *http.Request) {

@@ -21,12 +21,14 @@ type Status struct {
 	Params  map[string]any `json:"params"`
 }
 
-// Engine runs autonomous server-side effects, animations, and WLED AudioSync visualizers.
+// Engine runs autonomous server-side effects, animations, and WLED AudioSync visualizers
+// for either the virtual wall ("all") or an individual target device ID.
 type Engine struct {
 	mu         sync.Mutex
 	store      *config.Store
 	dispatcher *protocol.Dispatcher
 	audioSync  *wled.AudioSyncReceiver
+	targetID   string
 
 	running    bool
 	effect     string
@@ -37,14 +39,35 @@ type Engine struct {
 	dropSpeeds []float64
 }
 
-// New creates a new headless effects engine.
+// New creates a new headless effects engine targeting all enabled devices (virtual wall).
 func New(store *config.Store, dispatcher *protocol.Dispatcher, audioSync *wled.AudioSyncReceiver) *Engine {
+	return NewForTarget(store, dispatcher, audioSync, "")
+}
+
+// NewForTarget creates an independent engine bound to a specific device ID (or "" for all).
+func NewForTarget(store *config.Store, dispatcher *protocol.Dispatcher, audioSync *wled.AudioSyncReceiver, targetID string) *Engine {
 	return &Engine{
 		store:      store,
 		dispatcher: dispatcher,
 		audioSync:  audioSync,
+		targetID:   targetID,
 		params:     map[string]any{},
 	}
+}
+
+func (e *Engine) targetDimensions(cfg config.AppConfig) (int, int) {
+	if e.targetID != "" && e.targetID != "all" {
+		for _, d := range cfg.Devices {
+			if d.ID == e.targetID && d.Width > 0 && d.Height > 0 {
+				return d.Width, d.Height
+			}
+		}
+	}
+	return cfg.Matrix.Width, cfg.Matrix.Height
+}
+
+func (e *Engine) send(buf []byte, w, h int, source string, cfg config.AppConfig) {
+	e.dispatcher.SendFrameTo(buf, w, h, source, cfg, e.targetID)
 }
 
 // Start launches the requested server-side effect or audio visualizer loop.
@@ -120,7 +143,7 @@ func (e *Engine) StartAnimation(anim config.Animation) {
 			default:
 			}
 			cfg := e.store.Get()
-			e.dispatcher.SendFrame(decoded[idx], anim.Width, anim.Height, "anim:"+anim.Name, cfg)
+			e.send(decoded[idx], anim.Width, anim.Height, "anim:"+anim.Name, cfg)
 			idx = (idx + 1) % len(decoded)
 
 			select {
@@ -166,7 +189,7 @@ func (e *Engine) loop(stopCh chan struct{}) {
 		default:
 		}
 
-		w, h := cfg.Matrix.Width, cfg.Matrix.Height
+		w, h := e.targetDimensions(cfg)
 		if w <= 0 || h <= 0 {
 			time.Sleep(100 * time.Millisecond)
 			continue
@@ -183,7 +206,7 @@ func (e *Engine) loop(stopCh chan struct{}) {
 
 		t := time.Since(start).Seconds()
 		e.render(buf, w, h, effect, params, t, rng)
-		e.dispatcher.SendFrame(buf, w, h, "server:"+effect, cfg)
+		e.send(buf, w, h, "server:"+effect, cfg)
 
 		select {
 		case <-stopCh:

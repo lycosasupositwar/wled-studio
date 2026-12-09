@@ -78,9 +78,9 @@ func main() {
 	audioSync := wled.NewAudioSyncReceiver()
 	defer audioSync.Close()
 
-	eng := engine.New(store, dispatcher, audioSync)
-	defer eng.Stop()
-	eng.StartScheduler(animStore)
+	mgr := engine.NewManager(store, dispatcher, audioSync)
+	defer mgr.StopAll()
+	mgr.StartScheduler(animStore)
 
 	wledClient := wled.NewClient()
 
@@ -89,7 +89,7 @@ func main() {
 		port = "8090"
 	}
 
-	srv := server.New(store, animStore, dispatcher, eng, wledClient, audioSync, web.Assets, port, appVersion)
+	srv := server.New(store, animStore, dispatcher, mgr, wledClient, audioSync, web.Assets, port, appVersion)
 	httpServer := &http.Server{
 		Addr:              *addr,
 		Handler:           srv.Handler(),
@@ -111,7 +111,7 @@ func main() {
 	<-quit
 
 	log.Println("Arrêt de WLED Studio...")
-	eng.Stop()
+	mgr.StopAll()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	_ = httpServer.Shutdown(ctx)

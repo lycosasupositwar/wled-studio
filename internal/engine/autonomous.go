@@ -95,11 +95,11 @@ func (e *Engine) StartClockWeather(colorHex string) {
 			default:
 			}
 			cfg := e.store.Get()
-			w, h := cfg.Matrix.Width, cfg.Matrix.Height
+			w, h := e.targetDimensions(cfg)
 			if w > 0 && h > 0 {
 				buf := make([]byte, w*h*3)
 				e.renderClockWeatherFrame(buf, w, h, cfg.Weather, r, g, b, frame)
-				e.dispatcher.SendFrame(buf, w, h, "server:clock", cfg)
+				e.send(buf, w, h, "server:clock", cfg)
 			}
 			frame++
 			select {
@@ -187,7 +187,7 @@ func (e *Engine) Notify(text, colorHex string, durationSec int) {
 			default:
 			}
 			cfg := e.store.Get()
-			w, h := cfg.Matrix.Width, cfg.Matrix.Height
+			w, h := e.targetDimensions(cfg)
 			if w > 0 && h > 0 {
 				buf := make([]byte, w*h*3)
 				// Subtle colored top & bottom alert bars
@@ -198,7 +198,7 @@ func (e *Engine) Notify(text, colorHex string, durationSec int) {
 				}
 				ty := maxInt(1, (h-5)/2)
 				drawBitmapText(buf, w, h, text, int(math.Round(scrollX)), ty, r, g, b)
-				e.dispatcher.SendFrame(buf, w, h, "notify", cfg)
+				e.send(buf, w, h, "notify", cfg)
 
 				scrollX -= 0.65
 				if scrollX < float64(-tw-2) {
@@ -271,11 +271,11 @@ func (e *Engine) StartServerPlaylist(items []config.PlaylistItem, animStore *con
 					default:
 					}
 					cfg := e.store.Get()
-					w, h := cfg.Matrix.Width, cfg.Matrix.Height
+					w, h := e.targetDimensions(cfg)
 					if w > 0 && h > 0 {
 						buf := make([]byte, w*h*3)
 						e.renderClockWeatherFrame(buf, w, h, cfg.Weather, r, g, b, frame)
-						e.dispatcher.SendFrame(buf, w, h, "playlist:clock", cfg)
+						e.send(buf, w, h, "playlist:clock", cfg)
 					}
 					frame++
 					select {
@@ -299,11 +299,11 @@ func (e *Engine) StartServerPlaylist(items []config.PlaylistItem, animStore *con
 					default:
 					}
 					cfg := e.store.Get()
-					w, h := cfg.Matrix.Width, cfg.Matrix.Height
+					w, h := e.targetDimensions(cfg)
 					if w > 0 && h > 0 {
 						buf := make([]byte, w*h*3)
 						drawBitmapText(buf, w, h, item.Value, int(math.Round(scrollX)), maxInt(0, (h-5)/2), r, g, b)
-						e.dispatcher.SendFrame(buf, w, h, "playlist:text", cfg)
+						e.send(buf, w, h, "playlist:text", cfg)
 						scrollX -= 0.6
 						if scrollX < float64(-tw-2) {
 							scrollX = float64(w + 2)
@@ -339,7 +339,7 @@ func (e *Engine) StartServerPlaylist(items []config.PlaylistItem, animStore *con
 							default:
 							}
 							cfg := e.store.Get()
-							e.dispatcher.SendFrame(decoded[fi%len(decoded)], anim.Width, anim.Height, "playlist:"+anim.Name, cfg)
+							e.send(decoded[fi%len(decoded)], anim.Width, anim.Height, "playlist:"+anim.Name, cfg)
 							fi++
 							select {
 							case <-stopCh:
@@ -364,13 +364,13 @@ func (e *Engine) StartServerPlaylist(items []config.PlaylistItem, animStore *con
 					default:
 					}
 					cfg := e.store.Get()
-					w, h := cfg.Matrix.Width, cfg.Matrix.Height
+					w, h := e.targetDimensions(cfg)
 					if w > 0 && h > 0 {
 						if len(buf) != w*h*3 {
 							buf = make([]byte, w*h*3)
 						}
 						e.render(buf, w, h, item.Value, map[string]any{"speed": 1.0, "scale": 1.0}, time.Since(start).Seconds(), rng)
-						e.dispatcher.SendFrame(buf, w, h, "playlist:"+item.Value, cfg)
+						e.send(buf, w, h, "playlist:"+item.Value, cfg)
 					}
 					fps := cfg.Matrix.TargetFPS
 					if fps <= 0 {

@@ -57,12 +57,14 @@ export class PlaylistManager {
     if (this.items.length === 0) return this.app.toast('La playlist est vide', 'err');
     this.app.stopStream();
     await this.save();
-    const resp = await fetch('api/playlist/start', { method: 'POST' });
+    const t = encodeURIComponent(this.app.targetDevice || 'all');
+    const resp = await fetch(`api/playlist/start?target=${t}`, { method: 'POST' });
     if (resp.ok) this.app.toast('Playlist 24/7 lancée sur le serveur !', 'ok');
   }
 
   async stopServer() {
-    await fetch('api/playlist/stop', { method: 'POST' });
+    const t = encodeURIComponent(this.app.targetDevice || 'all');
+    await fetch(`api/playlist/stop?target=${t}`, { method: 'POST' });
     this.app.toast('Playlist serveur arrêtée', 'ok');
   }
 

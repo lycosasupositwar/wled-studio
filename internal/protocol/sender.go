@@ -80,6 +80,12 @@ func (d *Dispatcher) ClearAddrCache() {
 
 // SendFrame dispatches a single RGB frame across all enabled devices in cfg.
 func (d *Dispatcher) SendFrame(rgb []byte, width, height int, source string, cfg config.AppConfig) {
+	d.SendFrameTo(rgb, width, height, source, cfg, "")
+}
+
+// SendFrameTo dispatches an RGB frame either to all enabled devices (targetID == "" or "all")
+// or to a single specific device (filling that device independently from offset 0,0).
+func (d *Dispatcher) SendFrameTo(rgb []byte, width, height int, source string, cfg config.AppConfig, targetID string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
@@ -97,14 +103,24 @@ func (d *Dispatcher) SendFrame(rgb []byte, width, height int, source string, cfg
 	}
 	d.e131Seq++
 
+	singleTarget := targetID != "" && targetID != "all"
 	activeCount := 0
 	framePackets := 0
 	frameBytes := 0
 	var lastErr string
 
 	for _, dev := range cfg.Devices {
-		if !dev.Enabled || dev.Host == "" {
-			continue
+		if singleTarget {
+			if dev.ID != targetID || dev.Host == "" {
+				continue
+			}
+			// Independent mode: render starting at (0,0) for this specific matrix
+			dev.OffsetX = 0
+			dev.OffsetY = 0
+		} else {
+			if !dev.Enabled || dev.Host == "" {
+				continue
+			}
 		}
 		activeCount++
 
@@ -175,14 +191,27 @@ func (d *Dispatcher) SendFrame(rgb []byte, width, height int, source string, cfg
 	}
 }
 
-// Blackout sends an all-black frame to all enabled devices.
+// Blackout sends an all-black frame to all enabled devices (or a single targetID).
 func (d *Dispatcher) Blackout(cfg config.AppConfig) {
+	d.BlackoutTarget(cfg, "")
+}
+
+// BlackoutTarget sends an all-black frame to a specific device or all devices.
+func (d *Dispatcher) BlackoutTarget(cfg config.AppConfig, targetID string) {
 	w, h := cfg.Matrix.Width, cfg.Matrix.Height
+	if targetID != "" && targetID != "all" {
+		for _, dev := range cfg.Devices {
+			if dev.ID == targetID && dev.Width > 0 && dev.Height > 0 {
+				w, h = dev.Width, dev.Height
+				break
+			}
+		}
+	}
 	if w <= 0 || h <= 0 {
 		return
 	}
 	black := make([]byte, w*h*3)
-	d.SendFrame(black, w, h, "blackout", cfg)
+	d.SendFrameTo(black, w, h, "blackout", cfg, targetID)
 }
 
 // Stats returns a snapshot of current streaming metrics.

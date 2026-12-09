@@ -45,7 +45,9 @@ export class AnimationStudio {
     this.liveCtx = this.liveCanvas.getContext('2d');
 
     this.savedAnimations = [];
+    this.relaySteps = [];
     this._bindEvents();
+    this._bindRelayEvents();
     this.renderEditor();
     this.renderTimeline();
   }
@@ -954,7 +956,8 @@ export class AnimationStudio {
           </div>
         </div>
         <div class="device-actions">
-          <button class="btn btn-primary btn-sm" data-lib-act="play-server" data-id="${escapeHTML(a.id)}" title="Tourne directement sur le serveur Linux/Docker">▶ Autonome</button>
+          <button class="btn btn-primary btn-sm" data-lib-act="play-server" data-id="${escapeHTML(a.id)}" title="Tourne sur la cible sélectionnée (même navigateur fermé)">▶ Autonome</button>
+          <button class="btn btn-soft btn-sm" data-lib-act="relay" data-id="${escapeHTML(a.id)}" title="Fait traverser l'animation de panneau en panneau">🌉 Traversée</button>
           <button class="btn btn-soft btn-sm" data-lib-act="edit" data-id="${escapeHTML(a.id)}">Éditer</button>
           <button class="btn btn-danger btn-sm" data-lib-act="delete" data-id="${escapeHTML(a.id)}">✕</button>
         </div>
@@ -975,6 +978,8 @@ export class AnimationStudio {
       ctx.putImageData(img, 0, 0);
     });
 
+    this.refreshRelaySelectors();
+
     this.libraryEl.querySelectorAll('button[data-lib-act]').forEach((btn) => {
       btn.addEventListener('click', () => this._handleLibraryAction(btn.dataset));
     });
@@ -985,8 +990,17 @@ export class AnimationStudio {
     if (!anim) return;
     if (libAct === 'play-server') {
       this.app.stopStream();
-      await fetch(`api/animation/play/${encodeURIComponent(id)}`, { method: 'POST' });
-      this.app.toast(`Animation "${anim.name}" lancée en mode serveur autonome !`, 'ok');
+      const t = encodeURIComponent(this.app.targetDevice || 'all');
+      await fetch(`api/animation/play/${encodeURIComponent(id)}?target=${t}`, { method: 'POST' });
+      this.app.toast(`Animation "${anim.name}" lancée en mode autonome !`, 'ok');
+    } else if (libAct === 'relay') {
+      this.app.stopStream();
+      await fetch(`api/animation/relay/${encodeURIComponent(id)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ gap: 2, speed: 1.0 }),
+      });
+      this.app.toast(`🌉 Traversée multi-matrices lancée pour "${anim.name}" !`, 'ok');
     } else if (libAct === 'edit') {
       this.currentId = anim.id;
       document.getElementById('anim-name').value = anim.name;
@@ -1032,6 +1046,116 @@ export class AnimationStudio {
     } else {
       this.app.toast('Erreur lors de la sauvegarde', 'err');
     }
+  }
+
+  /* ---- Customizable Multi-Matrix Directional Relay Path Builder ---- */
+  _bindRelayEvents() {
+    document.getElementById('relay-speed')?.addEventListener('input', (e) => {
+      document.getElementById('val-relay-speed').textContent = `${(Number(e.target.value) / 100).toFixed(1)}×`;
+    });
+    document.getElementById('btn-relay-add-step')?.addEventListener('click', () => {
+      const deviceId = document.getElementById('relay-step-device').value;
+      const direction = document.getElementById('relay-step-dir').value;
+      const animationId = document.getElementById('relay-step-anim')?.value || '';
+      const startFrame = Number(document.getElementById('relay-step-start')?.value) || 0;
+      const endFrame = Number(document.getElementById('relay-step-end')?.value) || 0;
+      const keepLastFrame = Boolean(document.getElementById('relay-step-keep')?.checked);
+      const gap = Math.max(0, Number(document.getElementById('relay-step-gap').value) || 0);
+      if (!deviceId) return this.app.toast('Ajoutez d’abord un contrôleur WLED', 'err');
+      this.relaySteps.push({ deviceId, animationId, startFrame, endFrame, direction, gap, keepLastFrame });
+      this.renderRelaySteps();
+    });
+    document.getElementById('btn-relay-run')?.addEventListener('click', async () => {
+      const animId = document.getElementById('relay-anim-select').value;
+      if (!animId) return this.app.toast('Sauvegardez d’abord une animation dans la bibliothèque', 'err');
+      const speed = (Number(document.getElementById('relay-speed').value) || 100) / 100;
+      this.app.stopStream();
+      const resp = await fetch(`api/animation/relay/${encodeURIComponent(animId)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ speed, steps: this.relaySteps }),
+      });
+      if (resp.ok) {
+        this.app.toast(`🌉 Parcours multi-matrices lancé (${this.relaySteps.length || 'auto'} étape(s)) !`, 'ok');
+      }
+    });
+  }
+
+  refreshRelaySelectors() {
+    const animSel = document.getElementById('relay-anim-select');
+    const stepAnimSel = document.getElementById('relay-step-anim');
+    if (animSel) {
+      const prev = animSel.value;
+      animSel.innerHTML = this.savedAnimations.length
+        ? this.savedAnimations.map((a) => `<option value="${escapeHTML(a.id)}">${escapeHTML(a.name)} (${a.frames.length}f)</option>`).join('')
+        : `<option value="">(Sauvegardez une animation)</option>`;
+      if (prev && this.savedAnimations.some((a) => a.id === prev)) animSel.value = prev;
+    }
+    if (stepAnimSel) {
+      const prev = stepAnimSel.value;
+      stepAnimSel.innerHTML = `<option value="">(Animation principale)</option>` +
+        this.savedAnimations.map((a) => `<option value="${escapeHTML(a.id)}">${escapeHTML(a.name)} (${a.frames.length}f)</option>`).join('');
+      if (prev && this.savedAnimations.some((a) => a.id === prev)) stepAnimSel.value = prev;
+    }
+    const devSel = document.getElementById('relay-step-device');
+    if (devSel) {
+      const devs = this.app.config?.devices || [];
+      devSel.innerHTML = devs.length
+        ? devs.map((d) => `<option value="${escapeHTML(d.id)}">${escapeHTML(d.name)} (${d.width}×${d.height})</option>`).join('')
+        : `<option value="">(Aucun panneau)</option>`;
+    }
+    this.renderRelaySteps();
+  }
+
+  renderRelaySteps() {
+    const el = document.getElementById('relay-steps-list');
+    if (!el) return;
+    const dirLabels = {
+      play: '🎬 Scène',
+      right: '→ G→D',
+      left: '← D→G',
+      down: '↓ H→B',
+      up: '↑ B→H',
+    };
+    if (this.relaySteps.length === 0) {
+      el.innerHTML = `<div class="muted-sm">Créez votre histoire : ex. 1) Panneau 1 (frames #1–12, grimpe la liane) → 2) Panneau 2 (frames #13–28, court sur le pont) → 3) Panneau 3 (frames #29–40).</div>`;
+      return;
+    }
+    const devs = this.app.config?.devices || [];
+    el.innerHTML = this.relaySteps.map((st, idx) => {
+      const d = devs.find((x) => x.id === st.deviceId);
+      const name = d ? d.name : st.deviceId;
+      const an = st.animationId ? this.savedAnimations.find((a) => a.id === st.animationId) : null;
+      const range = (st.startFrame || st.endFrame) ? ` #${st.startFrame || 1}–${st.endFrame || 'fin'}` : '';
+      return `
+        <div class="pl-row">
+          <div>
+            <strong>${idx + 1}. ${escapeHTML(name)}</strong>
+            • <span class="badge">${dirLabels[st.direction] || st.direction}${range}</span>
+            ${an ? `<span class="mono-sm"> [${escapeHTML(an.name)}]</span>` : ''}
+            ${st.keepLastFrame ? `<span class="muted-sm"> • Décor fixe</span>` : ''}
+          </div>
+          <div class="row-gap">
+            <button class="btn btn-ghost btn-sm" data-rstep-up="${idx}" ${idx === 0 ? 'disabled' : ''}>↑</button>
+            <button class="btn btn-ghost btn-sm" data-rstep-down="${idx}" ${idx === this.relaySteps.length - 1 ? 'disabled' : ''}>↓</button>
+            <button class="btn btn-ghost btn-sm" data-rstep-del="${idx}">✕</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    el.querySelectorAll('[data-rstep-up]').forEach((b) => b.addEventListener('click', () => {
+      const i = Number(b.dataset.rstepUp);
+      if (i > 0) { [this.relaySteps[i - 1], this.relaySteps[i]] = [this.relaySteps[i], this.relaySteps[i - 1]]; this.renderRelaySteps(); }
+    }));
+    el.querySelectorAll('[data-rstep-down]').forEach((b) => b.addEventListener('click', () => {
+      const i = Number(b.dataset.rstepDown);
+      if (i < this.relaySteps.length - 1) { [this.relaySteps[i], this.relaySteps[i + 1]] = [this.relaySteps[i + 1], this.relaySteps[i]]; this.renderRelaySteps(); }
+    }));
+    el.querySelectorAll('[data-rstep-del]').forEach((b) => b.addEventListener('click', () => {
+      this.relaySteps.splice(Number(b.dataset.rstepDel), 1);
+      this.renderRelaySteps();
+    }));
   }
 
   exportGIF() {

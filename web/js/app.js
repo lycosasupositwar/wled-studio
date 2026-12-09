@@ -12,6 +12,7 @@ class WLEDStudioApp {
     this.config = null;
     this.ws = null;
     this.streaming = false;
+    this.targetDevice = 'all';
     this.lastSendAt = 0;
 
     // GIF recording state
@@ -74,6 +75,8 @@ class WLEDStudioApp {
       document.getElementById('sidebar-bri-val').textContent = `${briPct}%`;
 
       this.devices.render();
+      this._refreshTargetSelect();
+      this.animator.refreshRelaySelectors();
     } catch {
       this.toast('Connexion au serveur WLED Studio impossible', 'err');
     }
@@ -106,7 +109,7 @@ class WLEDStudioApp {
     if (this.streaming) return;
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const basePath = location.pathname.endsWith('/') ? location.pathname : location.pathname.replace(/[^/]*$/, '');
-    const wsUrl = `${proto}//${location.host}${basePath}ws/stream?source=${encodeURIComponent(this.sources.activeType)}`;
+    const wsUrl = `${proto}//${location.host}${basePath}ws/stream?source=${encodeURIComponent(this.sources.activeType)}&target=${encodeURIComponent(this.targetDevice || 'all')}`;
     this.ws = new WebSocket(wsUrl);
     this.ws.binaryType = 'arraybuffer';
 
@@ -198,14 +201,35 @@ class WLEDStudioApp {
 
   /* ---- Controls & Events ---- */
   _initControls() {
+    // Target Device Selector (Virtual Wall vs Independent Per-Matrix Control)
+    document.getElementById('target-device-select').addEventListener('change', (e) => {
+      this.targetDevice = e.target.value || 'all';
+      const dev = (this.config?.devices || []).find((d) => d.id === this.targetDevice);
+      if (dev) {
+        this.pipeline.setSize(dev.width, dev.height);
+        this.animator.setMatrixSize(dev.width, dev.height);
+        this.arcade.setMatrixSize(dev.width, dev.height);
+        this.toast(`Cible : ${dev.name} (${dev.width}×${dev.height}) — mode indépendant`, 'ok');
+      } else if (this.config?.matrix) {
+        const m = this.config.matrix;
+        this.pipeline.setSize(m.width, m.height);
+        this.animator.setMatrixSize(m.width, m.height);
+        this.arcade.setMatrixSize(m.width, m.height);
+        this.toast(`Cible : Toutes les matrices (Mur ${m.width}×${m.height})`, 'ok');
+      }
+      if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+        this.ws.send(JSON.stringify({ target: this.targetDevice }));
+      }
+    });
+
     // Stream toggle & Blackout
     document.getElementById('btn-stream-toggle').addEventListener('click', () => {
       this.streaming ? this.stopStream() : this.startStream();
     });
     document.getElementById('btn-blackout').addEventListener('click', async () => {
       this.stopStream();
-      await fetch('api/blackout', { method: 'POST' });
-      this.toast('Blackout envoyé à tous les contrôleurs', 'ok');
+      await fetch(`api/blackout?target=${encodeURIComponent(this.targetDevice || 'all')}`, { method: 'POST' });
+      this.toast('Blackout envoyé', 'ok');
     });
 
     // LED Preview mode toggle
@@ -331,7 +355,7 @@ class WLEDStudioApp {
       });
     });
     document.getElementById('btn-stop-server-fx').addEventListener('click', async () => {
-      await fetch('api/effect/stop', { method: 'POST' });
+      await fetch(`api/effect/stop?target=${encodeURIComponent(this.targetDevice || 'all')}`, { method: 'POST' });
       document.querySelectorAll('#server-fx-grid .fx-tile').forEach((t) => t.classList.remove('active'));
       this.toast('Effet serveur arrêté', 'ok');
     });
@@ -429,7 +453,7 @@ class WLEDStudioApp {
       await fetch('api/clock/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ color }),
+        body: JSON.stringify({ color, target: this.targetDevice || 'all' }),
       });
       this.toast('Horloge & Météo autonome démarrée !', 'ok');
     });
@@ -454,7 +478,7 @@ class WLEDStudioApp {
       await fetch('api/notify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, color, duration }),
+        body: JSON.stringify({ text, color, duration, target: this.targetDevice || 'all' }),
       });
       this.toast(`Notification "${text}" envoyée (${duration}s) !`, 'ok');
     });
@@ -564,7 +588,7 @@ class WLEDStudioApp {
     await fetch('api/effect/start', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ effect, params }),
+      body: JSON.stringify({ effect, params, target: this.targetDevice || 'all' }),
     });
     if (!silent) this.toast(`Effet serveur "${effect}" lancé (mode autonome)`, 'ok');
   }
@@ -588,6 +612,7 @@ class WLEDStudioApp {
       body: JSON.stringify({
         effect: `audio:${mode}`,
         params: { gain: this.sources.audioGain || 1.5 },
+        target: this.targetDevice || 'all',
       }),
     });
     if (!silent) {
@@ -638,6 +663,17 @@ class WLEDStudioApp {
         .map((ip) => `<div class="lan-url-pill">${location.protocol}//${ip}:${net.port || 8090}</div>`)
         .join('');
     } catch {}
+  }
+
+  _refreshTargetSelect() {
+    const sel = document.getElementById('target-device-select');
+    if (!sel) return;
+    const prev = this.targetDevice || 'all';
+    const devs = this.config?.devices || [];
+    sel.innerHTML = `<option value="all">🧩 Toutes (Mur)</option>` +
+      devs.map((d) => `<option value="${d.id}">📍 ${d.name} (${d.width}×${d.height})</option>`).join('');
+    sel.value = devs.some((d) => d.id === prev) ? prev : 'all';
+    this.targetDevice = sel.value;
   }
 
   _renderSchedules() {

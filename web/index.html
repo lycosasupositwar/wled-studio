@@ -84,6 +84,9 @@
           </div>
         </div>
         <div class="topbar-actions">
+          <select id="target-device-select" class="select-sm" title="Cible : Mur Virtuel ou contrôle indépendant d'une matrice">
+            <option value="all">🧩 Toutes (Mur)</option>
+          </select>
           <button id="btn-stream-toggle" class="btn btn-primary">
             <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><polygon points="5 3 19 12 5 21 5 3"/></svg>
             <span>Diffuser</span>
@@ -565,6 +568,71 @@
             </div>
           </div>
 
+          <!-- Customizable Multi-Matrix Choreography / Storyboard Builder -->
+          <div class="card mt-16">
+            <div class="card-header compact">
+              <div>
+                <h3>🌉 Storyboard &amp; Parcours Multi-Matrices</h3>
+                <p class="muted-sm">Attribuez une animation ou une plage de frames précise à chaque panneau (ex: Panneau 1 frames #1–12 grimpe la liane → Panneau 2 frames #13–28 court sur le pont → Panneau 3 frames #29–40 !), ou faites glisser librement dans n'importe quelle direction.</p>
+              </div>
+              <button id="btn-relay-run" class="btn btn-primary btn-sm">🚀 Lancer l'Histoire</button>
+            </div>
+            <div class="form-grid-3 mb-8">
+              <label class="field">
+                <span>Animation principale</span>
+                <select id="relay-anim-select"></select>
+              </label>
+              <label class="field">
+                <span>Vitesse</span>
+                <input type="range" id="relay-speed" min="30" max="300" value="100" class="slider" />
+              </label>
+              <div class="field" style="justify-content:flex-end;">
+                <span id="val-relay-speed" class="mono-sm">1.0×</span>
+              </div>
+            </div>
+            <div class="form-grid-4 mb-8">
+              <label class="field">
+                <span>Panneau cible</span>
+                <select id="relay-step-device"></select>
+              </label>
+              <label class="field">
+                <span>Mode / Direction</span>
+                <select id="relay-step-dir">
+                  <option value="play">🎬 Scène / Frames (sur place)</option>
+                  <option value="right">→ Glisser Gauche → Droite</option>
+                  <option value="left">← Glisser Droite → Gauche</option>
+                  <option value="down">↓ Glisser Haut → Bas</option>
+                  <option value="up">↑ Glisser Bas → Haut</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Animation de l'étape</span>
+                <select id="relay-step-anim"></select>
+              </label>
+              <label class="field">
+                <span>Frames (ex: 1 à 12, vide = tout)</span>
+                <div class="input-with-btn">
+                  <input type="number" id="relay-step-start" min="1" placeholder="Début" />
+                  <input type="number" id="relay-step-end" min="1" placeholder="Fin" />
+                </div>
+              </label>
+            </div>
+            <div class="row-between mb-8" style="flex-wrap:wrap;gap:8px;">
+              <div class="row-gap">
+                <label class="toggle-inline">
+                  <input type="checkbox" id="relay-step-keep" checked />
+                  <span>Garder le décor (dernière frame) allumé après sortie</span>
+                </label>
+                <label class="field inline">
+                  <span>Pause / Gap</span>
+                  <input type="number" id="relay-step-gap" min="0" max="64" value="0" style="width:64px;" />
+                </label>
+              </div>
+              <button id="btn-relay-add-step" class="btn btn-soft btn-sm">+ Ajouter l'étape</button>
+            </div>
+            <div id="relay-steps-list" class="pl-list"></div>
+          </div>
+
           <div class="grid-2 mt-16">
             <!-- Saved Animations Library -->
             <div class="card">
@@ -868,6 +936,6 @@
   <video id="hidden-video" playsinline muted class="hidden"></video>
   <img id="hidden-image" class="hidden" alt="" />
 
-  <script type="module" src="js/app.js?v=13"></script>
+  <script type="module" src="js/app.js?v=16"></script>
 </body>
 </html>

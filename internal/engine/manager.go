@@ -123,6 +123,30 @@ func decodeAnimFrames(anim config.Animation) [][]byte {
 	return decoded
 }
 
+// scaleRGBNearest adapts an RGB frame cleanly to a target panel's exact resolution (dw x dh)
+// using crisp pixel-art nearest-neighbor scaling when source and panel dimensions differ.
+func scaleRGBNearest(src []byte, sw, sh, dw, dh int) []byte {
+	if sw == dw && sh == dh {
+		return src
+	}
+	if sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0 {
+		return src
+	}
+	dst := make([]byte, dw*dh*3)
+	for y := 0; y < dh; y++ {
+		sy := (y * sh) / dh
+		for x := 0; x < dw; x++ {
+			sx := (x * sw) / dw
+			so := (sy*sw + sx) * 3
+			do := (y*dw + x) * 3
+			dst[do] = src[so]
+			dst[do+1] = src[so+1]
+			dst[do+2] = src[so+2]
+		}
+	}
+	return dst
+}
+
 // StartRelayAnimation runs either:
 // - Storyboard mode (when any step uses direction=="play", custom AnimationID, or StartFrame/EndFrame):
 //   plays each step's exact frame range on its assigned panel in sequence, optionally keeping the last frame
@@ -412,7 +436,15 @@ func (m *Manager) startStoryboard(defaultAnim config.Animation, animStore *confi
 					default:
 					}
 					cfg = m.store.Get()
-					m.dispatcher.SendFrameTo(decoded[fi], an.Width, an.Height, "story:"+an.Name, cfg, st.DeviceID)
+					targetW, targetH := an.Width, an.Height
+					for _, d := range cfg.Devices {
+						if d.ID == st.DeviceID && d.Width > 0 && d.Height > 0 {
+							targetW, targetH = d.Width, d.Height
+							break
+						}
+					}
+					frameBuf := scaleRGBNearest(decoded[fi], an.Width, an.Height, targetW, targetH)
+					m.dispatcher.SendFrameTo(frameBuf, targetW, targetH, "story:"+an.Name, cfg, st.DeviceID)
 
 					select {
 					case <-stopCh:

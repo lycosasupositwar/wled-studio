@@ -143,7 +143,9 @@ func (e *Engine) StartAnimation(anim config.Animation) {
 			default:
 			}
 			cfg := e.store.Get()
-			e.send(decoded[idx], anim.Width, anim.Height, "anim:"+anim.Name, cfg)
+			tw, th := e.targetDimensions(cfg)
+			frame := scaleRGBNearest(decoded[idx], anim.Width, anim.Height, tw, th)
+			e.send(frame, tw, th, "anim:"+anim.Name, cfg)
 			idx = (idx + 1) % len(decoded)
 
 			select {

@@ -1,0 +1,32 @@
+# Stage 1: Build static Go binary (zero external dependencies)
+FROM golang:1.23-alpine AS builder
+
+WORKDIR /src
+COPY go.mod ./
+COPY cmd ./cmd
+COPY internal ./internal
+COPY web ./web
+
+ARG TARGETOS=linux
+ARG TARGETARCH=amd64
+
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
+    go build -trimpath -ldflags="-s -w" -o /out/wledsync ./cmd/wledsync \
+    && mkdir -p /out/data
+
+# Stage 2: Ultra-lightweight scratch image (~8 MB total)
+FROM scratch
+
+LABEL org.opencontainers.image.title="WLED Studio" \
+      org.opencontainers.image.description="Ultra-lightweight WLEDVideoSync Web & Mobile PWA alternative (DDP, Art-Net, E1.31)"
+
+COPY --from=builder /out/wledsync /wledsync
+COPY --from=builder --chown=65532:65532 /out/data /data
+
+ENV PORT=8090 \
+    DATA_DIR=/data
+
+EXPOSE 8090
+
+USER 65532:65532
+ENTRYPOINT ["/wledsync"]

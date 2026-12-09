@@ -1,0 +1,569 @@
+import { LEDPipeline } from './pipeline.js';
+import { SourceManager } from './sources.js';
+import { DeviceManager } from './devices.js';
+import { AnimationStudio } from './animator.js';
+import { PlaylistManager } from './playlist.js';
+import { MiniGIFEncoder } from './gif-encoder.js';
+import { renderQRCodeSVG } from './qrcode.js';
+
+class WLEDStudioApp {
+  constructor() {
+    this.config = null;
+    this.ws = null;
+    this.streaming = false;
+    this.lastSendAt = 0;
+
+    // GIF recording state
+    this.gifEncoder = null;
+    this.gifFrames = 0;
+    this.gifMaxFrames = 90; // ~3-4 seconds at 20-25fps
+
+    this.pipeline = new LEDPipeline(document.getElementById('led-preview'));
+    this.sources = new SourceManager(
+      document.getElementById('hidden-video'),
+      document.getElementById('hidden-image')
+    );
+    this.devices = new DeviceManager(this);
+    this.animator = new AnimationStudio(this);
+    this.sources.animatorProvider = this.animator;
+    this.playlist = new PlaylistManager(this);
+
+    this._initNavigation();
+    this._initControls();
+    this._initPWA();
+    this._boot();
+  }
+
+  async _boot() {
+    await this.loadConfig();
+    await this.animator.loadLibrary();
+    this._loadNetworkQR();
+    this._handleURLShortcuts();
+    this._startRenderLoop();
+    setInterval(() => this._pollStats(), 1000);
+  }
+
+  async loadConfig() {
+    try {
+      const resp = await fetch('/api/config');
+      this.config = await resp.json();
+      const m = this.config.matrix;
+      this.pipeline.setSize(m.width, m.height);
+      this.animator.setMatrixSize(m.width, m.height);
+
+      document.getElementById('matrix-w').value = m.width;
+      document.getElementById('matrix-h').value = m.height;
+      document.getElementById('matrix-fps').value = m.targetFps;
+      document.getElementById('matrix-gamma').value = m.gamma;
+      document.getElementById('matrix-pixel-count').textContent = `${m.width * m.height} LEDs`;
+      document.getElementById('stat-size').textContent = `${m.width}×${m.height}`;
+
+      const briPct = Math.round((m.brightness ?? 1) * 100);
+      document.getElementById('master-brightness').value = briPct;
+      document.getElementById('sidebar-bri-val').textContent = `${briPct}%`;
+
+      this.devices.render();
+    } catch {
+      this.toast('Connexion au serveur WLED Studio impossible', 'err');
+    }
+  }
+
+  async saveMatrix() {
+    const m = {
+      width: Math.max(1, Number(document.getElementById('matrix-w').value) || 32),
+      height: Math.max(1, Number(document.getElementById('matrix-h').value) || 32),
+      targetFps: Math.max(1, Math.min(60, Number(document.getElementById('matrix-fps').value) || 30)),
+      gamma: Math.max(1.0, Math.min(3.0, Number(document.getElementById('matrix-gamma').value) || 2.2)),
+      brightness: Number(document.getElementById('master-brightness').value) / 100,
+    };
+    await fetch('/api/matrix', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(m),
+    });
+    this.config.matrix = m;
+    this.pipeline.setSize(m.width, m.height);
+    this.animator.setMatrixSize(m.width, m.height);
+    document.getElementById('matrix-pixel-count').textContent = `${m.width * m.height} LEDs`;
+    document.getElementById('stat-size').textContent = `${m.width}×${m.height}`;
+    this.devices.render();
+  }
+
+  /* ---- WebSocket Binary Streaming ---- */
+  startStream() {
+    if (this.streaming) return;
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${proto}//${location.host}/ws/stream?source=${encodeURIComponent(this.sources.activeType)}`;
+    this.ws = new WebSocket(wsUrl);
+    this.ws.binaryType = 'arraybuffer';
+
+    this.ws.onopen = () => {
+      this.streaming = true;
+      this._updateStreamButton();
+      this.toast('Diffusion en direct démarrée', 'ok');
+    };
+    this.ws.onclose = () => {
+      this.streaming = false;
+      this._updateStreamButton();
+    };
+    this.ws.onerror = () => {
+      this.toast('Erreur WebSocket de diffusion', 'err');
+    };
+  }
+
+  stopStream() {
+    this.streaming = false;
+    if (this.ws) {
+      this.ws.close();
+      this.ws = null;
+    }
+    this._updateStreamButton();
+  }
+
+  _updateStreamButton() {
+    const btn = document.getElementById('btn-stream-toggle');
+    if (this.streaming) {
+      btn.classList.add('streaming');
+      btn.innerHTML = `<span>⏸ Arrêter</span>`;
+    } else {
+      btn.classList.remove('streaming');
+      btn.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>Diffuser</span>`;
+    }
+  }
+
+  _startRenderLoop() {
+    const tick = (now) => {
+      requestAnimationFrame(tick);
+      const fps = this.config?.matrix?.targetFps || 30;
+      const interval = 1000 / fps;
+      if (now - this.lastSendAt < interval) return;
+      this.lastSendAt = now;
+
+      const src = this.sources.getFrameSource(this.pipeline.width, this.pipeline.height);
+      const packet = this.pipeline.processFrame(src);
+
+      // Update video scrubber if playing local video
+      if (this.sources.activeType === 'media' && this.sources.mediaKind === 'video') {
+        const v = this.sources.videoEl;
+        if (v.duration && !Number.isNaN(v.duration)) {
+          document.getElementById('media-seek').value = Math.round((v.currentTime / v.duration) * 1000);
+          document.getElementById('media-time').textContent = `${fmtTime(v.currentTime)} / ${fmtTime(v.duration)}`;
+        }
+      }
+
+      // Send over WebSocket if streaming and socket buffer is clear
+      if (this.streaming && this.ws && this.ws.readyState === WebSocket.OPEN && this.ws.bufferedAmount < 65536) {
+        this.ws.send(packet.buffer);
+      }
+
+      // GIF Recorder capture
+      if (this.gifEncoder) {
+        this.gifEncoder.addFrameFromPacket(packet);
+        this.gifFrames++;
+        if (this.gifFrames >= this.gifMaxFrames) {
+          this._finishGIFRecording();
+        }
+      }
+    };
+    requestAnimationFrame(tick);
+  }
+
+  /* ---- Navigation ---- */
+  _initNavigation() {
+    const switchView = (name) => {
+      document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
+      document.querySelectorAll('.nav-item, .mnav-item').forEach((b) =>
+        b.classList.toggle('active', b.dataset.view === name)
+      );
+      if (name === 'devices') this.devices.render();
+    };
+    this.switchView = switchView;
+    document.querySelectorAll('[data-view]').forEach((btn) => {
+      btn.addEventListener('click', () => switchView(btn.dataset.view));
+    });
+  }
+
+  /* ---- Controls & Events ---- */
+  _initControls() {
+    // Stream toggle & Blackout
+    document.getElementById('btn-stream-toggle').addEventListener('click', () => {
+      this.streaming ? this.stopStream() : this.startStream();
+    });
+    document.getElementById('btn-blackout').addEventListener('click', async () => {
+      this.stopStream();
+      await fetch('/api/blackout', { method: 'POST' });
+      this.toast('Blackout envoyé à tous les contrôleurs', 'ok');
+    });
+
+    // LED Preview mode toggle
+    document.getElementById('btn-led-mode').addEventListener('click', (e) => {
+      this.pipeline.ledMode = !this.pipeline.ledMode;
+      e.target.textContent = this.pipeline.ledMode ? 'Rendu LED' : 'Rendu Pixels';
+    });
+
+    // GIF Recorder toggle
+    document.getElementById('btn-record-gif').addEventListener('click', () => {
+      if (this.gifEncoder) {
+        this._finishGIFRecording();
+      } else {
+        const fps = Math.min(25, this.config?.matrix?.targetFps || 20);
+        this.gifEncoder = new MiniGIFEncoder(this.pipeline.width, this.pipeline.height, Math.round(100 / fps));
+        this.gifFrames = 0;
+        document.getElementById('btn-record-gif').classList.add('recording');
+        this.toast('Enregistrement GIF démarré (cliquez à nouveau pour sauvegarder)...', 'ok');
+      }
+    });
+
+    // Matrix resolution & master brightness
+    ['matrix-w', 'matrix-h', 'matrix-fps', 'matrix-gamma'].forEach((id) => {
+      document.getElementById(id).addEventListener('change', () => this.saveMatrix());
+    });
+    document.querySelectorAll('.chip-btn[data-size]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [w, h] = btn.dataset.size.split('x').map(Number);
+        document.getElementById('matrix-w').value = w;
+        document.getElementById('matrix-h').value = h;
+        this.saveMatrix();
+      });
+    });
+    document.getElementById('master-brightness').addEventListener('input', (e) => {
+      document.getElementById('sidebar-bri-val').textContent = `${e.target.value}%`;
+    });
+    document.getElementById('master-brightness').addEventListener('change', () => this.saveMatrix());
+
+    // Source cards
+    document.querySelectorAll('.source-card[data-source]').forEach((card) => {
+      card.addEventListener('click', () => this.selectSource(card.dataset.source));
+    });
+
+    // Media file dropzone & input
+    const fileInput = document.getElementById('media-file-input');
+    const dropzone = document.getElementById('media-dropzone');
+    dropzone.addEventListener('click', () => fileInput.click());
+    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      if (e.dataTransfer.files[0]) this._openMediaFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files[0]) this._openMediaFile(e.target.files[0]);
+    });
+
+    // Media transport
+    document.getElementById('btn-media-play').addEventListener('click', () => {
+      const v = this.sources.videoEl;
+      v.paused ? v.play() : v.pause();
+    });
+    document.getElementById('media-seek').addEventListener('input', (e) => {
+      const v = this.sources.videoEl;
+      if (v.duration) v.currentTime = (Number(e.target.value) / 1000) * v.duration;
+    });
+    document.getElementById('media-loop').addEventListener('change', (e) => {
+      this.sources.videoEl.loop = e.target.checked;
+    });
+
+    // Camera flip
+    document.getElementById('btn-flip-camera').addEventListener('click', async () => {
+      try {
+        await this.sources.flipCamera();
+      } catch (err) {
+        this.toast(err.message, 'err');
+      }
+    });
+
+    // Image tuning
+    document.querySelectorAll('#fit-mode-group .seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#fit-mode-group .seg-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        this.pipeline.tuning.fit = btn.dataset.fit;
+      });
+    });
+    const bindTune = (id, key, labelId, suffix, div = 1) => {
+      document.getElementById(id).addEventListener('input', (e) => {
+        const val = Number(e.target.value);
+        this.pipeline.tuning[key] = val;
+        document.getElementById(labelId).textContent = div === 1 ? `${val}${suffix}` : `${(val / div).toFixed(1)}${suffix}`;
+      });
+    };
+    bindTune('tune-brightness', 'brightness', 'val-bright', '%');
+    bindTune('tune-contrast', 'contrast', 'val-contrast', '%');
+    bindTune('tune-saturation', 'saturation', 'val-sat', '%');
+    bindTune('tune-zoom', 'zoom', 'val-zoom', '×', 100);
+
+    document.getElementById('btn-reset-tuning').addEventListener('click', () => {
+      this.pipeline.tuning = { fit: 'cover', brightness: 100, contrast: 100, saturation: 115, zoom: 100 };
+      document.getElementById('tune-brightness').value = 100; document.getElementById('val-bright').textContent = '100%';
+      document.getElementById('tune-contrast').value = 100; document.getElementById('val-contrast').textContent = '100%';
+      document.getElementById('tune-saturation').value = 115; document.getElementById('val-sat').textContent = '115%';
+      document.getElementById('tune-zoom').value = 100; document.getElementById('val-zoom').textContent = '1.0×';
+    });
+
+    // Autonomous Server Effects
+    document.querySelectorAll('#server-fx-grid .fx-tile').forEach((tile) => {
+      tile.addEventListener('click', async () => {
+        document.querySelectorAll('#server-fx-grid .fx-tile').forEach((t) => t.classList.remove('active'));
+        tile.classList.add('active');
+        this.stopStream();
+        const effect = tile.dataset.serverFx;
+        this.sources.fxName = effect;
+        await this._startServerEffect(effect);
+      });
+    });
+    document.getElementById('btn-stop-server-fx').addEventListener('click', async () => {
+      await fetch('/api/effect/stop', { method: 'POST' });
+      document.querySelectorAll('#server-fx-grid .fx-tile').forEach((t) => t.classList.remove('active'));
+      this.toast('Effet serveur arrêté', 'ok');
+    });
+    ['fx-speed', 'fx-scale', 'fx-color1', 'fx-color2'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', () => {
+        const sp = Number(document.getElementById('fx-speed').value) / 100;
+        const sc = Number(document.getElementById('fx-scale').value) / 100;
+        document.getElementById('val-fx-speed').textContent = `${sp.toFixed(1)}×`;
+        document.getElementById('val-fx-scale').textContent = `${sc.toFixed(1)}×`;
+        this.sources.fxSpeed = sp;
+        this.sources.fxScale = sc;
+        const activeTile = document.querySelector('#server-fx-grid .fx-tile.active');
+        if (activeTile) this._startServerEffect(activeTile.dataset.serverFx, true);
+      });
+    });
+
+    // Audio Visualizer
+    document.querySelectorAll('#audio-mode-grid .fx-tile').forEach((tile) => {
+      tile.addEventListener('click', () => {
+        document.querySelectorAll('#audio-mode-grid .fx-tile').forEach((t) => t.classList.remove('active'));
+        tile.classList.add('active');
+        this.sources.audioMode = tile.dataset.audioMode;
+      });
+    });
+    document.getElementById('audio-gain').addEventListener('input', (e) => {
+      this.sources.audioGain = Number(e.target.value) / 100;
+      document.getElementById('val-audio-gain').textContent = `${this.sources.audioGain.toFixed(1)}×`;
+    });
+    document.getElementById('btn-start-audio').addEventListener('click', () => {
+      this.selectSource('audio');
+      this.switchView('studio');
+    });
+
+    // Overlay Text & Clock (enhanced + 1-click stream button)
+    document.getElementById('btn-stream-text').addEventListener('click', () => {
+      document.getElementById('overlay-enabled').checked = true;
+      this.pipeline.overlay.enabled = true;
+      if (this.pipeline.overlay.bg === 'none') {
+        this.pipeline.overlay.bg = 'solid';
+        document.getElementById('overlay-bg').value = 'solid';
+      }
+      this.pipeline.overlay.scrollX = this.pipeline.width;
+      this.sources.stopStreams();
+      this.sources.activeType = 'text';
+      this._markActiveSource('text', 'Texte & Horloge en direct');
+      if (!this.streaming) this.startStream();
+      this.toast('Diffusion du texte lancée sur WLED !', 'ok');
+    });
+    document.getElementById('overlay-enabled').addEventListener('change', (e) => {
+      this.pipeline.overlay.enabled = e.target.checked;
+      this.pipeline.overlay.scrollX = this.pipeline.width;
+    });
+    document.getElementById('overlay-text').addEventListener('input', (e) => { this.pipeline.overlay.text = e.target.value; });
+    document.getElementById('overlay-color').addEventListener('input', (e) => { this.pipeline.overlay.color = e.target.value; });
+    document.getElementById('overlay-bg').addEventListener('change', (e) => { this.pipeline.overlay.bg = e.target.value; });
+    document.getElementById('overlay-font').addEventListener('change', (e) => { this.pipeline.overlay.font = e.target.value; });
+    document.getElementById('overlay-speed').addEventListener('input', (e) => {
+      this.pipeline.overlay.speed = Number(e.target.value);
+      document.getElementById('val-overlay-speed').textContent = e.target.value;
+    });
+    document.getElementById('overlay-size').addEventListener('input', (e) => {
+      this.pipeline.overlay.size = Number(e.target.value);
+      document.getElementById('val-overlay-size').textContent = `${e.target.value} px`;
+    });
+
+    // Export / Import Config
+    document.getElementById('btn-export-config').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(this.config, null, 2)], { type: 'application/json' });
+      downloadBlob(blob, 'wled-studio-config.json');
+    });
+    document.getElementById('import-config-input').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        await fetch('/api/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(parsed) });
+        await this.loadConfig();
+        this.toast('Configuration importée avec succès', 'ok');
+      } catch {
+        this.toast('Fichier de configuration invalide', 'err');
+      }
+    });
+  }
+
+  async selectSource(type) {
+    document.getElementById('media-controls').classList.add('hidden');
+    document.getElementById('camera-controls').classList.add('hidden');
+
+    try {
+      if (type === 'screen') {
+        await this.sources.startScreen();
+        this._markActiveSource('screen', 'Capture Écran / Fenêtre');
+        if (!this.streaming) this.startStream();
+      } else if (type === 'camera') {
+        await this.sources.startCamera();
+        document.getElementById('camera-controls').classList.remove('hidden');
+        this._markActiveSource('camera', 'Caméra en direct');
+        if (!this.streaming) this.startStream();
+      } else if (type === 'media') {
+        document.getElementById('media-file-input').click();
+      } else if (type === 'audio') {
+        await this.sources.startAudio();
+        this._markActiveSource('audio', 'Visualiseur Audio FFT');
+        if (!this.streaming) this.startStream();
+      } else if (type === 'effect') {
+        this.sources.stopStreams();
+        this.sources.activeType = 'effect';
+        this._markActiveSource('effect', 'Effet Live (Navigateur)');
+        if (!this.streaming) this.startStream();
+      } else if (type === 'animation') {
+        this.sources.stopStreams();
+        this.sources.activeType = 'animation';
+        this._markActiveSource('animation', 'Studio Animation Pixel Art');
+        this.switchView('create');
+      }
+      if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+        this.ws.send(JSON.stringify({ source: type }));
+      }
+    } catch (err) {
+      this.toast(err.message || 'Impossible de démarrer cette source', 'err');
+    }
+  }
+
+  async _openMediaFile(file) {
+    try {
+      const kind = await this.sources.loadMediaFile(file);
+      const label = kind === 'video' ? 'Vidéo' : kind === 'gif' ? 'GIF animé' : 'Image';
+      this._markActiveSource('media', `${label} : ${file.name}`);
+      document.getElementById('media-controls').classList.toggle('hidden', kind !== 'video');
+      if (!this.streaming) this.startStream();
+    } catch (err) {
+      this.toast(err.message, 'err');
+    }
+  }
+
+  _markActiveSource(type, label) {
+    document.querySelectorAll('.source-card').forEach((c) => c.classList.toggle('active', c.dataset.source === type));
+    document.getElementById('active-source-subtitle').textContent = label;
+  }
+
+  async _startServerEffect(effect, silent = false) {
+    const params = {
+      speed: Number(document.getElementById('fx-speed').value) / 100,
+      scale: Number(document.getElementById('fx-scale').value) / 100,
+      color: document.getElementById('fx-color1').value,
+      color1: document.getElementById('fx-color1').value,
+      color2: document.getElementById('fx-color2').value,
+    };
+    await fetch('/api/effect/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ effect, params }),
+    });
+    if (!silent) this.toast(`Effet serveur "${effect}" lancé (mode autonome)`, 'ok');
+  }
+
+  _finishGIFRecording() {
+    if (!this.gifEncoder) return;
+    const blob = this.gifEncoder.finish();
+    this.gifEncoder = null;
+    document.getElementById('btn-record-gif').classList.remove('recording');
+    downloadBlob(blob, `wled-${this.pipeline.width}x${this.pipeline.height}.gif`);
+    this.toast(`GIF exporté (${this.gifFrames} images)`, 'ok');
+  }
+
+  async _pollStats() {
+    try {
+      const resp = await fetch('/api/stats');
+      const data = await resp.json();
+      const s = data.stream;
+      const srv = data.server;
+      document.getElementById('stat-fps').textContent = Math.round(s.fps || 0);
+      document.getElementById('stat-kbps').textContent = Math.round(s.kbps || 0);
+      document.getElementById('stat-devs').textContent = s.activeDevices || 0;
+
+      const pill = document.getElementById('stream-status-pill');
+      const label = document.getElementById('status-label');
+      if (s.active) {
+        pill.classList.add('live');
+        label.textContent = srv.running ? `Serveur : ${srv.effect}` : `Live (${s.source || 'web'})`;
+      } else {
+        pill.classList.remove('live');
+        label.textContent = 'En veille';
+      }
+    } catch {}
+  }
+
+  async _loadNetworkQR() {
+    try {
+      const resp = await fetch('/api/network');
+      const net = await resp.json();
+      const ips = net.ips && net.ips.length ? net.ips : [location.hostname];
+      const primaryUrl = `${location.protocol}//${ips[0]}:${net.port || location.port || 8090}`;
+      document.getElementById('qr-container').innerHTML = renderQRCodeSVG(primaryUrl);
+      document.getElementById('lan-urls').innerHTML = ips
+        .map((ip) => `<div class="lan-url-pill">${location.protocol}//${ip}:${net.port || 8090}</div>`)
+        .join('');
+    } catch {}
+  }
+
+  _handleURLShortcuts() {
+    const q = new URLSearchParams(location.search);
+    if (q.get('view')) this.switchView(q.get('view'));
+    if (q.get('source')) this.selectSource(q.get('source'));
+  }
+
+  _initPWA() {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+    let deferredPrompt = null;
+    const installBtn = document.getElementById('btn-install-pwa');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.classList.remove('hidden');
+    });
+    installBtn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.classList.add('hidden');
+    });
+  }
+
+  toast(msg, kind = '') {
+    const el = document.createElement('div');
+    el.className = `toast ${kind}`;
+    el.textContent = msg;
+    document.getElementById('toast-container').appendChild(el);
+    setTimeout(() => el.remove(), 3400);
+  }
+}
+
+function fmtTime(sec) {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function downloadBlob(blob, filename) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  window.wledStudio = new WLEDStudioApp();
+});

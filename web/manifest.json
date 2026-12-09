@@ -1,0 +1,49 @@
+{
+  "name": "WLED Studio — VideoSync & Matrix Controller",
+  "short_name": "WLED Studio",
+  "description": "Diffusez votre écran, vidéos, caméra, effets et visualiseur audio vers vos matrices LED WLED via DDP, Art-Net et E1.31.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#090b10",
+  "theme_color": "#0f131d",
+  "categories": ["utilities", "multimedia", "entertainment"],
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Caméra → WLED",
+      "short_name": "Caméra",
+      "url": "/?view=studio&source=camera"
+    },
+    {
+      "name": "Effets Autonomes",
+      "short_name": "Effets",
+      "url": "/?view=effects"
+    },
+    {
+      "name": "Contrôleurs WLED",
+      "short_name": "Appareils",
+      "url": "/?view=devices"
+    }
+  ]
+}

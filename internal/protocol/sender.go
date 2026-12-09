@@ -1,0 +1,200 @@
+package protocol
+
+import (
+	"fmt"
+	"net"
+	"sync"
+	"time"
+
+	"wledsync/internal/config"
+)
+
+// Stats holds real-time streaming telemetry.
+type Stats struct {
+	Active         bool    `json:"active"`
+	Source         string  `json:"source"`
+	FPS            float64 `json:"fps"`
+	PacketsPerSec  float64 `json:"packetsPerSec"`
+	Kbps           float64 `json:"kbps"`
+	TotalFrames    uint64  `json:"totalFrames"`
+	TotalPackets   uint64  `json:"totalPackets"`
+	ActiveDevices  int     `json:"activeDevices"`
+	LastError      string  `json:"lastError,omitempty"`
+	CanvasWidth    int     `json:"canvasWidth"`
+	CanvasHeight   int     `json:"canvasHeight"`
+}
+
+// Dispatcher sends RGB frames to all enabled devices concurrently and tracks telemetry.
+type Dispatcher struct {
+	mu          sync.Mutex
+	conn        *net.UDPConn
+	addrCache   map[string]*net.UDPAddr
+	devBufs     map[string][]byte
+	ddpSeq      uint8
+	artSeq      uint8
+	e131Seq     uint8
+
+	// Telemetry window
+	winStart    time.Time
+	winFrames   int
+	winPackets  int
+	winBytes    int
+	lastFrameAt time.Time
+	stats       Stats
+}
+
+// NewDispatcher initializes a reusable UDP socket for outbound LED streaming.
+func NewDispatcher() (*Dispatcher, error) {
+	conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: 0})
+	if err != nil {
+		return nil, err
+	}
+	_ = conn.SetWriteBuffer(1024 * 1024)
+	return &Dispatcher{
+		conn:      conn,
+		addrCache: make(map[string]*net.UDPAddr),
+		devBufs:   make(map[string][]byte),
+		ddpSeq:    1,
+		artSeq:    1,
+		e131Seq:   1,
+		winStart:  time.Now(),
+	}, nil
+}
+
+// Close closes the underlying UDP socket.
+func (d *Dispatcher) Close() error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.conn != nil {
+		return d.conn.Close()
+	}
+	return nil
+}
+
+// ClearAddrCache invalidates cached DNS/IP resolutions when config changes.
+func (d *Dispatcher) ClearAddrCache() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.addrCache = make(map[string]*net.UDPAddr)
+}
+
+// SendFrame dispatches a single RGB frame across all enabled devices in cfg.
+func (d *Dispatcher) SendFrame(rgb []byte, width, height int, source string, cfg config.AppConfig) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	if len(rgb) < width*height*3 || width <= 0 || height <= 0 {
+		return
+	}
+
+	d.ddpSeq++
+	if d.ddpSeq > 15 || d.ddpSeq == 0 {
+		d.ddpSeq = 1
+	}
+	d.artSeq++
+	if d.artSeq == 0 {
+		d.artSeq = 1
+	}
+	d.e131Seq++
+
+	activeCount := 0
+	framePackets := 0
+	frameBytes := 0
+	var lastErr string
+
+	for _, dev := range cfg.Devices {
+		if !dev.Enabled || dev.Host == "" {
+			continue
+		}
+		activeCount++
+
+		port := dev.Port
+		if port <= 0 {
+			port = config.DefaultPort(dev.Protocol)
+		}
+
+		var addr *net.UDPAddr
+		if !(dev.Protocol == config.ProtocolE131 && dev.Multicast) {
+			key := fmt.Sprintf("%s:%d", dev.Host, port)
+			var ok bool
+			addr, ok = d.addrCache[key]
+			if !ok {
+				resolved, err := net.ResolveUDPAddr("udp4", key)
+				if err != nil {
+					lastErr = fmt.Sprintf("%s: %v", dev.Name, err)
+					continue
+				}
+				d.addrCache[key] = resolved
+				addr = resolved
+			}
+		}
+
+		mapped := MapDeviceFrame(rgb, width, height, dev, cfg.Matrix.Brightness, cfg.Matrix.Gamma, d.devBufs[dev.ID])
+		d.devBufs[dev.ID] = mapped
+
+		var pkts, bytesSent int
+		var err error
+		switch dev.Protocol {
+		case config.ProtocolArtNet:
+			pkts, bytesSent, err = SendArtNet(d.conn, addr, mapped, dev.StartUniverse, d.artSeq)
+		case config.ProtocolE131:
+			pkts, bytesSent, err = SendE131(d.conn, addr, port, dev.Multicast, mapped, dev.StartUniverse, dev.Priority, d.e131Seq)
+		default:
+			pkts, bytesSent, err = SendDDP(d.conn, addr, mapped, d.ddpSeq)
+		}
+		if err != nil {
+			lastErr = fmt.Sprintf("%s: %v", dev.Name, err)
+		}
+		framePackets += pkts
+		frameBytes += bytesSent
+	}
+
+	now := time.Now()
+	d.lastFrameAt = now
+	d.winFrames++
+	d.winPackets += framePackets
+	d.winBytes += frameBytes
+	d.stats.TotalFrames++
+	d.stats.TotalPackets += uint64(framePackets)
+	d.stats.ActiveDevices = activeCount
+	d.stats.Source = source
+	d.stats.CanvasWidth = width
+	d.stats.CanvasHeight = height
+	d.stats.LastError = lastErr
+	d.stats.Active = true
+
+	elapsed := now.Sub(d.winStart).Seconds()
+	if elapsed >= 0.5 {
+		d.stats.FPS = float64(d.winFrames) / elapsed
+		d.stats.PacketsPerSec = float64(d.winPackets) / elapsed
+		d.stats.Kbps = (float64(d.winBytes) * 8.0 / 1000.0) / elapsed
+		d.winStart = now
+		d.winFrames = 0
+		d.winPackets = 0
+		d.winBytes = 0
+	}
+}
+
+// Blackout sends an all-black frame to all enabled devices.
+func (d *Dispatcher) Blackout(cfg config.AppConfig) {
+	w, h := cfg.Matrix.Width, cfg.Matrix.Height
+	if w <= 0 || h <= 0 {
+		return
+	}
+	black := make([]byte, w*h*3)
+	d.SendFrame(black, w, h, "blackout", cfg)
+}
+
+// Stats returns a snapshot of current streaming metrics.
+func (d *Dispatcher) Stats() Stats {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	st := d.stats
+	if time.Since(d.lastFrameAt) > 1500*time.Millisecond {
+		st.Active = false
+		st.FPS = 0
+		st.PacketsPerSec = 0
+		st.Kbps = 0
+	}
+	return st
+}

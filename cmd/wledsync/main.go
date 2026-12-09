@@ -1,0 +1,101 @@
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"wledsync/internal/config"
+	"wledsync/internal/engine"
+	"wledsync/internal/protocol"
+	"wledsync/internal/server"
+	"wledsync/internal/wled"
+	"wledsync/web"
+)
+
+const appVersion = "1.0.0"
+
+func main() {
+	defaultAddr := ":8090"
+	if p := os.Getenv("PORT"); p != "" {
+		if !strings.HasPrefix(p, ":") {
+			p = ":" + p
+		}
+		defaultAddr = p
+	}
+	defaultData := "./data"
+	if d := os.Getenv("DATA_DIR"); d != "" {
+		defaultData = d
+	}
+
+	addr := flag.String("addr", defaultAddr, "HTTP listen address (e.g. :8090)")
+	dataDir := flag.String("data", defaultData, "Directory for persistent config.json")
+	showVer := flag.Bool("version", false, "Print version and exit")
+	flag.Parse()
+
+	if *showVer {
+		fmt.Printf("WLED Studio v%s\n", appVersion)
+		return
+	}
+
+	store, err := config.NewStore(*dataDir)
+	if err != nil {
+		log.Fatalf("failed to initialize config store: %v", err)
+	}
+
+	animStore, err := config.NewAnimationStore(*dataDir)
+	if err != nil {
+		log.Fatalf("failed to initialize animation store: %v", err)
+	}
+
+	dispatcher, err := protocol.NewDispatcher()
+	if err != nil {
+		log.Fatalf("failed to open UDP socket: %v", err)
+	}
+	defer dispatcher.Close()
+
+	eng := engine.New(store, dispatcher)
+	defer eng.Stop()
+
+	wledClient := wled.NewClient()
+
+	_, port, err := net.SplitHostPort(*addr)
+	if err != nil || port == "" {
+		port = "8090"
+	}
+
+	srv := server.New(store, animStore, dispatcher, eng, wledClient, web.Assets, port, appVersion)
+	httpServer := &http.Server{
+		Addr:              *addr,
+		Handler:           srv.Handler(),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	go func() {
+		log.Printf("WLED Studio v%s démarré sur http://0.0.0.0:%s", appVersion, port)
+		for _, ip := range wled.LocalIPs() {
+			log.Printf("  → Accès réseau / Mobile PWA : http://%s:%s", ip, port)
+		}
+		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("HTTP server error: %v", err)
+		}
+	}()
+
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+
+	log.Println("Arrêt de WLED Studio...")
+	eng.Stop()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_ = httpServer.Shutdown(ctx)
+}

@@ -1,0 +1,476 @@
+package server
+
+import (
+	"context"
+	"encoding/binary"
+	"encoding/json"
+	"io/fs"
+	"net/http"
+	"strings"
+	"time"
+
+	"wledsync/internal/config"
+	"wledsync/internal/engine"
+	"wledsync/internal/protocol"
+	"wledsync/internal/wled"
+)
+
+// Server wires HTTP, REST API, WebSocket streaming, and static PWA assets.
+type Server struct {
+	store      *config.Store
+	animStore  *config.AnimationStore
+	dispatcher *protocol.Dispatcher
+	engine     *engine.Engine
+	wledClient *wled.Client
+	webFS      fs.FS
+	port       string
+	version    string
+	mux        *http.ServeMux
+}
+
+// New constructs the HTTP server handler.
+func New(
+	store *config.Store,
+	animStore *config.AnimationStore,
+	dispatcher *protocol.Dispatcher,
+	eng *engine.Engine,
+	wledClient *wled.Client,
+	webFS fs.FS,
+	port string,
+	version string,
+) *Server {
+	s := &Server{
+		store:      store,
+		animStore:  animStore,
+		dispatcher: dispatcher,
+		engine:     eng,
+		wledClient: wledClient,
+		webFS:      webFS,
+		port:       port,
+		version:    version,
+		mux:        http.NewServeMux(),
+	}
+	s.registerRoutes()
+	return s
+}
+
+// Handler returns the root http.Handler with CORS and security headers.
+func (s *Server) Handler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		s.mux.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) registerRoutes() {
+	// WebSocket real-time RGB frame stream
+	s.mux.HandleFunc("/ws/stream", s.handleWSStream)
+
+	// Configuration API
+	s.mux.HandleFunc("/api/config", s.handleConfig)
+	s.mux.HandleFunc("/api/matrix", s.handleMatrix)
+	s.mux.HandleFunc("/api/devices", s.handleDevices)
+	s.mux.HandleFunc("/api/devices/", s.handleDeviceByID)
+	s.mux.HandleFunc("/api/presets", s.handlePresets)
+	s.mux.HandleFunc("/api/presets/", s.handlePresetByID)
+
+	// Telemetry & System Info
+	s.mux.HandleFunc("/api/stats", s.handleStats)
+	s.mux.HandleFunc("/api/network", s.handleNetwork)
+	s.mux.HandleFunc("/api/blackout", s.handleBlackout)
+
+	// Server-side headless effects & Pixel Art animations
+	s.mux.HandleFunc("/api/effect/start", s.handleEffectStart)
+	s.mux.HandleFunc("/api/effect/stop", s.handleEffectStop)
+	s.mux.HandleFunc("/api/animations", s.handleAnimations)
+	s.mux.HandleFunc("/api/animations/", s.handleAnimationByID)
+	s.mux.HandleFunc("/api/animation/play/", s.handleAnimationPlay)
+
+	// WLED discovery & control proxy
+	s.mux.HandleFunc("/api/wled/discover", s.handleWLEDDiscover)
+	s.mux.HandleFunc("/api/wled/info", s.handleWLEDInfo)
+	s.mux.HandleFunc("/api/wled/state", s.handleWLEDState)
+
+	// Dynamic PWA PNG icons (zero binary bloat in repo)
+	s.mux.HandleFunc("/icons/icon-192.png", s.handleIconPNG(192))
+	s.mux.HandleFunc("/icons/icon-512.png", s.handleIconPNG(512))
+
+	// Static Web & Mobile PWA assets
+	fileServer := http.FileServer(http.FS(s.webFS))
+	s.mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/sw.js" {
+			w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
+			w.Header().Set("Service-Worker-Allowed", "/")
+		} else if r.URL.Path == "/manifest.json" {
+			w.Header().Set("Content-Type", "application/manifest+json")
+		}
+		fileServer.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) handleWSStream(w http.ResponseWriter, r *http.Request) {
+	ws, err := upgradeWebSocket(w, r)
+	if err != nil {
+		return
+	}
+	defer ws.Close()
+
+	sourceName := r.URL.Query().Get("source")
+	if sourceName == "" {
+		sourceName = "web"
+	}
+
+	// Stop headless effect when a live browser stream connects
+	s.engine.Stop()
+
+	const maxFrameBytes = 4 * 1024 * 1024 // 4 MB safety cap
+	for {
+		op, payload, err := ws.ReadMessage(maxFrameBytes)
+		if err != nil {
+			return
+		}
+		if op == wsOpBinary && len(payload) >= 4 {
+			width := int(binary.BigEndian.Uint16(payload[0:2]))
+			height := int(binary.BigEndian.Uint16(payload[2:4]))
+			rgb := payload[4:]
+			if width > 0 && height > 0 && len(rgb) >= width*height*3 {
+				cfg := s.store.Get()
+				s.dispatcher.SendFrame(rgb, width, height, sourceName, cfg)
+			}
+		} else if op == wsOpText {
+			// Optional control message: {"source":"camera"}
+			var msg struct {
+				Source string `json:"source"`
+			}
+			if json.Unmarshal(payload, &msg) == nil && msg.Source != "" {
+				sourceName = msg.Source
+			}
+		}
+	}
+}
+
+func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		writeJSON(w, http.StatusOK, s.store.Get())
+	case http.MethodPut:
+		var cfg config.AppConfig
+		if err := json.NewDecoder(r.Body).Decode(&cfg); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if err := s.store.Update(cfg); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		s.dispatcher.ClearAddrCache()
+		writeJSON(w, http.StatusOK, s.store.Get())
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
+}
+
+func (s *Server) handleMatrix(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPut {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var m config.MatrixConfig
+	if err := json.NewDecoder(r.Body).Decode(&m); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := s.store.UpdateMatrix(m); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, s.store.Get().Matrix)
+}
+
+func (s *Server) handleDevices(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		writeJSON(w, http.StatusOK, s.store.Get().Devices)
+	case http.MethodPost:
+		var dev config.Device
+		if err := json.NewDecoder(r.Body).Decode(&dev); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if dev.ID == "" {
+			dev.ID = "dev-" + time.Now().Format("20060102150405.000")
+		}
+		if err := s.store.UpsertDevice(dev); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		s.dispatcher.ClearAddrCache()
+		writeJSON(w, http.StatusOK, s.store.Get().Devices)
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
+}
+
+func (s *Server) handleDeviceByID(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimPrefix(r.URL.Path, "/api/devices/")
+	if id == "" {
+		writeError(w, http.StatusBadRequest, "missing device id")
+		return
+	}
+	switch r.Method {
+	case http.MethodPut:
+		var dev config.Device
+		if err := json.NewDecoder(r.Body).Decode(&dev); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		dev.ID = id
+		if err := s.store.UpsertDevice(dev); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		s.dispatcher.ClearAddrCache()
+		writeJSON(w, http.StatusOK, s.store.Get().Devices)
+	case http.MethodDelete:
+		if err := s.store.DeleteDevice(id); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		s.dispatcher.ClearAddrCache()
+		writeJSON(w, http.StatusOK, s.store.Get().Devices)
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
+}
+
+func (s *Server) handlePresets(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		writeJSON(w, http.StatusOK, s.store.Get().Presets)
+	case http.MethodPost:
+		var p config.Preset
+		if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if p.ID == "" {
+			p.ID = "preset-" + time.Now().Format("20060102150405.000")
+		}
+		if err := s.store.UpsertPreset(p); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, s.store.Get().Presets)
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
+}
+
+func (s *Server) handlePresetByID(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimPrefix(r.URL.Path, "/api/presets/")
+	if r.Method != http.MethodDelete || id == "" {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	if err := s.store.DeletePreset(id); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, s.store.Get().Presets)
+}
+
+func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{
+		"stream":  s.dispatcher.Stats(),
+		"server":  s.engine.Status(),
+		"version": s.version,
+	})
+}
+
+func (s *Server) handleNetwork(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ips":  wled.LocalIPs(),
+		"port": s.port,
+	})
+}
+
+func (s *Server) handleBlackout(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	s.engine.Stop()
+	s.dispatcher.Blackout(s.store.Get())
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleEffectStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		Effect string         `json:"effect"`
+		Params map[string]any `json:"params"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if body.Effect == "" {
+		body.Effect = "plasma"
+	}
+	s.engine.Start(body.Effect, body.Params)
+	writeJSON(w, http.StatusOK, s.engine.Status())
+}
+
+func (s *Server) handleEffectStop(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	s.engine.Stop()
+	writeJSON(w, http.StatusOK, s.engine.Status())
+}
+
+func (s *Server) handleAnimations(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		writeJSON(w, http.StatusOK, s.animStore.List())
+	case http.MethodPost:
+		var anim config.Animation
+		if err := json.NewDecoder(r.Body).Decode(&anim); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if anim.ID == "" {
+			anim.ID = "anim-" + time.Now().Format("20060102150405.000")
+		}
+		if anim.Name == "" {
+			anim.Name = "Animation"
+		}
+		if err := s.animStore.Upsert(anim); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, anim)
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
+}
+
+func (s *Server) handleAnimationByID(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimPrefix(r.URL.Path, "/api/animations/")
+	if id == "" {
+		writeError(w, http.StatusBadRequest, "missing animation id")
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		anim, ok := s.animStore.Get(id)
+		if !ok {
+			writeError(w, http.StatusNotFound, "animation not found")
+			return
+		}
+		writeJSON(w, http.StatusOK, anim)
+	case http.MethodPut:
+		var anim config.Animation
+		if err := json.NewDecoder(r.Body).Decode(&anim); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		anim.ID = id
+		if err := s.animStore.Upsert(anim); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, anim)
+	case http.MethodDelete:
+		if err := s.animStore.Delete(id); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
+}
+
+func (s *Server) handleAnimationPlay(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	id := strings.TrimPrefix(r.URL.Path, "/api/animation/play/")
+	anim, ok := s.animStore.Get(id)
+	if !ok {
+		writeError(w, http.StatusNotFound, "animation not found")
+		return
+	}
+	s.engine.StartAnimation(anim)
+	writeJSON(w, http.StatusOK, s.engine.Status())
+}
+
+func (s *Server) handleWLEDDiscover(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	subnet := r.URL.Query().Get("subnet")
+	devices := s.wledClient.Discover(ctx, subnet)
+	writeJSON(w, http.StatusOK, devices)
+}
+
+func (s *Server) handleWLEDInfo(w http.ResponseWriter, r *http.Request) {
+	host := r.URL.Query().Get("host")
+	if host == "" {
+		writeError(w, http.StatusBadRequest, "missing host parameter")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	info, err := s.wledClient.GetInfo(ctx, host)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, info)
+}
+
+func (s *Server) handleWLEDState(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	host := r.URL.Query().Get("host")
+	if host == "" {
+		writeError(w, http.StatusBadRequest, "missing host parameter")
+		return
+	}
+	var st wled.StateRequest
+	if err := json.NewDecoder(r.Body).Decode(&st); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	if err := s.wledClient.SetState(ctx, host, st); err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeError(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]string{"error": msg})
+}

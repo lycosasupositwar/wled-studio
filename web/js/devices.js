@@ -1,0 +1,290 @@
+// WLED Device Manager, LAN Auto-Discovery, and Multi-Matrix Virtual Wall Mapper
+
+const DEFAULT_PORTS = { ddp: 4048, artnet: 6454, e131: 5568 };
+const WALL_COLORS = ['#8b5cf6', '#06b6d4', '#ec4899', '#10b981', '#f59e0b', '#3b82f6'];
+
+export class DeviceManager {
+  constructor(app) {
+    this.app = app;
+    this.listEl = document.getElementById('devices-list');
+    this.discoveredEl = document.getElementById('discovered-panel');
+    this.wallCanvas = document.getElementById('wall-map-canvas');
+    this.wallCtx = this.wallCanvas.getContext('2d');
+    this.modal = document.getElementById('device-modal');
+    this.form = document.getElementById('device-form');
+
+    this._bindEvents();
+  }
+
+  _bindEvents() {
+    document.getElementById('btn-add-device').addEventListener('click', () => this.openModal(null));
+    document.getElementById('modal-close').addEventListener('click', () => this.closeModal());
+    document.getElementById('modal-cancel').addEventListener('click', () => this.closeModal());
+    this.modal.querySelector('.modal-backdrop').addEventListener('click', () => this.closeModal());
+
+    document.getElementById('dev-protocol').addEventListener('change', (e) => {
+      document.getElementById('dev-port').value = DEFAULT_PORTS[e.target.value] || 4048;
+    });
+
+    document.getElementById('btn-probe-host').addEventListener('click', () => this.probeCurrentHost());
+    document.getElementById('btn-discover-wled').addEventListener('click', () => this.discoverLAN());
+    this.form.addEventListener('submit', (e) => this.saveForm(e));
+  }
+
+  render() {
+    const cfg = this.app.config;
+    if (!cfg) return;
+    const devices = cfg.devices || [];
+    document.getElementById('wall-dims-label').textContent = `${cfg.matrix.width}×${cfg.matrix.height}`;
+    this._renderWallMap(cfg.matrix, devices);
+
+    if (devices.length === 0) {
+      this.listEl.innerHTML = `<div class="muted" style="padding:18px;text-align:center;">Aucun contrôleur WLED configuré. Cliquez sur <strong>Scanner le réseau</strong> ou <strong>+ Ajouter</strong>.</div>`;
+      return;
+    }
+
+    this.listEl.innerHTML = devices.map((d, idx) => {
+      const color = WALL_COLORS[idx % WALL_COLORS.length];
+      return `
+        <div class="device-row">
+          <div class="device-info">
+            <div class="device-title">
+              <span style="width:10px;height:10px;border-radius:50%;background:${d.enabled ? color : '#475569'};display:inline-block;"></span>
+              <span>${escapeHTML(d.name)}</span>
+              <span class="badge">${d.protocol.toUpperCase()}</span>
+            </div>
+            <div class="device-meta">${escapeHTML(d.host)}:${d.port} • ${d.width}×${d.height} @ (${d.offsetX},${d.offsetY}) • ${d.colorOrder}${d.serpentine ? ' • Serpentin' : ''}</div>
+          </div>
+          <div class="device-actions">
+            <button class="btn btn-soft btn-sm" data-act="power-on" data-host="${escapeHTML(d.host)}" title="Allumer WLED">ON</button>
+            <button class="btn btn-soft btn-sm" data-act="power-off" data-host="${escapeHTML(d.host)}" title="Éteindre WLED">OFF</button>
+            <button class="btn btn-soft btn-sm" data-act="toggle" data-id="${escapeHTML(d.id)}">${d.enabled ? 'Actif' : 'Pause'}</button>
+            <button class="btn btn-soft btn-sm" data-act="edit" data-id="${escapeHTML(d.id)}">Éditer</button>
+            <button class="btn btn-danger btn-sm" data-act="delete" data-id="${escapeHTML(d.id)}">✕</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    this.listEl.querySelectorAll('button[data-act]').forEach((btn) => {
+      btn.addEventListener('click', () => this._handleDeviceAction(btn.dataset));
+    });
+  }
+
+  async _handleDeviceAction({ act, id, host }) {
+    const dev = this.app.config.devices.find((d) => d.id === id);
+    if (act === 'edit' && dev) {
+      this.openModal(dev);
+    } else if (act === 'toggle' && dev) {
+      dev.enabled = !dev.enabled;
+      await fetch(`/api/devices/${encodeURIComponent(dev.id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(dev),
+      });
+      await this.app.loadConfig();
+      this.app.toast(`${dev.name}: ${dev.enabled ? 'activé' : 'en pause'}`, 'ok');
+    } else if (act === 'delete' && dev) {
+      await fetch(`/api/devices/${encodeURIComponent(dev.id)}`, { method: 'DELETE' });
+      await this.app.loadConfig();
+      this.app.toast(`Contrôleur supprimé`, 'ok');
+    } else if (act === 'power-on' || act === 'power-off') {
+      const on = act === 'power-on';
+      const resp = await fetch(`/api/wled/state?host=${encodeURIComponent(host)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ on }),
+      });
+      if (resp.ok) this.app.toast(`WLED ${host} → ${on ? 'Allumé' : 'Éteint'}`, 'ok');
+      else this.app.toast(`Impossible de joindre ${host}`, 'err');
+    }
+  }
+
+  openModal(dev) {
+    const isEdit = Boolean(dev);
+    document.getElementById('modal-dev-title').textContent = isEdit ? `Éditer ${dev.name}` : 'Ajouter un contrôleur WLED';
+    document.getElementById('dev-id').value = dev?.id || '';
+    document.getElementById('dev-name').value = dev?.name || 'WLED Matrice';
+    document.getElementById('dev-host').value = dev?.host || '';
+    document.getElementById('dev-protocol').value = dev?.protocol || 'ddp';
+    document.getElementById('dev-port').value = dev?.port || 4048;
+    document.getElementById('dev-order').value = dev?.colorOrder || 'RGB';
+    document.getElementById('dev-w').value = dev?.width || this.app.config.matrix.width;
+    document.getElementById('dev-h').value = dev?.height || this.app.config.matrix.height;
+    document.getElementById('dev-ox').value = dev?.offsetX ?? 0;
+    document.getElementById('dev-oy').value = dev?.offsetY ?? 0;
+    document.getElementById('dev-rot').value = dev?.rotation ?? 0;
+    document.getElementById('dev-serp-dir').value = dev?.serpentineDir || 'horizontal';
+    document.getElementById('dev-univ').value = dev?.startUniverse ?? 1;
+    document.getElementById('dev-enabled').checked = dev ? dev.enabled : true;
+    document.getElementById('dev-serp').checked = dev ? dev.serpentine : true;
+    document.getElementById('dev-flipx').checked = Boolean(dev?.flipX);
+    document.getElementById('dev-flipy').checked = Boolean(dev?.flipY);
+    document.getElementById('dev-mcast').checked = Boolean(dev?.multicast);
+    this.modal.classList.remove('hidden');
+  }
+
+  closeModal() {
+    this.modal.classList.add('hidden');
+  }
+
+  async saveForm(e) {
+    e.preventDefault();
+    const id = document.getElementById('dev-id').value;
+    const payload = {
+      id,
+      name: document.getElementById('dev-name').value.trim(),
+      host: document.getElementById('dev-host').value.trim(),
+      protocol: document.getElementById('dev-protocol').value,
+      port: Number(document.getElementById('dev-port').value) || 4048,
+      colorOrder: document.getElementById('dev-order').value,
+      width: Number(document.getElementById('dev-w').value) || 32,
+      height: Number(document.getElementById('dev-h').value) || 32,
+      offsetX: Number(document.getElementById('dev-ox').value) || 0,
+      offsetY: Number(document.getElementById('dev-oy').value) || 0,
+      rotation: Number(document.getElementById('dev-rot').value) || 0,
+      serpentineDir: document.getElementById('dev-serp-dir').value,
+      startUniverse: Number(document.getElementById('dev-univ').value) || 1,
+      enabled: document.getElementById('dev-enabled').checked,
+      serpentine: document.getElementById('dev-serp').checked,
+      flipX: document.getElementById('dev-flipx').checked,
+      flipY: document.getElementById('dev-flipy').checked,
+      multicast: document.getElementById('dev-mcast').checked,
+      brightness: 1.0,
+      gamma: 1.0,
+      priority: 100,
+    };
+
+    const url = id ? `/api/devices/${encodeURIComponent(id)}` : '/api/devices';
+    const method = id ? 'PUT' : 'POST';
+    const resp = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (resp.ok) {
+      this.closeModal();
+      await this.app.loadConfig();
+      this.app.toast(`Contrôleur "${payload.name}" enregistré`, 'ok');
+    } else {
+      this.app.toast('Erreur lors de la sauvegarde', 'err');
+    }
+  }
+
+  async probeCurrentHost() {
+    const host = document.getElementById('dev-host').value.trim();
+    if (!host) return this.app.toast('Entrez une IP WLED d’abord', 'err');
+    try {
+      const resp = await fetch(`/api/wled/info?host=${encodeURIComponent(host)}`);
+      if (!resp.ok) throw new Error();
+      const info = await resp.json();
+      if (info.name) document.getElementById('dev-name').value = info.name;
+      if (info.matrixW > 0 && info.matrixH > 0) {
+        document.getElementById('dev-w').value = info.matrixW;
+        document.getElementById('dev-h').value = info.matrixH;
+      } else if (info.ledCount > 0) {
+        document.getElementById('dev-w').value = info.ledCount;
+        document.getElementById('dev-h').value = 1;
+      }
+      this.app.toast(`Détecté : ${info.name} (WLED ${info.ver}, ${info.ledCount} LEDs)`, 'ok');
+    } catch {
+      this.app.toast(`WLED injoignable sur ${host}`, 'err');
+    }
+  }
+
+  async discoverLAN() {
+    const btn = document.getElementById('btn-discover-wled');
+    btn.disabled = true;
+    btn.textContent = '⏳ Scan en cours...';
+    try {
+      const resp = await fetch('/api/wled/discover');
+      const found = await resp.json();
+      if (!found || found.length === 0) {
+        this.discoveredEl.innerHTML = `<div class="muted">Aucun appareil WLED détecté automatiquement sur le sous-réseau local. Ajoutez-le manuellement avec son IP.</div>`;
+      } else {
+        this.discoveredEl.innerHTML = `
+          <div class="row-between mb-8"><strong>${found.length} contrôleur(s) WLED trouvé(s) :</strong></div>
+          <div class="row-gap">
+            ${found.map((f) => `
+              <button class="btn btn-soft btn-sm" data-add-found='${escapeHTML(JSON.stringify(f))}'>
+                + ${escapeHTML(f.name || f.host)} (${escapeHTML(f.host)} • ${f.matrixW ? `${f.matrixW}×${f.matrixH}` : `${f.ledCount} LEDs`})
+              </button>
+            `).join('')}
+          </div>
+        `;
+        this.discoveredEl.querySelectorAll('button[data-add-found]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const info = JSON.parse(b.dataset.addFound);
+            this.openModal({
+              name: info.name || `WLED ${info.host}`,
+              host: info.host,
+              protocol: 'ddp',
+              port: 4048,
+              width: info.matrixW || info.ledCount || 32,
+              height: info.matrixH || 1,
+              offsetX: 0,
+              offsetY: 0,
+              enabled: true,
+              serpentine: info.matrixH > 1,
+              colorOrder: 'RGB',
+            });
+          });
+        });
+      }
+      this.discoveredEl.classList.remove('hidden');
+    } catch {
+      this.app.toast('Erreur lors du scan réseau', 'err');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '🔍 Scanner le réseau';
+    }
+  }
+
+  _renderWallMap(matrix, devices) {
+    const c = this.wallCanvas;
+    const ctx = this.wallCtx;
+    const cw = c.width, ch = c.height;
+    ctx.fillStyle = '#070a11';
+    ctx.fillRect(0, 0, cw, ch);
+
+    const pad = 20;
+    const scale = Math.min((cw - pad * 2) / Math.max(1, matrix.width), (ch - pad * 2) / Math.max(1, matrix.height));
+    const mw = matrix.width * scale;
+    const mh = matrix.height * scale;
+    const ox = (cw - mw) / 2;
+    const oy = (ch - mh) / 2;
+
+    // Virtual canvas frame
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.setLineDash([4, 4]);
+    ctx.strokeRect(ox, oy, mw, mh);
+    ctx.setLineDash([]);
+
+    devices.forEach((d, i) => {
+      const col = WALL_COLORS[i % WALL_COLORS.length];
+      const rx = ox + d.offsetX * scale;
+      const ry = oy + d.offsetY * scale;
+      const rw = d.width * scale;
+      const rh = d.height * scale;
+
+      ctx.fillStyle = d.enabled ? `${col}33` : 'rgba(100,116,139,0.18)';
+      ctx.fillRect(rx, ry, rw, rh);
+      ctx.strokeStyle = d.enabled ? col : '#475569';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(rx, ry, rw, rh);
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '600 12px sans-serif';
+      ctx.fillText(d.name, rx + 6, ry + 16);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '11px monospace';
+      ctx.fillText(`${d.width}×${d.height} (${d.protocol.toUpperCase()})`, rx + 6, ry + 31);
+    });
+  }
+}
+
+function escapeHTML(str) {
+  return String(str || '').replace(/[&<>"']/g, (m) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[m]));
+}

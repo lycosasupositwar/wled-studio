@@ -172,25 +172,56 @@ func (c *Client) Discover(ctx context.Context, subnetPrefix string) []Info {
 	return results
 }
 
-// LocalIPs returns non-loopback IPv4 addresses of this host (useful for QR code mobile pairing).
+// LocalIPs returns prioritized non-loopback LAN IPv4 addresses (excluding Docker/virtual bridges).
 func LocalIPs() []string {
-	addrs, err := net.InterfaceAddrs()
+	ifaces, err := net.Interfaces()
 	if err != nil {
 		return nil
 	}
-	out := make([]string, 0, 4)
-	for _, a := range addrs {
-		ipNet, ok := a.(*net.IPNet)
-		if !ok || ipNet.IP.IsLoopback() {
+	preferred := make([]string, 0, 4)
+	fallback := make([]string, 0, 4)
+
+	for _, iface := range ifaces {
+		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
 			continue
 		}
-		v4 := ipNet.IP.To4()
-		if v4 == nil {
+		name := strings.ToLower(iface.Name)
+		if isVirtualInterface(name) {
 			continue
 		}
-		out = append(out, v4.String())
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, a := range addrs {
+			ipNet, ok := a.(*net.IPNet)
+			if !ok || ipNet.IP.IsLoopback() {
+				continue
+			}
+			v4 := ipNet.IP.To4()
+			if v4 == nil || v4.IsLinkLocalUnicast() {
+				continue
+			}
+			ipStr := v4.String()
+			// Prioritize classic home/box LAN ranges (192.168.x.x, 10.x.x.x)
+			if v4[0] == 192 && v4[1] == 168 || v4[0] == 10 {
+				preferred = append(preferred, ipStr)
+			} else {
+				fallback = append(fallback, ipStr)
+			}
+		}
 	}
-	return out
+	return append(preferred, fallback...)
+}
+
+func isVirtualInterface(name string) bool {
+	prefixes := []string{"docker", "br-", "veth", "virbr", "cni", "flannel", "kube", "lo", "wg", "zt"}
+	for _, p := range prefixes {
+		if strings.HasPrefix(name, p) {
+			return true
+		}
+	}
+	return false
 }
 
 func localIPv4Prefixes() []string {

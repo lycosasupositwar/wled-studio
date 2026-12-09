@@ -301,14 +301,19 @@ class WLEDStudioApp {
       document.getElementById('tune-zoom').value = 100; document.getElementById('val-zoom').textContent = '1.0×';
     });
 
-    // Autonomous Server Effects
+    // Autonomous Server Effects (also synced to live Studio preview!)
     document.querySelectorAll('#server-fx-grid .fx-tile').forEach((tile) => {
       tile.addEventListener('click', async () => {
         document.querySelectorAll('#server-fx-grid .fx-tile').forEach((t) => t.classList.remove('active'));
         tile.classList.add('active');
         this.stopStream();
         const effect = tile.dataset.serverFx;
+        this.sources.stopStreams();
+        this.sources.activeType = 'effect';
         this.sources.fxName = effect;
+        this.sources.fxColor1 = document.getElementById('fx-color1').value;
+        this.sources.fxColor2 = document.getElementById('fx-color2').value;
+        this._markActiveSource('effect', `Effet serveur : ${tile.querySelector('strong').textContent}`);
         await this._startServerEffect(effect);
       });
     });
@@ -325,26 +330,51 @@ class WLEDStudioApp {
         document.getElementById('val-fx-scale').textContent = `${sc.toFixed(1)}×`;
         this.sources.fxSpeed = sp;
         this.sources.fxScale = sc;
+        this.sources.fxColor1 = document.getElementById('fx-color1').value;
+        this.sources.fxColor2 = document.getElementById('fx-color2').value;
         const activeTile = document.querySelector('#server-fx-grid .fx-tile.active');
         if (activeTile) this._startServerEffect(activeTile.dataset.serverFx, true);
       });
     });
 
-    // Audio Visualizer
+    // Audio Visualizer (WLED AudioSync UDP 11988 OR Browser Mic)
+    this.audioSourceMode = 'wled';
+    document.querySelectorAll('#audio-source-group .seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#audio-source-group .seg-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        this.audioSourceMode = btn.dataset.audioSrc;
+        document.getElementById('btn-start-audio').textContent =
+          this.audioSourceMode === 'wled'
+            ? '📡 Activer le Visualiseur (Micro WLED Autonome)'
+            : '🎤 Activer le Visualiseur (Micro PC / Mobile)';
+      });
+    });
     document.querySelectorAll('#audio-mode-grid .fx-tile').forEach((tile) => {
       tile.addEventListener('click', () => {
         document.querySelectorAll('#audio-mode-grid .fx-tile').forEach((t) => t.classList.remove('active'));
         tile.classList.add('active');
         this.sources.audioMode = tile.dataset.audioMode;
+        if (this.audioSourceMode === 'wled' && this.wledAudioActive) {
+          this._startWLEDAudioVisualizer(true);
+        }
       });
     });
     document.getElementById('audio-gain').addEventListener('input', (e) => {
       this.sources.audioGain = Number(e.target.value) / 100;
       document.getElementById('val-audio-gain').textContent = `${this.sources.audioGain.toFixed(1)}×`;
+      if (this.audioSourceMode === 'wled' && this.wledAudioActive) {
+        this._startWLEDAudioVisualizer(true);
+      }
     });
     document.getElementById('btn-start-audio').addEventListener('click', () => {
-      this.selectSource('audio');
-      this.switchView('studio');
+      if (this.audioSourceMode === 'wled') {
+        this._startWLEDAudioVisualizer(false);
+      } else {
+        this.wledAudioActive = false;
+        this.selectSource('audio');
+        this.switchView('studio');
+      }
     });
 
     // Overlay Text & Clock (enhanced + 1-click stream button)
@@ -480,15 +510,42 @@ class WLEDStudioApp {
     this.toast(`GIF exporté (${this.gifFrames} images)`, 'ok');
   }
 
+  async _startWLEDAudioVisualizer(silent = false) {
+    this.stopStream();
+    this.wledAudioActive = true;
+    const mode = this.sources.audioMode || 'bars';
+    await fetch('/api/effect/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        effect: `audio:${mode}`,
+        params: { gain: this.sources.audioGain || 1.5 },
+      }),
+    });
+    if (!silent) {
+      this.toast(`Visualiseur Micro WLED (${mode}) lancé en mode autonome !`, 'ok');
+    }
+  }
+
   async _pollStats() {
     try {
       const resp = await fetch('/api/stats');
       const data = await resp.json();
       const s = data.stream;
       const srv = data.server;
+      const as = data.audioSync;
       document.getElementById('stat-fps').textContent = Math.round(s.fps || 0);
       document.getElementById('stat-kbps').textContent = Math.round(s.kbps || 0);
       document.getElementById('stat-devs').textContent = s.activeDevices || 0;
+
+      const asEl = document.getElementById('audiosync-status');
+      if (asEl && as) {
+        if (as.active) {
+          asEl.innerHTML = `<span style="color:#86efac;font-weight:600;">● Signal Micro WLED reçu</span> (${as.senderIp || 'LAN'} • AudioSync v${as.version} • Pic ${Math.round(as.majorPeakHz || 0)} Hz)`;
+        } else {
+          asEl.innerHTML = `⏳ En attente de paquets WLED AudioSync (UDP 11988) — activez <em>AudioReactive → UDP Sync : Send</em> dans WLED.`;
+        }
+      }
 
       const pill = document.getElementById('stream-status-pill');
       const label = document.getElementById('status-label');

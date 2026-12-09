@@ -26,7 +26,7 @@ sudo mkdir -p "${DATA_DIR}"
 echo "[3/3] Création du service systemd (${SERVICE_FILE})..."
 sudo tee "${SERVICE_FILE}" >/dev/null <<EOF
 [Unit]
-Description=WLED Studio - VideoSync & Matrix Controller
+Description=WLED Studio - LED Matrix Live & Animation Controller
 After=network-online.target
 Wants=network-online.target
 

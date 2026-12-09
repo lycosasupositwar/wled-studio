@@ -18,7 +18,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
 FROM scratch
 
 LABEL org.opencontainers.image.title="WLED Studio" \
-      org.opencontainers.image.description="Ultra-lightweight WLEDVideoSync Web & Mobile PWA alternative (DDP, Art-Net, E1.31)"
+      org.opencontainers.image.description="Ultra-lightweight WLED Matrix Video, Pixel Art & Live Controller (DDP, Art-Net, E1.31)"
 
 COPY --from=builder /out/wledsync /wledsync
 COPY --from=builder --chown=65532:65532 /out/data /data

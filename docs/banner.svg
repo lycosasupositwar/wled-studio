@@ -42,7 +42,7 @@
 
   <!-- Title & Subtitle -->
   <text x="315" y="138" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="64" font-weight="800" fill="url(#titleGrad)" letter-spacing="-1.5">WLED Studio</text>
-  <text x="318" y="180" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="22" font-weight="500" fill="#cbd5e1">Alternative Web &amp; Mobile PWA ultra-légère à WLEDVideoSync + Studio Pixel Art</text>
+  <text x="318" y="180" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="22" font-weight="500" fill="#cbd5e1">Studio Web &amp; Mobile PWA ultra-léger pour matrices LED WLED — Vidéo, Audio &amp; Pixel Art</text>
 
   <!-- Feature Pills -->
   <g transform="translate(318, 210)" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="14" font-weight="600">

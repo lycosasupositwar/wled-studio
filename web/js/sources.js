@@ -238,21 +238,44 @@ export class SourceManager {
       this.fxCanvas.width = w;
       this.fxCanvas.height = h;
       this.matrixDrops = Array.from({ length: w }, () => Math.random() * h);
+      this.matrixSpeeds = Array.from({ length: w }, () => 0.25 + Math.random() * 0.45);
+      this.fireHeat = new Float32Array(w * h);
     }
     const ctx = this.fxCtx;
     const t = ((performance.now() - this.fxStart) / 1000) * this.fxSpeed;
+    const sc = this.fxScale;
+
+    if (this.fxName === 'solid') {
+      ctx.fillStyle = this.fxColor1 || '#7c3aed';
+      ctx.fillRect(0, 0, w, h);
+      return;
+    }
+
+    if (this.fxName === 'strobe') {
+      const on = Math.floor(t * 8) % 2 === 0;
+      ctx.fillStyle = on ? (this.fxColor1 || '#ffffff') : '#000000';
+      ctx.fillRect(0, 0, w, h);
+      return;
+    }
 
     if (this.fxName === 'matrix') {
-      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.fillStyle = 'rgba(0,0,0,0.20)';
       ctx.fillRect(0, 0, w, h);
+      if (!this.matrixSpeeds || this.matrixSpeeds.length !== w) {
+        this.matrixDrops = Array.from({ length: w }, () => Math.random() * h);
+        this.matrixSpeeds = Array.from({ length: w }, () => 0.25 + Math.random() * 0.45);
+      }
       for (let x = 0; x < w; x++) {
-        this.matrixDrops[x] += 0.35 * this.fxSpeed;
-        if (this.matrixDrops[x] > h + 3) this.matrixDrops[x] = -Math.random() * 5;
+        this.matrixDrops[x] += this.matrixSpeeds[x] * this.fxSpeed;
+        if (this.matrixDrops[x] > h + 4) {
+          this.matrixDrops[x] = -Math.random() * 6;
+          this.matrixSpeeds[x] = 0.25 + Math.random() * 0.45;
+        }
         const y = Math.floor(this.matrixDrops[x]);
         if (y >= 0 && y < h) {
-          ctx.fillStyle = '#d8ffe4';
+          ctx.fillStyle = '#dcffe1';
           ctx.fillRect(x, y, 1, 1);
-          ctx.fillStyle = '#00ff66';
+          ctx.fillStyle = '#00eb5a';
           ctx.fillRect(x, y - 1, 1, 1);
         }
       }
@@ -261,28 +284,102 @@ export class SourceManager {
 
     const img = ctx.createImageData(w, h);
     const d = img.data;
-    const sc = this.fxScale;
 
+    if (this.fxName === 'fire') {
+      if (!this.fireHeat || this.fireHeat.length !== w * h) {
+        this.fireHeat = new Float32Array(w * h);
+      }
+      const heat = this.fireHeat;
+      const maxCool = 240 / Math.max(h, 6);
+      for (let x = 0; x < w; x++) {
+        heat[(h - 1) * w + x] = 200 + Math.random() * 55;
+      }
+      for (let y = 0; y < h - 1; y++) {
+        for (let x = 0; x < w; x++) {
+          const xl = (x - 1 + w) % w;
+          const xr = (x + 1) % w;
+          const y1 = y + 1;
+          const y2 = Math.min(h - 1, y + 2);
+          const avg = (heat[y1 * w + xl] + heat[y1 * w + x] * 2 + heat[y1 * w + xr] + heat[y2 * w + x]) / 5;
+          heat[y * w + x] = Math.max(0, avg - Math.random() * maxCool);
+        }
+      }
+      for (let i = 0; i < w * h; i++) {
+        const v = Math.min(255, Math.round(heat[i]));
+        let r, g, b;
+        if (v < 85) { r = v * 3; g = 0; b = 0; }
+        else if (v < 170) { r = 255; g = (v - 85) * 3; b = 0; }
+        else { r = 255; g = 255; b = (v - 170) * 3; }
+        const off = i * 4;
+        d[off] = r; d[off + 1] = g; d[off + 2] = b; d[off + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      return;
+    }
+
+    if (this.fxName === 'gradient') {
+      const [r1, g1, b1] = hexToRgb(this.fxColor1 || '#7c3aed');
+      const [r2, g2, b2] = hexToRgb(this.fxColor2 || '#06b6d4');
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const u = ((x / Math.max(w - 1, 1)) + (y / Math.max(h - 1, 1))) * 0.5 * sc;
+          const mix = 0.5 + 0.5 * Math.sin(u * Math.PI * 2 - t * 1.6);
+          const off = (y * w + x) * 4;
+          d[off] = Math.round(r1 * (1 - mix) + r2 * mix);
+          d[off + 1] = Math.round(g1 * (1 - mix) + g2 * mix);
+          d[off + 2] = Math.round(b1 * (1 - mix) + b2 * mix);
+          d[off + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      return;
+    }
+
+    if (this.fxName === 'testgrid') {
+      const cx = Math.floor(w / 2), cy = Math.floor(h / 2);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          let r = 0, g = 0, b = 0;
+          if (x === 0 || y === 0 || x === w - 1 || y === h - 1) { r = 120; g = 120; b = 120; }
+          else if (x === cx || y === cy) { r = 0; g = 140; b = 180; }
+          if (x < 2 && y < 2) { r = 255; g = 0; b = 0; }
+          else if (x >= w - 2 && y < 2) { r = 0; g = 255; b = 0; }
+          else if (x < 2 && y >= h - 2) { r = 0; g = 90; b = 255; }
+          else if (x >= w - 2 && y >= h - 2) { r = 255; g = 220; b = 0; }
+          const off = (y * w + x) * 4;
+          d[off] = r; d[off + 1] = g; d[off + 2] = b; d[off + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      return;
+    }
+
+    // rainbow or plasma
     for (let y = 0; y < h; y++) {
       const ny = (y / h) * 4 * sc;
       for (let x = 0; x < w; x++) {
         const nx = (x / w) * 4 * sc;
         let hue;
         if (this.fxName === 'rainbow') {
-          hue = ((x / w + (y / h) * 0.5) * sc + t * 0.25) % 1;
+          hue = ((x / w + (y / h) * 0.5) * sc - t * 0.35) % 1;
         } else {
           const v = Math.sin(nx + t) + Math.sin(ny + t * 0.7) +
-            Math.sin((nx + ny + t) * 0.6) + Math.sin(Math.hypot(nx - 2 * sc, ny - 2 * sc) + t * 1.2);
+            Math.sin((nx + ny + t) * 0.6) + Math.sin(Math.hypot(nx - 2 * sc, ny - 2 * sc) + t * 1.3);
           hue = ((v + 4) / 8 + t * 0.05) % 1;
         }
         if (hue < 0) hue += 1;
-        const [r, g, b] = hsvToRgb(hue, 0.95, 1.0);
+        const [r, g, b] = hsvToRgb(hue, this.fxName === 'rainbow' ? 1.0 : 0.95, 1.0);
         const off = (y * w + x) * 4;
         d[off] = r; d[off + 1] = g; d[off + 2] = b; d[off + 3] = 255;
       }
     }
     ctx.putImageData(img, 0, 0);
   }
+}
+
+function hexToRgb(hex) {
+  const h = hex.replace('#', '');
+  return [parseInt(h.slice(0, 2), 16) || 0, parseInt(h.slice(2, 4), 16) || 0, parseInt(h.slice(4, 6), 16) || 0];
 }
 
 function hsvToRgb(h, s, v) {

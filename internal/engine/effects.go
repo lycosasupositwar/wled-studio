@@ -11,6 +11,7 @@ import (
 
 	"wledsync/internal/config"
 	"wledsync/internal/protocol"
+	"wledsync/internal/wled"
 )
 
 // Status describes the autonomous server-side effect generator state.
@@ -20,30 +21,33 @@ type Status struct {
 	Params  map[string]any `json:"params"`
 }
 
-// Engine runs autonomous server-side effects even when no browser is connected.
+// Engine runs autonomous server-side effects, animations, and WLED AudioSync visualizers.
 type Engine struct {
 	mu         sync.Mutex
 	store      *config.Store
 	dispatcher *protocol.Dispatcher
+	audioSync  *wled.AudioSyncReceiver
 
-	running bool
-	effect  string
-	params  map[string]any
-	stopCh  chan struct{}
-	heat    []byte
-	drops   []float64
+	running    bool
+	effect     string
+	params     map[string]any
+	stopCh     chan struct{}
+	heat       []float64
+	drops      []float64
+	dropSpeeds []float64
 }
 
 // New creates a new headless effects engine.
-func New(store *config.Store, dispatcher *protocol.Dispatcher) *Engine {
+func New(store *config.Store, dispatcher *protocol.Dispatcher, audioSync *wled.AudioSyncReceiver) *Engine {
 	return &Engine{
 		store:      store,
 		dispatcher: dispatcher,
+		audioSync:  audioSync,
 		params:     map[string]any{},
 	}
 }
 
-// Start launches the requested server-side effect loop.
+// Start launches the requested server-side effect or audio visualizer loop.
 func (e *Engine) Start(effect string, params map[string]any) {
 	e.Stop()
 
@@ -58,6 +62,7 @@ func (e *Engine) Start(effect string, params map[string]any) {
 	e.stopCh = stopCh
 	e.heat = nil
 	e.drops = nil
+	e.dropSpeeds = nil
 	e.mu.Unlock()
 
 	go e.loop(stopCh)
@@ -193,9 +198,14 @@ func (e *Engine) render(buf []byte, w, h int, effect string, params map[string]a
 	scale := paramFloat(params, "scale", 1.0)
 	ts := t * speed
 
+	if strings.HasPrefix(effect, "audio:") {
+		e.renderAudioSync(buf, w, h, strings.TrimPrefix(effect, "audio:"), params)
+		return
+	}
+
 	switch effect {
 	case "solid":
-		r, g, b := parseHexColor(paramString(params, "color", "#7c3aed"))
+		r, g, b := parseHexColor(paramString(params, "color1", paramString(params, "color", "#7c3aed")))
 		for i := 0; i < len(buf); i += 3 {
 			buf[i], buf[i+1], buf[i+2] = r, g, b
 		}
@@ -205,19 +215,19 @@ func (e *Engine) render(buf []byte, w, h int, effect string, params map[string]a
 		r2, g2, b2 := parseHexColor(paramString(params, "color2", "#06b6d4"))
 		for y := 0; y < h; y++ {
 			for x := 0; x < w; x++ {
-				u := (float64(x)/float64(maxInt(w-1, 1)) + float64(y)/float64(maxInt(h-1, 1))) * 0.5
-				u = 0.5 + 0.5*math.Sin((u*math.Pi*2)+ts)
+				u := (float64(x)/float64(maxInt(w-1, 1)) + float64(y)/float64(maxInt(h-1, 1))) * 0.5 * scale
+				mix := 0.5 + 0.5*math.Sin((u*math.Pi*2)-ts*1.6)
 				off := (y*w + x) * 3
-				buf[off] = byte(float64(r1)*(1-u) + float64(r2)*u)
-				buf[off+1] = byte(float64(g1)*(1-u) + float64(g2)*u)
-				buf[off+2] = byte(float64(b1)*(1-u) + float64(b2)*u)
+				buf[off] = byte(float64(r1)*(1-mix) + float64(r2)*mix)
+				buf[off+1] = byte(float64(g1)*(1-mix) + float64(g2)*mix)
+				buf[off+2] = byte(float64(b1)*(1-mix) + float64(b2)*mix)
 			}
 		}
 
 	case "rainbow":
 		for y := 0; y < h; y++ {
 			for x := 0; x < w; x++ {
-				hue := math.Mod((float64(x)/float64(w)+float64(y)/float64(h)*0.5)*scale+ts*0.25, 1.0)
+				hue := math.Mod((float64(x)/float64(w)+float64(y)/float64(h)*0.5)*scale-ts*0.35, 1.0)
 				if hue < 0 {
 					hue += 1
 				}
@@ -229,13 +239,15 @@ func (e *Engine) render(buf []byte, w, h int, effect string, params map[string]a
 
 	case "fire":
 		if len(e.heat) != w*h {
-			e.heat = make([]byte, w*h)
+			e.heat = make([]float64, w*h)
 		}
-		// Seed bottom row
+		// Adaptive cooling based on matrix height so flames always look natural
+		maxCool := 240.0 / float64(maxInt(h, 6))
+		// Ignite bottom row with hot sparks
 		for x := 0; x < w; x++ {
-			e.heat[(h-1)*w+x] = byte(180 + rng.Intn(76))
+			e.heat[(h-1)*w+x] = 200.0 + rng.Float64()*55.0
 		}
-		// Propagate heat upward
+		// Propagate heat upward with turbulence
 		for y := 0; y < h-1; y++ {
 			for x := 0; x < w; x++ {
 				xl := (x - 1 + w) % w
@@ -245,42 +257,45 @@ func (e *Engine) render(buf []byte, w, h int, effect string, params map[string]a
 				if y2 >= h {
 					y2 = h - 1
 				}
-				sum := int(e.heat[y1*w+xl]) + int(e.heat[y1*w+x]) + int(e.heat[y1*w+xr]) + int(e.heat[y2*w+x])
-				cool := rng.Intn(18)
-				val := sum/4 - cool
+				avg := (e.heat[y1*w+xl] + e.heat[y1*w+x]*2.0 + e.heat[y1*w+xr] + e.heat[y2*w+x]) / 5.0
+				cool := rng.Float64() * maxCool
+				val := avg - cool
 				if val < 0 {
 					val = 0
 				}
-				e.heat[y*w+x] = byte(val)
+				e.heat[y*w+x] = val
 			}
 		}
 		for i := 0; i < w*h; i++ {
-			v := e.heat[i]
-			r, g, b := heatColor(v)
+			r, g, b := heatColor(byte(math.Min(255, e.heat[i])))
 			buf[i*3], buf[i*3+1], buf[i*3+2] = r, g, b
 		}
 
 	case "matrix":
 		if len(e.drops) != w {
 			e.drops = make([]float64, w)
+			e.dropSpeeds = make([]float64, w)
 			for i := range e.drops {
 				e.drops[i] = rng.Float64() * float64(h)
+				e.dropSpeeds[i] = 0.25 + rng.Float64()*0.45
 			}
 		}
-		cr, cg, cb := parseHexColor(paramString(params, "color", "#00ff66"))
-		// Fade existing frame
+		// Classic emerald Matrix green by default unless user changed color
+		cr, cg, cb := byte(0), byte(235), byte(90)
+		// Fade existing trail
 		for i := range buf {
-			buf[i] = byte(float64(buf[i]) * 0.78)
+			buf[i] = byte(float64(buf[i]) * 0.80)
 		}
 		for x := 0; x < w; x++ {
-			e.drops[x] += 0.45 * speed
+			e.drops[x] += e.dropSpeeds[x] * speed
 			if e.drops[x] >= float64(h)+4 {
 				e.drops[x] = -rng.Float64() * 6
+				e.dropSpeeds[x] = 0.25 + rng.Float64()*0.45
 			}
 			y := int(e.drops[x])
 			if y >= 0 && y < h {
 				off := (y*w + x) * 3
-				buf[off], buf[off+1], buf[off+2] = 220, 255, 220
+				buf[off], buf[off+1], buf[off+2] = 220, 255, 225
 			}
 			if y-1 >= 0 && y-1 < h {
 				off := ((y-1)*w + x) * 3
@@ -289,8 +304,8 @@ func (e *Engine) render(buf []byte, w, h int, effect string, params map[string]a
 		}
 
 	case "strobe":
-		on := int(ts*8)%2 == 0
-		r, g, b := parseHexColor(paramString(params, "color", "#ffffff"))
+		on := int(math.Floor(ts*8))%2 == 0
+		r, g, b := parseHexColor(paramString(params, "color1", paramString(params, "color", "#ffffff")))
 		if !on {
 			r, g, b = 0, 0, 0
 		}
@@ -299,24 +314,25 @@ func (e *Engine) render(buf []byte, w, h int, effect string, params map[string]a
 		}
 
 	case "testgrid":
-		// Calibration grid: border white, top-left Red, top-right Green, bottom-left Blue, bottom-right Yellow
+		// Calibration grid: white border, R/G/B/Y corners, center cyan crosshair
+		cx, cy := w/2, h/2
 		for y := 0; y < h; y++ {
 			for x := 0; x < w; x++ {
 				off := (y*w + x) * 3
 				var r, g, b byte
 				if x == 0 || y == 0 || x == w-1 || y == h-1 {
-					r, g, b = 80, 80, 80
+					r, g, b = 120, 120, 120
+				} else if x == cx || y == cy {
+					r, g, b = 0, 140, 180
 				}
 				if x < 2 && y < 2 {
 					r, g, b = 255, 0, 0
 				} else if x >= w-2 && y < 2 {
 					r, g, b = 0, 255, 0
 				} else if x < 2 && y >= h-2 {
-					r, g, b = 0, 80, 255
+					r, g, b = 0, 90, 255
 				} else if x >= w-2 && y >= h-2 {
 					r, g, b = 255, 220, 0
-				} else if (x+y)%4 == 0 && x > 1 && y > 1 && x < w-2 && y < h-2 {
-					r, g, b = 20, 20, 35
 				}
 				buf[off], buf[off+1], buf[off+2] = r, g, b
 			}
@@ -338,6 +354,104 @@ func (e *Engine) render(buf []byte, w, h int, effect string, params map[string]a
 				r, g, b := hsvToRGB(hue, 0.95, 1.0)
 				off := (y*w + x) * 3
 				buf[off], buf[off+1], buf[off+2] = r, g, b
+			}
+		}
+	}
+}
+
+func (e *Engine) renderAudioSync(buf []byte, w, h int, mode string, params map[string]any) {
+	// Soft persistence fade
+	for i := range buf {
+		buf[i] = byte(float64(buf[i]) * 0.55)
+	}
+	if e.audioSync == nil {
+		return
+	}
+	data := e.audioSync.Latest()
+	if !data.Active {
+		return
+	}
+	gain := paramFloat(params, "gain", 1.5)
+
+	switch mode {
+	case "radial":
+		var sum float64
+		for i := 0; i < 8; i++ {
+			sum += float64(data.FFT[i])
+		}
+		energy := math.Min(1.0, (sum/(8.0*255.0))*gain)
+		cx, cy := float64(w-1)/2.0, float64(h-1)/2.0
+		maxR := math.Hypot(cx, cy)
+		rad := maxR * energy
+		for y := 0; y < h; y++ {
+			for x := 0; x < w; x++ {
+				d := math.Hypot(float64(x)-cx, float64(y)-cy)
+				if d <= rad && rad > 0.2 {
+					norm := d / rad
+					hue := math.Mod(0.85-norm*0.35, 1.0)
+					r, g, b := hsvToRGB(hue, 0.95, 1.0-norm*0.4)
+					off := (y*w + x) * 3
+					buf[off], buf[off+1], buf[off+2] = r, g, b
+				}
+			}
+		}
+
+	case "vu":
+		var bass, mid, high float64
+		for i := 0; i < 4; i++ {
+			bass += float64(data.FFT[i])
+		}
+		for i := 4; i < 10; i++ {
+			mid += float64(data.FFT[i])
+		}
+		for i := 10; i < 16; i++ {
+			high += float64(data.FFT[i])
+		}
+		vals := [3]float64{
+			math.Min(1.0, (bass/(4.0*255.0))*gain),
+			math.Min(1.0, (mid/(6.0*255.0))*gain),
+			math.Min(1.0, (high/(6.0*255.0))*gain),
+		}
+		cols := [3][3]byte{{239, 68, 68}, {139, 92, 246}, {6, 182, 212}}
+		bandH := maxInt(1, h/3)
+		for b := 0; b < 3; b++ {
+			fillW := int(math.Round(vals[b] * float64(w)))
+			y0 := b * bandH
+			y1 := minInt(h, y0+bandH)
+			for y := y0; y < y1; y++ {
+				for x := 0; x < fillW && x < w; x++ {
+					off := (y*w + x) * 3
+					buf[off], buf[off+1], buf[off+2] = cols[b][0], cols[b][1], cols[b][2]
+				}
+			}
+		}
+
+	default: // "bars" or "mirror"
+		for x := 0; x < w; x++ {
+			bin := (x * 16) / w
+			if bin > 15 {
+				bin = 15
+			}
+			amp := math.Min(1.0, (float64(data.FFT[bin])/255.0)*gain)
+			barH := int(math.Round(amp * float64(h)))
+			hue := math.Mod(float64(x)/float64(w)*0.75+0.5, 1.0)
+			r, g, b := hsvToRGB(hue, 0.95, 1.0)
+
+			if mode == "mirror" {
+				half := barH / 2
+				midY := h / 2
+				for y := maxInt(0, midY-half); y < minInt(h, midY+half+1); y++ {
+					off := (y*w + x) * 3
+					buf[off], buf[off+1], buf[off+2] = r, g, b
+				}
+			} else {
+				for y := h - barH; y < h; y++ {
+					if y < 0 {
+						continue
+					}
+					off := (y*w + x) * 3
+					buf[off], buf[off+1], buf[off+2] = r, g, b
+				}
 			}
 		}
 	}
@@ -411,6 +525,13 @@ func heatColor(t byte) (byte, byte, byte) {
 
 func maxInt(a, b int) int {
 	if a > b {
+		return a
+	}
+	return b
+}
+
+func minInt(a, b int) int {
+	if a < b {
 		return a
 	}
 	return b

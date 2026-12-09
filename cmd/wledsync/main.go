@@ -62,7 +62,10 @@ func main() {
 	}
 	defer dispatcher.Close()
 
-	eng := engine.New(store, dispatcher)
+	audioSync := wled.NewAudioSyncReceiver()
+	defer audioSync.Close()
+
+	eng := engine.New(store, dispatcher, audioSync)
 	defer eng.Stop()
 
 	wledClient := wled.NewClient()
@@ -72,7 +75,7 @@ func main() {
 		port = "8090"
 	}
 
-	srv := server.New(store, animStore, dispatcher, eng, wledClient, web.Assets, port, appVersion)
+	srv := server.New(store, animStore, dispatcher, eng, wledClient, audioSync, web.Assets, port, appVersion)
 	httpServer := &http.Server{
 		Addr:              *addr,
 		Handler:           srv.Handler(),

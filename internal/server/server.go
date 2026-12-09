@@ -22,6 +22,7 @@ type Server struct {
 	dispatcher *protocol.Dispatcher
 	engine     *engine.Engine
 	wledClient *wled.Client
+	audioSync  *wled.AudioSyncReceiver
 	webFS      fs.FS
 	port       string
 	version    string
@@ -35,6 +36,7 @@ func New(
 	dispatcher *protocol.Dispatcher,
 	eng *engine.Engine,
 	wledClient *wled.Client,
+	audioSync *wled.AudioSyncReceiver,
 	webFS fs.FS,
 	port string,
 	version string,
@@ -45,6 +47,7 @@ func New(
 		dispatcher: dispatcher,
 		engine:     eng,
 		wledClient: wledClient,
+		audioSync:  audioSync,
 		webFS:      webFS,
 		port:       port,
 		version:    version,
@@ -82,6 +85,7 @@ func (s *Server) registerRoutes() {
 
 	// Telemetry & System Info
 	s.mux.HandleFunc("/api/stats", s.handleStats)
+	s.mux.HandleFunc("/api/audiosync", s.handleAudioSync)
 	s.mux.HandleFunc("/api/network", s.handleNetwork)
 	s.mux.HandleFunc("/api/blackout", s.handleBlackout)
 
@@ -286,11 +290,24 @@ func (s *Server) handlePresetByID(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
+	var as wled.AudioSyncData
+	if s.audioSync != nil {
+		as = s.audioSync.Latest()
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"stream":  s.dispatcher.Stats(),
-		"server":  s.engine.Status(),
-		"version": s.version,
+		"stream":    s.dispatcher.Stats(),
+		"server":    s.engine.Status(),
+		"audioSync": as,
+		"version":   s.version,
 	})
+}
+
+func (s *Server) handleAudioSync(w http.ResponseWriter, r *http.Request) {
+	if s.audioSync == nil {
+		writeJSON(w, http.StatusOK, wled.AudioSyncData{})
+		return
+	}
+	writeJSON(w, http.StatusOK, s.audioSync.Latest())
 }
 
 func (s *Server) handleNetwork(w http.ResponseWriter, r *http.Request) {

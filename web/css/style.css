@@ -188,9 +188,10 @@ html, body {
 .content {
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 20px;
 }
-.view { display: none; max-width: 1360px; margin: 0 auto; }
+.view { display: none; max-width: 1360px; width: 100%; margin: 0 auto; }
 .view.active { display: block; animation: fadeIn 0.18s ease; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
@@ -202,12 +203,15 @@ html, body {
   padding: 18px;
   box-shadow: var(--shadow);
   backdrop-filter: blur(14px);
+  min-width: 0;
+  max-width: 100%;
 }
 .card + .card { margin-top: 16px; }
 .card-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 16px;
 }
@@ -517,6 +521,10 @@ html, body {
   gap: 18px;
   align-items: start;
 }
+.anim-canvas-col, .anim-tools-col, .stage-column, .controls-column {
+  min-width: 0;
+  max-width: 100%;
+}
 .tool-section {
   background: var(--bg-soft);
   border: 1px solid var(--border);
@@ -575,8 +583,12 @@ html, body {
 .timeline-strip {
   display: flex;
   gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
-  padding: 10px 4px 4px;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 4px 6px;
 }
 .frame-thumb {
   display: flex;
@@ -647,9 +659,10 @@ html, body {
 }
 
 @media (max-width: 900px) {
-  .anim-studio-grid { grid-template-columns: 1fr; }
+  .anim-studio-grid { grid-template-columns: minmax(0, 1fr); }
   .tool-grid { grid-template-columns: repeat(2, 1fr); }
-  .pl-add-bar { grid-template-columns: 1fr 1fr; }
+  .pl-add-bar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .input-inline { flex: 1; min-width: 140px; width: auto; max-width: 100%; }
 }
 .paint-toolbar {
   display: flex;
@@ -808,7 +821,7 @@ html, body {
 @media (max-width: 900px) {
   .sidebar { display: none; }
   .mobile-logo { display: block; }
-  .studio-grid, .grid-2 { grid-template-columns: 1fr; }
+  .studio-grid, .grid-2 { grid-template-columns: minmax(0, 1fr); }
   .form-grid-4 { grid-template-columns: repeat(2, 1fr); }
   .form-grid-3 { grid-template-columns: 1fr 1fr; }
   .content { padding: 14px 12px calc(var(--mnav-h) + 20px + env(safe-area-inset-bottom)); }

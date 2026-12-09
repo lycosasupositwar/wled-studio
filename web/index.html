@@ -10,7 +10,7 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
-  <title>WLED Studio — VideoSync &amp; Matrix Controller</title>
+  <title>WLED Studio — LED Matrix Live &amp; Animation Controller</title>
   <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body>
@@ -21,7 +21,7 @@
         <img src="/icons/icon.svg" alt="WLED Studio" class="brand-logo" />
         <div>
           <div class="brand-name">WLED Studio</div>
-          <div class="brand-sub">VideoSync &amp; Matrix</div>
+          <div class="brand-sub">Live &amp; Matrix Studio</div>
         </div>
       </div>
 
@@ -296,8 +296,15 @@
               <div class="card-header">
                 <div>
                   <h2>Visualiseur Audio Temps Réel</h2>
-                  <p class="muted">Analyse FFT 60 FPS depuis votre micro ou l'audio du système.</p>
+                  <p class="muted">Utilisez le micro de votre matrice WLED (AudioSync UDP 11988, autonome) ou le micro du navigateur.</p>
                 </div>
+              </div>
+              <div class="segmented mb-8" id="audio-source-group" style="grid-template-columns: 1fr 1fr;">
+                <button class="seg-btn active" data-audio-src="wled">📡 Micro WLED (Autonome)</button>
+                <button class="seg-btn" data-audio-src="browser">🎤 Micro PC / Mobile</button>
+              </div>
+              <div id="audiosync-status" class="muted-sm mb-8" style="padding:8px 10px;border-radius:9px;background:var(--bg-soft);">
+                ⏳ En attente de paquets WLED AudioSync (UDP 11988) — activez <em>AudioReactive → UDP Sync: Send</em> dans WLED.
               </div>
               <div class="fx-grid" id="audio-mode-grid">
                 <button class="fx-tile active" data-audio-mode="bars"><span>📊</span><strong>Barres Spectre</strong></button>
@@ -310,7 +317,7 @@
                   <div class="row-between"><span>Sensibilité Audio</span><span id="val-audio-gain" class="mono-sm">1.5×</span></div>
                   <input type="range" id="audio-gain" min="50" max="400" value="150" class="slider" />
                 </div>
-                <button id="btn-start-audio" class="btn btn-primary btn-full">🎤 Activer le Visualiseur Audio</button>
+                <button id="btn-start-audio" class="btn btn-primary btn-full">📡 Activer le Visualiseur Audio</button>
               </div>
             </div>
           </div>

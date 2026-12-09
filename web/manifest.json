@@ -1,5 +1,5 @@
 {
-  "name": "WLED Studio — VideoSync & Matrix Controller",
+  "name": "WLED Studio — LED Matrix Live & Animation Controller",
   "short_name": "WLED Studio",
   "description": "Diffusez votre écran, vidéos, caméra, effets et visualiseur audio vers vos matrices LED WLED via DDP, Art-Net et E1.31.",
   "start_url": "/",

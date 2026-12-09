@@ -35,7 +35,7 @@
 | :--- | :--- |
 | 🖥️ **Capture & Médias** | Capture d'**écran / fenêtre / onglet**, **vidéos locales** (MP4, WebM, MOV), **GIFs & WebP animés** (décodage multi-frames natif), **images** (PNG, JPG, WebP) avec recadrage, zoom, luminosité, contraste, saturation et gamma. |
 | 📷 **Caméra PC & Mobile** | Transformez votre webcam ou votre smartphone (caméra avant/arrière) en source vidéo temps réel vers votre matrice LED. |
-| 🎨 **Studio d'Animation Pixel Art** | Éditeur multi-frames intuitif (façon *xLights* simplifié) : pinceau, gomme, pot de peinture, pipette, formes, **miroir H/V**, **pelure d'oignon**, décalage de pixels, générateurs *Auto-Défilement* / *Auto-Pulsation*, **16 scènes animées prêtes à l'emploi**, **export GIF** et **lecture autonome serveur**. |
+| 🎨 **Studio d'Animation Pixel Art** | Éditeur multi-frames intuitif (façon *xLights* simplifié) : pinceau, gomme, pot de peinture, pipette, formes, **miroir H/V**, **pelure d'oignon**, **Auto-Animation en 1 clic depuis 1 frame (8 styles)**, **16 scènes prêtes à l'emploi adaptées `8×8` / `16×16` / `32×32+`**, **export GIF** et **lecture autonome serveur**. |
 | 💬 **Texte Défilant & Horloge** | Messages multi-lignes ou défilants avec jetons dynamiques `{TIME}` et `{DATE}`, choix de police, couleurs, fond transparent / bandeau / plein et bouton **Diffuser en 1 clic**. |
 | 🎵 **Visualiseur Audio FFT & Micro WLED** | Compatible **Micro WLED AudioSync (UDP 11988, mode autonome serveur)** et **Micro PC / Mobile**, avec 4 modes (*Barres*, *Miroir*, *Onde Radiale*, *VU-Mètre Plasma*). |
 | 🏠 **Home Assistant Add-on + Ingress** | Installable directement dans **Home Assistant OS** avec ouverture dans la barre latérale (**Ingress**), `host_network` et backups automatiques `/data`. |
@@ -108,7 +108,8 @@ L'onglet **Studio Animation** permet de créer des animations complètes pour ma
 
 - **Outils** : Pinceau (1/2/3 px), Gomme, Pot de peinture, Pipette, Ligne, Rectangle, Cercle, Annuler / Rétablir (30 étapes).
 - **Aides créatives** : **Pelure d'oignon** (*Onion Skin*) pour voir la frame précédente, **Symétrie Miroir H/V** en temps réel, boutons de décalage `← ↑ ↓ →` avec bouclage.
-- **16 modèles prêts à l'emploi** : 🎅 *Traîneau du Père Noël*, 🎄 *Sapin de Noël*, ⛄ *Bonhomme de Neige*, 🎃 *Citrouille Halloween*, 🎆 *Feu d'Artifice*, 🌅 *Synthwave Rétro*, ⛈️ *Orage & Éclairs*, 🔥 *Feu de Camp*, 🚀 *Fusée Spatiale*, 🛸 *OVNI*, 🟡 *Pac-Man*, 🦕 *Dino Runner*, 🌈 *Nyan Cat*, 🐠 *Aquarium*, ❤️ *Cœur Battant*, 👾 *Space Invader*.
+- **Auto-Animation depuis 1 seule frame (8 styles)** : dessinez une image et générez instantanément de vraies frames éditables dans la timeline (*Défilement H/V*, *Pulsation*, *Cycle Arc-en-Ciel*, *Flottement / Rebond*, *Scintillement Étoilé*, *Rotation 90°*, *Glitch Néon*).
+- **16 modèles prêts à l'emploi (adaptés `8×8`, `16×16` et `32×32+`)** : 🎅 *Traîneau du Père Noël*, 🎄 *Sapin de Noël*, ⛄ *Bonhomme de Neige*, 🎃 *Citrouille Halloween*, 🎆 *Feu d'Artifice*, 🌅 *Synthwave Rétro*, ⛈️ *Orage & Éclairs*, 🔥 *Feu de Camp*, 🚀 *Fusée Spatiale*, 🛸 *OVNI*, 🟡 *Pac-Man*, 🦕 *Dino Runner*, 🌈 *Nyan Cat*, 🐠 *Aquarium*, ❤️ *Cœur Battant*, 👾 *Space Invader*.
 - **Sauvegarde & Mode Autonome** : cliquez sur **Sauvegarder** puis sur **▶ Autonome** dans la bibliothèque — votre animation Pixel Art tourne alors directement depuis le conteneur Docker/Linux même si vous éteignez votre PC ou téléphone !
 
 ---
@@ -182,16 +183,21 @@ flowchart LR
 │   │   ├── e131.go             # Protocole ANSI E1.31 / sACN (UDP 5568)
 │   │   ├── mapper.go           # Mapping multi-matrices, serpentin, rotation, LUT gamma
 │   │   └── sender.go           # Dispatcher UDP haute performance & télémétrie
-│   ├── wled/client.go          # API WLED (/json/info, /json/state) & découverte LAN
-│   ├── engine/effects.go       # Moteur autonome serveur (effets + lecteur d'animations)
+│   ├── wled/
+│   │   ├── client.go           # API WLED (/json/info, /json/state) & découverte LAN
+│   │   └── audiosync.go        # Récepteur UDP WLED AudioSync V1/V2 (port 11988)
+│   ├── engine/effects.go       # Moteur autonome serveur (effets, AudioSync & animations)
 │   └── server/
 │       ├── ws.go               # WebSocket RFC 6455 pur Go (zéro dépendance)
 │       ├── icons.go            # Génération dynamique des icônes PNG PWA
 │       └── server.go           # API REST, WebSocket /ws/stream & SPA embarquée
-├── web/                        # Interface Desktop + Mobile PWA (go:embed)
+├── web/                        # Interface Desktop + Mobile PWA (go:embed, Ingress-safe)
 │   ├── index.html, manifest.json, sw.js
 │   ├── css/style.css
-│   └── js/                     # app, pipeline, sources, animator, playlist, devices, gif-decoder, gif-encoder, qrcode
+│   └── js/                     # app, pipeline, sources, animator, templates, templates-small, playlist, devices, gif-decoder, gif-encoder, qrcode
+├── wled-studio/                # Add-on Home Assistant (config.yaml, Dockerfile, DOCS.md)
+├── repository.yaml             # Dépôt Add-on Home Assistant
+├── .github/workflows/          # Build & publication multi-arch GHCR (amd64, aarch64, armv7)
 ├── Dockerfile                  # Build multi-stage -> FROM scratch (~8 Mo)
 ├── docker-compose.yml
 ├── Makefile
@@ -219,6 +225,7 @@ flowchart LR
 | `POST` | `/api/blackout` | Extinction instantanée de toutes les LEDs |
 | `GET` | `/api/wled/discover` | Scan LAN des contrôleurs WLED |
 | `GET / POST` | `/api/wled/info` / `state` | Proxy `/json/info` et `/json/state` vers un contrôleur WLED |
-| `GET` | `/api/stats` | Télémétrie temps réel (FPS, paquets/s, kbps, statut serveur) |
+| `GET` | `/api/audiosync` | État live & 16 bandes FFT reçues du micro WLED (UDP 11988) |
+| `GET` | `/api/stats` | Télémétrie temps réel (FPS, paquets/s, kbps, statut serveur & AudioSync) |
 
 </details>

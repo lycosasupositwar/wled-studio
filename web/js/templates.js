@@ -1,5 +1,6 @@
 // Rich, multi-frame Pixel Art Animation Templates for WLED Studio
-// Each generator returns { name, fps, frames: Uint8ClampedArray[] } adapted to (w, h).
+// Automatically selects handcrafted 8x8, 16x16, or 32x32+ versions based on matrix dimensions!
+import { generateTemplate8x8, generateTemplate16x16 } from './templates-small.js';
 
 function mkFrame(w, h) {
   return new Uint8ClampedArray(w * h * 3);
@@ -371,118 +372,161 @@ function genPacMan(w, h) {
   const frameCount = 32;
   const frames = [];
   const pacOpen = [
-    '.YYYY.',
-    'YYYY..',
-    'YYY...',
-    'YYYY..',
-    '.YYYY.',
+    '..YYYYY..',
+    '.YYYYYYY.',
+    'YYYYYY...',
+    'YYYYY....',
+    'YYYY.....',
+    'YYYYY....',
+    'YYYYYY...',
+    '.YYYYYYY.',
+    '..YYYYY..',
+  ];
+  const pacMid = [
+    '..YYYYY..',
+    '.YYYYYYY.',
+    'YYYYYYYYY',
+    'YYYYYY...',
+    'YYYYY....',
+    'YYYYYY...',
+    'YYYYYYYYY',
+    '.YYYYYYY.',
+    '..YYYYY..',
   ];
   const pacClosed = [
-    '.YYYY.',
-    'YYYYYY',
-    'YYYYYY',
-    'YYYYYY',
-    '.YYYY.',
+    '..YYYYY..',
+    '.YYYYYYY.',
+    'YYYYYYYYY',
+    'YYYYYYYYY',
+    'YYYYYYYYY',
+    'YYYYYYYYY',
+    'YYYYYYYYY',
+    '.YYYYYYY.',
+    '..YYYYY..',
   ];
-  const ghost = [
-    '.RRRR.',
-    'RWBRWB',
-    'RRRRRR',
-    'RRRRRR',
-    'R.RR.R',
+  const ghostA = [
+    '..RRRRR..',
+    '.RRRRRRR.',
+    'RWWWRWWWR',
+    'RWWBRWWBR',
+    'RWWBRWWBR',
+    'RRRRRRRRR',
+    'RRRRRRRRR',
+    'RRRRRRRRR',
+    'R.RR.RR.R',
+  ];
+  const ghostB = [
+    '..RRRRR..',
+    '.RRRRRRR.',
+    'RWWWRWWWR',
+    'RWWBRWWBR',
+    'RWWBRWWBR',
+    'RRRRRRRRR',
+    'RRRRRRRRR',
+    'RRRRRRRRR',
+    'RR.RRR.RR',
   ];
   const pal = {
-    Y: [250, 204, 21],
-    R: [239, 68, 68],
+    Y: [255, 215, 0],
+    R: [255, 35, 35],
     W: [255, 255, 255],
-    B: [30, 64, 175],
+    B: [30, 80, 255],
   };
 
-  const cy = Math.max(2, Math.floor((h - 5) / 2));
-  const total = w + 18;
+  const cy = Math.max(2, Math.floor((h - 9) / 2));
+  const total = w + 24;
+  const pacCycle = [pacOpen, pacMid, pacClosed, pacMid];
 
   for (let f = 0; f < frameCount; f++) {
     const buf = mkFrame(w, h);
-    // Arcade blue maze borders top & bottom
     for (let x = 0; x < w; x++) {
-      setPx(buf, w, h, x, 0, 37, 99, 235);
-      setPx(buf, w, h, x, h - 1, 37, 99, 235);
+      setPx(buf, w, h, x, 1, 30, 80, 240);
+      setPx(buf, w, h, x, h - 2, 30, 80, 240);
     }
 
-    const pacX = Math.round(-6 + (f / frameCount) * total);
-    const ghostX = pacX - 10;
+    const pacX = Math.round(-9 + (f / frameCount) * total);
+    const ghostX = pacX - 13;
 
-    // Pac-dots ahead of Pac-Man
-    for (let dx = 3; dx < w - 2; dx += 4) {
-      if (dx > pacX + 4) {
-        setPx(buf, w, h, dx, cy + 2, 255, 230, 180);
+    // Glowing pac-dots ahead of Pac-Man
+    for (let dx = 4; dx < w - 2; dx += 5) {
+      if (dx > pacX + 5) {
+        setPx(buf, w, h, dx, cy + 4, 255, 225, 175);
+        setPx(buf, w, h, dx + 1, cy + 4, 255, 225, 175);
       }
     }
 
-    drawSprite(buf, w, h, f % 2 === 0 ? pacOpen : pacClosed, pal, pacX, cy);
-    drawSprite(buf, w, h, ghost, pal, ghostX, cy);
+    drawSprite(buf, w, h, pacCycle[f % 4], pal, pacX, cy);
+    drawSprite(buf, w, h, f % 2 === 0 ? ghostA : ghostB, pal, ghostX, cy);
     frames.push(buf);
   }
-  return { name: 'Pac-Man Arcade', fps: 10, frames };
+  return { name: 'Pac-Man Arcade', fps: 12, frames };
 }
 
 /* ==================== 6. AQUARIUM (30 frames) ==================== */
 function genAquarium(w, h) {
   const frameCount = 30;
   const frames = [];
-  const fishR = [
-    '..OO..',
-    'O.OWOO',
-    'O.OOOO',
-    '..OO..',
+  // Clownfish (Nemo) swimming right
+  const nemo = [
+    '...OOO...',
+    'O.OWOOWO.',
+    'OOOWOOKOO',
+    'OOOWOOOOO',
+    'O.OWOOWO.',
+    '...OOO...',
   ];
-  const fishL = [
-    '..BB..',
-    'BBWB.B',
-    'BBBB.B',
-    '..BB..',
+  // Blue Tang (Dory) swimming left
+  const dory = [
+    '...BBB...',
+    '.BBKBBBBY',
+    'BBBBBBKBY',
+    '.BBKBBBBY',
+    '...BBB...',
   ];
   const pal = {
-    O: [249, 115, 22],
+    O: [255, 115, 20],
     W: [255, 255, 255],
-    B: [56, 189, 248],
+    K: [15, 20, 30],
+    B: [35, 145, 255],
+    Y: [255, 220, 30],
   };
 
   for (let f = 0; f < frameCount; f++) {
     const buf = mkFrame(w, h);
-    // Ocean depth gradient
     for (let y = 0; y < h; y++) {
       const k = y / Math.max(1, h - 1);
       for (let x = 0; x < w; x++) {
-        setPx(buf, w, h, x, y, 4, Math.round(28 - k * 14), Math.round(68 - k * 28));
+        setPx(buf, w, h, x, y, 4, Math.round(32 - k * 16), Math.round(78 - k * 32));
       }
     }
 
-    // Sandy bottom + swaying green kelp
-    for (let x = 0; x < w; x++) setPx(buf, w, h, x, h - 1, 185, 155, 95);
+    // Sand & swaying kelp
+    for (let x = 0; x < w; x++) {
+      setPx(buf, w, h, x, h - 1, 200, 170, 105);
+      setPx(buf, w, h, x, h - 2, 175, 145, 88);
+    }
     for (let kx = 3; kx < w - 2; kx += 7) {
-      const kh = Math.max(3, Math.floor(h * 0.32));
+      const kh = Math.max(4, Math.floor(h * 0.34));
       for (let i = 0; i < kh; i++) {
         const sway = Math.round(Math.sin(f * 0.4 + kx + i * 0.5));
-        setPx(buf, w, h, kx + sway, h - 2 - i, 16, 165, 95);
+        setPx(buf, w, h, kx + sway, h - 3 - i, 20, 185, 105);
       }
     }
 
     // Rising bubbles
-    for (let b = 0; b < 5; b++) {
-      const bx = (b * 7 + 4) % w;
-      const by = h - 2 - ((f + b * 6) % Math.max(4, h - 2));
-      blendPx(buf, w, h, bx, by, 190, 240, 255, 0.8);
+    for (let b = 0; b < 6; b++) {
+      const bx = (b * 6 + 3) % w;
+      const by = h - 3 - ((f + b * 5) % Math.max(4, h - 3));
+      blendPx(buf, w, h, bx, by, 210, 245, 255, 0.85);
     }
 
-    // Fish 1 swimming right, Fish 2 swimming left
-    const f1x = Math.round(-6 + (f / frameCount) * (w + 10));
-    const f1y = Math.max(1, Math.floor(h * 0.25) + Math.round(Math.sin(f * 0.35) * 1.5));
-    drawSprite(buf, w, h, fishR, pal, f1x, f1y);
+    const f1x = Math.round(-9 + (f / frameCount) * (w + 14));
+    const f1y = Math.max(1, Math.floor(h * 0.18) + Math.round(Math.sin(f * 0.35) * 1.5));
+    drawSprite(buf, w, h, nemo, pal, f1x, f1y);
 
-    const f2x = Math.round(w + 2 - (f / frameCount) * (w + 10));
-    const f2y = Math.max(1, Math.floor(h * 0.56) + Math.round(Math.cos(f * 0.35) * 1.5));
-    drawSprite(buf, w, h, fishL, pal, f2x, f2y);
+    const f2x = Math.round(w + 2 - (f / frameCount) * (w + 14));
+    const f2y = Math.max(1, Math.floor(h * 0.54) + Math.round(Math.cos(f * 0.35) * 1.5));
+    drawSprite(buf, w, h, dory, pal, f2x, f2y);
 
     frames.push(buf);
   }
@@ -564,84 +608,84 @@ function genInvader(w, h) {
   return { name: 'Space Invader', fps: 8, frames };
 }
 
-/* ==================== 9. HALLOWEEN PUMPKIN & BAT (28 frames) ==================== */
+/* ==================== 9. HALLOWEEN JACK-O'-LANTERN & BAT (28 frames) ==================== */
 function genHalloween(w, h) {
   const frameCount = 28;
   const frames = [];
+
+  // Crisp 18x16 carved Jack-o'-Lantern pixel art sprite
+  const pumpkin = [
+    '........GG........',
+    '.......GGG........',
+    '....DDDOOODDD.....',
+    '..DDOOOOOOOOODD...',
+    '.DOOODDOOOODDOOD..',
+    '.DOOODDOOOODDOOD..',
+    'DOOOLLLOOOLLLOOOD.',
+    'DOOLLLLLOOLLLLLOD.',
+    'DOOOOOOOLOOOOOOOD.',
+    'DOOOOOOLLLOOOOOOD.',
+    'DOOODDOOOOOODDOOD.',
+    'DOOLLDOLLLLDOLLOD.',
+    '.DOLLLLLLLLLLLOD..',
+    '.DDOOLLLLLLLOODD..',
+    '..DDDOOOOOOODDD...',
+    '.....DDDDDDD......',
+  ];
+
   const batA = [
-    'P.....P',
-    'PP.P.PP',
-    '.PPPPP.',
-    '..P.P..',
+    'K.......K',
+    'KK.KRK.KK',
+    '.KKKKKKK.',
+    '..KK.KK..',
   ];
   const batB = [
-    '..P.P..',
-    '.PPPPP.',
-    'PP...PP',
-    'P.....P',
+    '..K...K..',
+    '.KKKRKKK.',
+    'KKK...KKK',
+    'K.......K',
   ];
-  const cx = Math.floor(w / 2);
-  const cy = Math.floor(h * 0.62);
-  const rx = Math.max(4, Math.floor(w * 0.30));
-  const ry = Math.max(3, Math.floor(h * 0.28));
+
+  const px = Math.floor((w - 18) / 2);
+  const py = Math.max(2, h - 17);
 
   for (let f = 0; f < frameCount; f++) {
     const buf = mkFrame(w, h);
-    // Spooky purple-black night sky
+    // Atmospheric twilight purple -> dark violet sky
     for (let y = 0; y < h; y++) {
       const k = y / Math.max(1, h - 1);
       for (let x = 0; x < w; x++) {
-        setPx(buf, w, h, x, y, Math.round(18 + k * 24), 4, Math.round(30 + k * 14));
+        setPx(buf, w, h, x, y, Math.round(28 + k * 22), Math.round(8 + k * 6), Math.round(58 - k * 25));
       }
     }
 
-    // Full spooky pale moon top-left
-    for (let dy = -2; dy <= 2; dy++) {
-      for (let dx = -2; dx <= 2; dx++) {
-        if (dx * dx + dy * dy <= 5) setPx(buf, w, h, 4 + dx, 4 + dy, 255, 240, 180);
+    // Large glowing golden harvest moon in upper-right
+    const mx = Math.max(5, w - 7);
+    const my = 5;
+    for (let dy = -4; dy <= 4; dy++) {
+      for (let dx = -4; dx <= 4; dx++) {
+        const d2 = dx * dx + dy * dy;
+        if (d2 <= 14) setPx(buf, w, h, mx + dx, my + dy, 255, 232, 135);
+        else if (d2 <= 22) blendPx(buf, w, h, mx + dx, my + dy, 255, 200, 90, 0.35);
       }
     }
 
-    // Flying bat across upper sky
-    const bx = Math.round(-7 + (f / frameCount) * (w + 12));
-    const by = 2 + Math.round(Math.sin(f * 0.5) * 1.5);
-    drawSprite(buf, w, h, f % 2 === 0 ? batA : batB, { P: [15, 10, 25] }, bx, by);
+    // Flying bat silhouetted across the upper sky & moon (with glowing red eyes)
+    const bx = Math.round(-9 + (f / frameCount) * (w + 14));
+    const by = 3 + Math.round(Math.sin(f * 0.55) * 1.5);
+    drawSprite(buf, w, h, f % 2 === 0 ? batA : batB, {
+      K: [12, 8, 22],
+      R: [255, 35, 35],
+    }, bx, by);
 
-    // Pumpkin body
-    for (let y = cy - ry; y <= cy + ry; y++) {
-      for (let x = cx - rx; x <= cx + rx; x++) {
-        const nx = (x - cx) / rx;
-        const ny = (y - cy) / ry;
-        if (nx * nx + ny * ny <= 1.0) {
-          const rib = Math.abs(Math.sin(nx * Math.PI * 2.5));
-          setPx(buf, w, h, x, y, Math.round(215 + rib * 40), Math.round(85 + rib * 30), 8);
-        }
-      }
-    }
-    // Green stem
-    setPx(buf, w, h, cx, cy - ry - 1, 34, 150, 50);
-    setPx(buf, w, h, cx + 1, cy - ry - 2, 24, 120, 40);
-
-    // Flickering candle-lit eyes & jagged mouth
-    const flicker = 0.72 + 0.28 * Math.sin(f * 1.3) * Math.cos(f * 0.7);
-    const gr = Math.round(255 * flicker);
-    const gg = Math.round(220 * flicker);
-    const gb = Math.round(40 * flicker);
-    const eyeOffX = Math.max(2, Math.floor(rx * 0.42));
-    const eyeY = cy - Math.max(1, Math.floor(ry * 0.25));
-    // Triangular glowing eyes
-    for (const ex of [cx - eyeOffX, cx + eyeOffX]) {
-      setPx(buf, w, h, ex, eyeY - 1, gr, gg, gb);
-      setPx(buf, w, h, ex - 1, eyeY, gr, gg, gb);
-      setPx(buf, w, h, ex, eyeY, gr, gg, gb);
-      setPx(buf, w, h, ex + 1, eyeY, gr, gg, gb);
-    }
-    // Jagged smile
-    const mouthY = cy + Math.max(1, Math.floor(ry * 0.35));
-    for (let dx = -eyeOffX; dx <= eyeOffX; dx++) {
-      const zig = Math.abs(dx) % 2 === 0 ? 0 : -1;
-      setPx(buf, w, h, cx + dx, mouthY + zig, gr, gg, gb);
-    }
+    // Flickering inner candle glow inside the carved face
+    const flick = 0.78 + 0.22 * Math.sin(f * 1.4) * Math.cos(f * 0.75);
+    drawSprite(buf, w, h, pumpkin, {
+      G: [40, 175, 55],
+      D: [185, 62, 5],
+      O: [255, 118, 12],
+      L: [Math.round(255 * flick), Math.round(235 * flick), Math.round(55 * flick)],
+    }, px, py);
 
     frames.push(buf);
   }
@@ -969,51 +1013,84 @@ function genCampfire(w, h) {
 function genNyanCat(w, h) {
   const frameCount = 28;
   const frames = [];
-  const catSpr = [
-    '.PPPPPP..G.G',
-    'PPKPKPP.GGGG',
-    'PPPPPPP.GWGW',
-    'PPKPPKP.GGGG',
-    '.PPPPPP..GG.',
-    '.G..G....G.G',
+
+  // Iconic pixel-art Nyan Cat (17x11): beige Pop-Tart crust, pink frosting, magenta sprinkles,
+  // cute grey cat head with ears, shiny eyes, rosy cheeks, animated tail & running paws!
+  const catA = [
+    '...KKKKKKKKK.....',
+    '..KTTTTTTTTTK....',
+    '..KTPPPKPPPTK.K.K',
+    'KKKTPKPPPPPTKGKGG',
+    '.GKTPPPPKPPKGGGGK',
+    '..KTPKPPPPKGWKGWG',
+    '..KTPPPPKPKGCGKCG',
+    '..KTTTTTTTTKGGGGK',
+    '...KKKKKKKK.KKKK.',
+    '...GG..GG...GG.GG',
+  ];
+  const catB = [
+    '...KKKKKKKKK.....',
+    '..KTTTTTTTTTK....',
+    'K.KTPPPKPPPTK.K.K',
+    '.GKTPKPPPPPTKGKGG',
+    '..KTPPPPKPPKGGGGK',
+    '..KTPKPPPPKGWKGWG',
+    '..KTPPPPKPKGCGKCG',
+    '..KTTTTTTTTKGGGGK',
+    '...KKKKKKKK.KKKK.',
+    '..GG..GG...GG..GG',
   ];
   const pal = {
-    P: [244, 114, 182],
-    K: [236, 72, 153],
-    G: [148, 163, 184],
-    W: [255, 255, 255],
+    K: [18, 18, 28],    // Crisp dark outline
+    T: [245, 205, 145], // Pop-Tart toasted biscuit crust
+    P: [255, 130, 195], // Pink strawberry frosting
+    G: [165, 175, 190], // Cute grey cat fur
+    W: [255, 255, 255], // Eye shine
+    C: [255, 110, 145], // Rosy cheeks
   };
   const rainbowCols = [
-    [239, 68, 68], [249, 115, 22], [250, 204, 21],
-    [34, 197, 94], [56, 189, 248], [139, 92, 246],
+    [255, 30, 30],
+    [255, 145, 0],
+    [255, 235, 0],
+    [40, 225, 70],
+    [35, 165, 255],
+    [155, 70, 255],
   ];
 
-  const catX = Math.max(4, Math.floor(w * 0.48));
-  const cy = Math.max(2, Math.floor((h - 6) / 2));
+  const catX = Math.max(4, Math.floor(w * 0.44));
+  const cy = Math.max(2, Math.floor((h - 10) / 2));
 
   for (let f = 0; f < frameCount; f++) {
     const buf = mkFrame(w, h);
-    // Deep blue space
+    // Classic Nyan deep navy space
     for (let i = 0; i < w * h; i++) {
-      buf[i * 3] = 8; buf[i * 3 + 1] = 18; buf[i * 3 + 2] = 54;
+      buf[i * 3] = 8; buf[i * 3 + 1] = 30; buf[i * 3 + 2] = 78;
     }
-    // Fast stars
-    for (let s = 0; s < 14; s++) {
-      const sx = (((s * 13) - f * 2) % w + w) % w;
-      const sy = (s * 7 + 1) % h;
-      setPx(buf, w, h, sx, sy, 240, 248, 255);
-    }
-    // Wavy 6-band rainbow trail behind cat
-    for (let x = 0; x <= catX + 1; x++) {
-      const wave = Math.round(Math.sin((x - f * 1.4) * 0.55));
-      for (let b = 0; b < 6; b++) {
-        const c = rainbowCols[b];
-        setPx(buf, w, h, x, cy + b + wave, c[0], c[1], c[2]);
+
+    // Twinkling pixel-cross stars scrolling right-to-left
+    for (let s = 0; s < 6; s++) {
+      const sx = (((s * 9 + 4) - f * 2) % w + w) % w;
+      const sy = (s * 5 + 2) % h;
+      setPx(buf, w, h, sx, sy, 255, 255, 255);
+      if ((f + s) % 3 === 0) {
+        setPx(buf, w, h, sx - 1, sy, 180, 220, 255);
+        setPx(buf, w, h, sx + 1, sy, 180, 220, 255);
+        setPx(buf, w, h, sx, sy - 1, 180, 220, 255);
+        setPx(buf, w, h, sx, sy + 1, 180, 220, 255);
       }
     }
-    // Cat bobbing slightly
+
+    // Thick wavy 6-band rainbow trail behind the Pop-Tart
+    for (let x = 0; x <= catX + 3; x++) {
+      const wave = Math.floor((x + f) / 4) % 2 === 0 ? 0 : 1;
+      for (let b = 0; b < 6; b++) {
+        const c = rainbowCols[b];
+        setPx(buf, w, h, x, cy + 2 + b + wave, c[0], c[1], c[2]);
+      }
+    }
+
     const bob = f % 4 < 2 ? 0 : 1;
-    drawSprite(buf, w, h, catSpr, pal, catX, cy + bob);
+    drawSprite(buf, w, h, f % 2 === 0 ? catA : catB, pal, catX, cy + bob);
     frames.push(buf);
   }
   return { name: 'Nyan Arc-en-Ciel', fps: 12, frames };
@@ -1024,56 +1101,52 @@ function genUFO(w, h) {
   const frameCount = 32;
   const frames = [];
   const ufoSpr = [
-    '...CCC...',
-    '..CCCCC..',
-    '.SSSSSSS.',
-    'SLSLSLSLS',
-    '.SSSSSSS.',
+    '....CCC....',
+    '...CGGGC...',
+    '..CGGKGGC..',
+    '.SSSSSSSSS.',
+    'SLSLSLSLSLS',
+    '.DDDDDDDDD.',
   ];
 
   for (let f = 0; f < frameCount; f++) {
     const buf = mkFrame(w, h);
-    // Starry night + green hills at bottom
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) setPx(buf, w, h, x, y, 5, 8, 22);
     }
     for (let x = 0; x < w; x++) {
       const hill = h - 2 - Math.round(Math.sin(x * 0.25) * 1.2);
-      for (let y = hill; y < h; y++) setPx(buf, w, h, x, y, 16, 75, 42);
+      for (let y = hill; y < h; y++) setPx(buf, w, h, x, y, 18, 85, 45);
     }
 
-    // UFO flies in, hovers in center to fire tractor beam, then flies out
-    const cx = Math.floor((w - 9) / 2);
+    const cx = Math.floor((w - 11) / 2);
     let ux = cx;
     let beamOn = false;
-    if (f < 8) {
-      ux = Math.round(-9 + (f / 8) * (cx + 9));
-    } else if (f < 24) {
-      ux = cx;
-      beamOn = true;
-    } else {
-      ux = Math.round(cx + ((f - 24) / 8) * (w - cx + 2));
-    }
-    const uy = Math.max(1, Math.floor(h * 0.16) + Math.round(Math.sin(f * 0.6) * 1));
+    if (f < 8) ux = Math.round(-11 + (f / 8) * (cx + 11));
+    else if (f < 24) { ux = cx; beamOn = true; }
+    else ux = Math.round(cx + ((f - 24) / 8) * (w - cx + 2));
 
-    // Glowing green tractor beam cone
+    const uy = Math.max(1, Math.floor(h * 0.14) + Math.round(Math.sin(f * 0.6) * 1));
+
     if (beamOn) {
-      const beamCx = ux + 4;
-      for (let y = uy + 5; y < h - 1; y++) {
-        const progress = (y - (uy + 5)) / Math.max(1, h - 1 - (uy + 5));
-        const halfW = Math.round(1 + progress * 4);
-        const pulse = ((y - f) % 3 === 0) ? 0.85 : 0.40;
+      const beamCx = ux + 5;
+      for (let y = uy + 6; y < h - 1; y++) {
+        const progress = (y - (uy + 6)) / Math.max(1, h - 1 - (uy + 6));
+        const halfW = Math.round(1 + progress * 5);
+        const pulse = ((y - f) % 3 === 0) ? 0.9 : 0.42;
         for (let dx = -halfW; dx <= halfW; dx++) {
           blendPx(buf, w, h, beamCx + dx, y, 52, 255, 140, pulse);
         }
       }
     }
 
-    const lightCol = f % 2 === 0 ? [250, 204, 21] : [236, 72, 153];
     drawSprite(buf, w, h, ufoSpr, {
-      C: [56, 189, 248],
-      S: [148, 163, 184],
-      L: lightCol,
+      C: [90, 215, 255],
+      G: [74, 222, 128], // Little green alien inside the dome!
+      K: [10, 15, 25],
+      S: [190, 205, 220],
+      D: [100, 115, 135],
+      L: f % 2 === 0 ? [250, 204, 21] : [236, 72, 153],
     }, ux, uy);
 
     frames.push(buf);
@@ -1082,6 +1155,15 @@ function genUFO(w, h) {
 }
 
 export function generateTemplate(id, w, h) {
+  const minDim = Math.min(w, h);
+  if (minDim <= 10) {
+    return generateTemplate8x8(id, w, h);
+  }
+  if (minDim <= 22) {
+    const t16 = generateTemplate16x16(id, w, h);
+    if (t16) return t16;
+  }
+
   switch (id) {
     case 'santa': return genSantaSleigh(w, h);
     case 'tree': return genChristmasTree(w, h);

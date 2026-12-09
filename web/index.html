@@ -155,6 +155,7 @@
                   </label>
                 </div>
                 <div class="preset-chips">
+                  <button class="chip-btn" data-size="8x8">8×8</button>
                   <button class="chip-btn" data-size="16x16">16×16</button>
                   <button class="chip-btn" data-size="32x8">32×8</button>
                   <button class="chip-btn" data-size="32x16">32×16</button>
@@ -445,10 +446,19 @@
                 </div>
 
                 <div class="tool-section">
-                  <div class="label-sm mb-8">Générateurs rapides (style xLights)</div>
+                  <div class="label-sm mb-8">Auto-Animation depuis la frame actuelle</div>
                   <div class="row-gap">
-                    <button id="btn-gen-scroll" class="btn btn-soft btn-sm">➡ Auto-Défilement</button>
-                    <button id="btn-gen-pulse" class="btn btn-soft btn-sm">💓 Auto-Pulsation</button>
+                    <select id="auto-anim-style" class="select-sm" style="flex:1;padding:7px 8px;">
+                      <option value="scroll-x">➡ Défilement Horizontal</option>
+                      <option value="scroll-y">⬆ Défilement Vertical</option>
+                      <option value="pulse">💓 Pulsation / Respiration</option>
+                      <option value="hue-cycle">🌈 Cycle Arc-en-Ciel (Couleurs)</option>
+                      <option value="bounce">🏀 Flottement / Rebond</option>
+                      <option value="sparkle">✨ Scintillement Étoilé</option>
+                      <option value="rotate">🔄 Rotation 90°</option>
+                      <option value="glitch">⚡ Glitch Néon</option>
+                    </select>
+                    <button id="btn-auto-anim" class="btn btn-primary btn-sm">✨ Auto-Animer</button>
                   </div>
                 </div>
 
@@ -733,6 +743,6 @@
   <video id="hidden-video" playsinline muted class="hidden"></video>
   <img id="hidden-image" class="hidden" alt="" />
 
-  <script type="module" src="js/app.js?v=9"></script>
+  <script type="module" src="js/app.js?v=12"></script>
 </body>
 </html>

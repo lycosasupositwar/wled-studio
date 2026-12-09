@@ -187,9 +187,11 @@ export class AnimationStudio {
       this.renderTimeline();
     });
 
-    // Quick xLights-style animation generators
-    document.getElementById('btn-gen-scroll').addEventListener('click', () => this.generateScrollFrames());
-    document.getElementById('btn-gen-pulse').addEventListener('click', () => this.generatePulseFrames());
+    // Auto-Animation generator from current frame (8 styles)
+    document.getElementById('btn-auto-anim').addEventListener('click', () => {
+      const style = document.getElementById('auto-anim-style').value;
+      this.autoAnimateFromCurrentFrame(style);
+    });
 
     // Playback & FPS
     document.getElementById('anim-fps').addEventListener('input', (e) => {
@@ -423,36 +425,181 @@ export class AnimationStudio {
     return out;
   }
 
-  /* ---- Quick Generators ---- */
-  generateScrollFrames() {
+  /* ---- One-Click Auto-Animation Generator from a Single Frame ---- */
+  autoAnimateFromCurrentFrame(style) {
     const base = new Uint8ClampedArray(this.frames[this.currentFrame]);
-    const steps = Math.min(16, Math.max(4, Math.floor(this.width / 2)));
-    const dx = Math.max(1, Math.round(this.width / steps));
-    const generated = [];
-    let cur = base;
-    for (let i = 0; i < steps; i++) {
-      generated.push(new Uint8ClampedArray(cur));
-      cur = this._shiftFrame(cur, dx, 0);
+    const w = this.width, h = this.height;
+    let generated = [];
+    let label = '';
+
+    switch (style) {
+      case 'scroll-x': {
+        const steps = Math.min(24, Math.max(8, w));
+        for (let i = 0; i < steps; i++) {
+          const dx = Math.round((i / steps) * w);
+          generated.push(this._shiftFrame(base, dx, 0));
+        }
+        label = 'Défilement horizontal';
+        break;
+      }
+
+      case 'scroll-y': {
+        const steps = Math.min(24, Math.max(8, h));
+        for (let i = 0; i < steps; i++) {
+          const dy = -Math.round((i / steps) * h);
+          generated.push(this._shiftFrame(base, 0, dy));
+        }
+        label = 'Défilement vertical';
+        break;
+      }
+
+      case 'pulse': {
+        const steps = 12;
+        for (let i = 0; i < steps; i++) {
+          const f = 0.22 + 0.78 * (0.5 - 0.5 * Math.cos((i / steps) * Math.PI * 2));
+          const buf = new Uint8ClampedArray(base.length);
+          for (let j = 0; j < base.length; j++) buf[j] = Math.round(base[j] * f);
+          generated.push(buf);
+        }
+        label = 'Pulsation / Respiration';
+        break;
+      }
+
+      case 'hue-cycle': {
+        const steps = 16;
+        for (let i = 0; i < steps; i++) {
+          const hueShift = i / steps;
+          const buf = new Uint8ClampedArray(base.length);
+          for (let p = 0; p < base.length; p += 3) {
+            const r = base[p], g = base[p + 1], b = base[p + 2];
+            if (r + g + b < 6) continue;
+            const [hu, s, v] = rgbToHsv(r, g, b);
+            const [nr, ng, nb] = hsvToRgb((hu + hueShift) % 1, Math.max(s, 0.85), v);
+            buf[p] = nr; buf[p + 1] = ng; buf[p + 2] = nb;
+          }
+          generated.push(buf);
+        }
+        label = 'Cycle Arc-en-Ciel';
+        break;
+      }
+
+      case 'bounce': {
+        const steps = 12;
+        const amp = Math.max(1, Math.min(4, Math.floor(h * 0.16)));
+        for (let i = 0; i < steps; i++) {
+          const dy = Math.round(Math.sin((i / steps) * Math.PI * 2) * amp);
+          generated.push(this._shiftFrameClamp(base, 0, dy));
+        }
+        label = 'Flottement / Rebond';
+        break;
+      }
+
+      case 'sparkle': {
+        const steps = 12;
+        for (let i = 0; i < steps; i++) {
+          const buf = new Uint8ClampedArray(base);
+          for (let p = 0; p < buf.length; p += 3) {
+            if (buf[p] + buf[p + 1] + buf[p + 2] > 20) {
+              const rnd = Math.random();
+              if (rnd < 0.10) {
+                buf[p] = 255; buf[p + 1] = 255; buf[p + 2] = 255;
+              } else if (rnd < 0.25) {
+                buf[p] = Math.round(buf[p] * 0.5);
+                buf[p + 1] = Math.round(buf[p + 1] * 0.5);
+                buf[p + 2] = Math.round(buf[p + 2] * 0.5);
+              }
+            }
+          }
+          generated.push(buf);
+        }
+        label = 'Scintillement';
+        break;
+      }
+
+      case 'rotate': {
+        let cur = base;
+        for (let i = 0; i < 4; i++) {
+          generated.push(new Uint8ClampedArray(cur));
+          cur = this._rotate90(cur);
+        }
+        label = 'Rotation 90°';
+        break;
+      }
+
+      case 'glitch': {
+        const steps = 12;
+        for (let i = 0; i < steps; i++) {
+          const buf = new Uint8ClampedArray(base);
+          if (i % 3 === 1 || i === 10) {
+            const sliceY = Math.floor(Math.random() * h);
+            const sliceH = Math.max(1, Math.floor(h * 0.2));
+            const shift = (Math.random() < 0.5 ? -1 : 1) * Math.max(1, Math.floor(w * 0.12));
+            for (let y = sliceY; y < Math.min(h, sliceY + sliceH); y++) {
+              for (let x = 0; x < w; x++) {
+                const sx = (x - shift + w) % w;
+                const src = (y * w + sx) * 3;
+                const dst = (y * w + x) * 3;
+                buf[dst] = base[src];
+                buf[dst + 1] = base[(y * w + x) * 3 + 1];
+                buf[dst + 2] = base[(y * w + ((sx + 1) % w)) * 3 + 2];
+              }
+            }
+          }
+          generated.push(buf);
+        }
+        label = 'Glitch Néon';
+        break;
+      }
     }
+
+    if (generated.length === 0) return;
     this.frames = generated;
     this.currentFrame = 0;
+    this.playing = true;
+    this.lastStepAt = performance.now();
+    this._updatePlayBtn();
+    this._ensurePlaybackTicker();
     this.renderEditor();
     this.renderTimeline();
-    this.app.toast(`${steps} frames de défilement générées !`, 'ok');
+    this.app.toast(`Auto-Animation "${label}" générée (${generated.length} frames) !`, 'ok');
   }
 
-  generatePulseFrames() {
-    const base = new Uint8ClampedArray(this.frames[this.currentFrame]);
-    const factors = [0.25, 0.5, 0.75, 1.0, 1.0, 0.75, 0.5, 0.25];
-    this.frames = factors.map((f) => {
-      const buf = new Uint8ClampedArray(base.length);
-      for (let i = 0; i < base.length; i++) buf[i] = Math.round(base[i] * f);
-      return buf;
-    });
-    this.currentFrame = 0;
-    this.renderEditor();
-    this.renderTimeline();
-    this.app.toast('8 frames de pulsation générées !', 'ok');
+  _shiftFrameClamp(buf, dx, dy) {
+    const out = this._emptyFrame();
+    for (let y = 0; y < this.height; y++) {
+      const ny = y + dy;
+      if (ny < 0 || ny >= this.height) continue;
+      for (let x = 0; x < this.width; x++) {
+        const nx = x + dx;
+        if (nx < 0 || nx >= this.width) continue;
+        const src = (y * this.width + x) * 3;
+        const dst = (ny * this.width + nx) * 3;
+        out[dst] = buf[src];
+        out[dst + 1] = buf[src + 1];
+        out[dst + 2] = buf[src + 2];
+      }
+    }
+    return out;
+  }
+
+  _rotate90(buf) {
+    const out = this._emptyFrame();
+    const w = this.width, h = this.height;
+    const cx = (w - 1) / 2, cy = (h - 1) / 2;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const rx = Math.round(cx - (y - cy));
+        const ry = Math.round(cy + (x - cx));
+        if (rx >= 0 && ry >= 0 && rx < w && ry < h) {
+          const src = (y * w + x) * 3;
+          const dst = (ry * w + rx) * 3;
+          out[dst] = buf[src];
+          out[dst + 1] = buf[src + 1];
+          out[dst + 2] = buf[src + 2];
+        }
+      }
+    }
+    return out;
   }
 
   /* ---- Built-in Pixel Art Templates ---- */
@@ -732,6 +879,33 @@ function hexToRgb(hex) {
 }
 function rgbToHex(r, g, b) {
   return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+function rgbToHsv(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  let h = 0;
+  if (d !== 0) {
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h /= 6;
+    if (h < 0) h += 1;
+  }
+  return [h, max === 0 ? 0 : d / max, max];
+}
+function hsvToRgb(h, s, v) {
+  const i = Math.floor(h * 6), f = h * 6 - i;
+  const p = v * (1 - s), q = v * (1 - f * s), t = v * (1 - (1 - f) * s);
+  let r, g, b;
+  switch (i % 6) {
+    case 0: r = v; g = t; b = p; break;
+    case 1: r = q; g = v; b = p; break;
+    case 2: r = p; g = v; b = t; break;
+    case 3: r = p; g = q; b = v; break;
+    case 4: r = t; g = p; b = v; break;
+    default: r = v; g = p; b = q; break;
+  }
+  return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
 }
 function uint8ToBase64(bytes) {
   let bin = '';

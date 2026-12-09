@@ -252,33 +252,44 @@ export class SourceManager {
     }
 
     if (this.fxName === 'strobe') {
-      const on = Math.floor(t * 8) % 2 === 0;
+      const phase = ((t * 6) % 1 + 1) % 1;
+      const on = phase < 0.22;
       ctx.fillStyle = on ? (this.fxColor1 || '#ffffff') : '#000000';
       ctx.fillRect(0, 0, w, h);
       return;
     }
 
     if (this.fxName === 'matrix') {
-      ctx.fillStyle = 'rgba(0,0,0,0.20)';
-      ctx.fillRect(0, 0, w, h);
       if (!this.matrixSpeeds || this.matrixSpeeds.length !== w) {
-        this.matrixDrops = Array.from({ length: w }, () => Math.random() * h);
-        this.matrixSpeeds = Array.from({ length: w }, () => 0.25 + Math.random() * 0.45);
+        this.matrixDrops = Array.from({ length: w }, () => -Math.random() * h * 2);
+        this.matrixSpeeds = Array.from({ length: w }, () => 0.22 + Math.random() * 0.38);
       }
+      const imgM = ctx.createImageData(w, h);
+      const dm = imgM.data;
+      for (let i = 3; i < dm.length; i += 4) dm[i] = 255;
+      const tailLen = Math.max(4, h * 0.45);
       for (let x = 0; x < w; x++) {
         this.matrixDrops[x] += this.matrixSpeeds[x] * this.fxSpeed;
-        if (this.matrixDrops[x] > h + 4) {
-          this.matrixDrops[x] = -Math.random() * 6;
-          this.matrixSpeeds[x] = 0.25 + Math.random() * 0.45;
+        if (this.matrixDrops[x] - tailLen > h) {
+          this.matrixDrops[x] = -Math.random() * h;
+          this.matrixSpeeds[x] = 0.22 + Math.random() * 0.38;
         }
-        const y = Math.floor(this.matrixDrops[x]);
-        if (y >= 0 && y < h) {
-          ctx.fillStyle = '#dcffe1';
-          ctx.fillRect(x, y, 1, 1);
-          ctx.fillStyle = '#00eb5a';
-          ctx.fillRect(x, y - 1, 1, 1);
+        const headY = Math.floor(this.matrixDrops[x]);
+        for (let tIdx = 0; tIdx <= Math.floor(tailLen); tIdx++) {
+          const y = headY - tIdx;
+          if (y < 0 || y >= h) continue;
+          const off = (y * w + x) * 4;
+          if (tIdx === 0) {
+            dm[off] = 225; dm[off + 1] = 255; dm[off + 2] = 230;
+          } else {
+            const fade = Math.pow(1 - tIdx / tailLen, 1.7);
+            dm[off] = 0;
+            dm[off + 1] = Math.round(240 * fade);
+            dm[off + 2] = Math.round(65 * fade);
+          }
         }
       }
+      ctx.putImageData(imgM, 0, 0);
       return;
     }
 
@@ -290,26 +301,38 @@ export class SourceManager {
         this.fireHeat = new Float32Array(w * h);
       }
       const heat = this.fireHeat;
-      const maxCool = 240 / Math.max(h, 6);
       for (let x = 0; x < w; x++) {
-        heat[(h - 1) * w + x] = 200 + Math.random() * 55;
+        const wave = 0.5 + 0.5 * Math.sin(x * 0.7 + t * 4) * Math.cos(x * 0.35 - t * 2.7);
+        let baseHeat = 165 + wave * 75 + Math.random() * 35;
+        if (Math.random() < 0.18) baseHeat = 255;
+        heat[(h - 1) * w + x] = Math.min(255, baseHeat);
       }
+      const maxCool = 440 / Math.max(h, 6);
       for (let y = 0; y < h - 1; y++) {
         for (let x = 0; x < w; x++) {
-          const xl = (x - 1 + w) % w;
-          const xr = (x + 1) % w;
-          const y1 = y + 1;
-          const y2 = Math.min(h - 1, y + 2);
-          const avg = (heat[y1 * w + xl] + heat[y1 * w + x] * 2 + heat[y1 * w + xr] + heat[y2 * w + x]) / 5;
-          heat[y * w + x] = Math.max(0, avg - Math.random() * maxCool);
+          const drift = Math.floor(Math.random() * 3) - 1;
+          const sx = (x + drift + w) % w;
+          const val = heat[(y + 1) * w + sx] * 0.65 + heat[(y + 1) * w + x] * 0.35 - Math.random() * maxCool;
+          heat[y * w + x] = Math.max(0, val);
         }
       }
       for (let i = 0; i < w * h; i++) {
-        const v = Math.min(255, Math.round(heat[i]));
-        let r, g, b;
-        if (v < 85) { r = v * 3; g = 0; b = 0; }
-        else if (v < 170) { r = 255; g = (v - 85) * 3; b = 0; }
-        else { r = 255; g = 255; b = (v - 170) * 3; }
+        const v = Math.min(255, heat[i]);
+        let r = 0, g = 0, b = 0;
+        if (v >= 25 && v < 110) {
+          const u = (v - 25) / 85;
+          r = Math.round(255 * u);
+          g = Math.round(12 * u * u);
+        } else if (v >= 110 && v < 195) {
+          const u = (v - 110) / 85;
+          r = 255;
+          g = Math.round(12 + 188 * u);
+        } else if (v >= 195) {
+          const u = (v - 195) / 60;
+          r = 255;
+          g = Math.round(200 + 55 * u);
+          b = Math.round(220 * u * u);
+        }
         const off = i * 4;
         d[off] = r; d[off + 1] = g; d[off + 2] = b; d[off + 3] = 255;
       }

@@ -715,7 +715,8 @@ export class AnimationStudio {
     document.getElementById('anim-frame-count').textContent = `${this.frames.length} image(s)`;
     const activeCard = this.timelineEl.querySelector('.frame-thumb.active');
     if (activeCard) {
-      activeCard.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+      const targetLeft = activeCard.offsetLeft - this.timelineEl.clientWidth / 2 + activeCard.clientWidth / 2;
+      this.timelineEl.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
     }
   }
 

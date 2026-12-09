@@ -238,28 +238,33 @@ func (e *Engine) render(buf []byte, w, h int, effect string, params map[string]a
 		}
 
 	case "fire":
+		// DOOM-style 2D Fire with dancing tongues, horizontal wind jitter, and black top
 		if len(e.heat) != w*h {
 			e.heat = make([]float64, w*h)
 		}
-		// Adaptive cooling based on matrix height so flames always look natural
-		maxCool := 240.0 / float64(maxInt(h, 6))
-		// Ignite bottom row with hot sparks
+		// Seed bottom 2 rows with dynamic ember pockets so distinct flame tongues form
 		for x := 0; x < w; x++ {
-			e.heat[(h-1)*w+x] = 200.0 + rng.Float64()*55.0
+			wave := 0.5 + 0.5*math.Sin(float64(x)*0.7+ts*4.0)*math.Cos(float64(x)*0.35-ts*2.7)
+			baseHeat := 165.0 + wave*75.0 + rng.Float64()*35.0
+			if rng.Float64() < 0.18 {
+				baseHeat = 255.0 // hot spark
+			}
+			if baseHeat > 255.0 {
+				baseHeat = 255.0
+			}
+			e.heat[(h-1)*w+x] = baseHeat
 		}
-		// Propagate heat upward with turbulence
+		// Cooling calibrated so flames die out around 75-85% height on any matrix size
+		maxCool := 440.0 / float64(maxInt(h, 6))
 		for y := 0; y < h-1; y++ {
 			for x := 0; x < w; x++ {
-				xl := (x - 1 + w) % w
-				xr := (x + 1) % w
-				y1 := y + 1
-				y2 := y + 2
-				if y2 >= h {
-					y2 = h - 1
-				}
-				avg := (e.heat[y1*w+xl] + e.heat[y1*w+x]*2.0 + e.heat[y1*w+xr] + e.heat[y2*w+x]) / 5.0
-				cool := rng.Float64() * maxCool
-				val := avg - cool
+				// Slight random horizontal drift for natural flickering tongues
+				drift := rng.Intn(3) - 1
+				sx := (x + drift + w) % w
+				srcHeat := e.heat[(y+1)*w+sx]
+				// Blend slightly with direct below to stay smooth
+				below := e.heat[(y+1)*w+x]
+				val := (srcHeat*0.65 + below*0.35) - rng.Float64()*maxCool
 				if val < 0 {
 					val = 0
 				}
@@ -267,44 +272,56 @@ func (e *Engine) render(buf []byte, w, h int, effect string, params map[string]a
 			}
 		}
 		for i := 0; i < w*h; i++ {
-			r, g, b := heatColor(byte(math.Min(255, e.heat[i])))
+			r, g, b := firePalette(byte(math.Min(255, e.heat[i])))
 			buf[i*3], buf[i*3+1], buf[i*3+2] = r, g, b
 		}
 
 	case "matrix":
+		// Classic Matrix Digital Rain: spaced columns with bright white-green head and long emerald tail
 		if len(e.drops) != w {
 			e.drops = make([]float64, w)
 			e.dropSpeeds = make([]float64, w)
 			for i := range e.drops {
-				e.drops[i] = rng.Float64() * float64(h)
-				e.dropSpeeds[i] = 0.25 + rng.Float64()*0.45
+				e.drops[i] = -rng.Float64() * float64(h*2)
+				e.dropSpeeds[i] = 0.22 + rng.Float64()*0.38
 			}
 		}
-		// Classic emerald Matrix green by default unless user changed color
-		cr, cg, cb := byte(0), byte(235), byte(90)
-		// Fade existing trail
+		// Clear frame and draw crisp analytical tails so trails look identical at any FPS
 		for i := range buf {
-			buf[i] = byte(float64(buf[i]) * 0.80)
+			buf[i] = 0
 		}
+		tailLen := math.Max(4.0, float64(h)*0.45)
 		for x := 0; x < w; x++ {
 			e.drops[x] += e.dropSpeeds[x] * speed
-			if e.drops[x] >= float64(h)+4 {
-				e.drops[x] = -rng.Float64() * 6
-				e.dropSpeeds[x] = 0.25 + rng.Float64()*0.45
+			if e.drops[x]-tailLen > float64(h) {
+				e.drops[x] = -rng.Float64() * float64(h)
+				e.dropSpeeds[x] = 0.22 + rng.Float64()*0.38
 			}
-			y := int(e.drops[x])
-			if y >= 0 && y < h {
+			headY := int(math.Floor(e.drops[x]))
+			for tIdx := 0; tIdx <= int(tailLen); tIdx++ {
+				y := headY - tIdx
+				if y < 0 || y >= h {
+					continue
+				}
 				off := (y*w + x) * 3
-				buf[off], buf[off+1], buf[off+2] = 220, 255, 225
-			}
-			if y-1 >= 0 && y-1 < h {
-				off := ((y-1)*w + x) * 3
-				buf[off], buf[off+1], buf[off+2] = cr, cg, cb
+				if tIdx == 0 {
+					buf[off], buf[off+1], buf[off+2] = 225, 255, 230
+				} else {
+					fade := math.Pow(1.0-float64(tIdx)/tailLen, 1.7)
+					buf[off] = 0
+					buf[off+1] = byte(240.0 * fade)
+					buf[off+2] = byte(65.0 * fade)
+				}
 			}
 		}
 
 	case "strobe":
-		on := int(math.Floor(ts*8))%2 == 0
+		// Punchy strobe flash (short 20% bright flash, 80% dark)
+		phase := math.Mod(ts*6.0, 1.0)
+		if phase < 0 {
+			phase += 1.0
+		}
+		on := phase < 0.22
 		r, g, b := parseHexColor(paramString(params, "color1", paramString(params, "color", "#ffffff")))
 		if !on {
 			r, g, b = 0, 0, 0
@@ -513,14 +530,25 @@ func hsvToRGB(h, s, v float64) (byte, byte, byte) {
 	return byte(r * 255), byte(g * 255), byte(b * 255)
 }
 
-func heatColor(t byte) (byte, byte, byte) {
-	if t < 85 {
-		return t * 3, 0, 0
+func firePalette(t byte) (byte, byte, byte) {
+	// Realistic BlackBody flame palette: Black -> Deep Red -> Bright Orange -> Golden Yellow -> White Core
+	v := float64(t)
+	if v < 25 {
+		return 0, 0, 0
 	}
-	if t < 170 {
-		return 255, (t - 85) * 3, 0
+	if v < 110 {
+		// Deep ember red -> bright fire red
+		u := (v - 25) / 85.0
+		return byte(255.0 * u), byte(12.0 * u * u), 0
 	}
-	return 255, 255, (t - 170) * 3
+	if v < 195 {
+		// Red -> vibrant orange -> golden yellow
+		u := (v - 110) / 85.0
+		return 255, byte(12.0 + 188.0*u), 0
+	}
+	// Golden yellow -> incandescent white core
+	u := (v - 195) / 60.0
+	return 255, byte(200.0 + 55.0*u), byte(220.0 * u * u)
 }
 
 func maxInt(a, b int) int {

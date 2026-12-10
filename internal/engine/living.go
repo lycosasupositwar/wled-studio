@@ -145,6 +145,14 @@ func setPixSafe(buf []byte, w, h, x, y int, r, g, b byte) {
 	buf[o], buf[o+1], buf[o+2] = r, g, b
 }
 
+func fillRectSafe(buf []byte, w, h, x, y, rw, rh int, r, g, b byte) {
+	for dy := 0; dy < rh; dy++ {
+		for dx := 0; dx < rw; dx++ {
+			setPixSafe(buf, w, h, x+dx, y+dy, r, g, b)
+		}
+	}
+}
+
 // StartPet launches the classic autonomous 24/7 LED Tamagotchi companion on the matrix.
 func (e *Engine) StartPet(species string) {
 	if species != "robot" && species != "alien" {
@@ -244,45 +252,117 @@ func (e *Engine) StartPet(species string) {
 				sick = petState.Sick
 				poop = petState.Poop
 				rarity := petState.Rarity
+				happiness := petState.Happiness
+				hunger := petState.Hunger
 				petMu.Unlock()
 
-				// Soft room floor & ambient background
-				floorY := h - 2
+				minDim := minInt(w, h)
+				sc := 1
+				if minDim >= 28 {
+					sc = minDim / 16
+					if sc < 2 {
+						sc = 2
+					}
+				}
+				detailed := minDim >= 14
+
+				// 1. Cozy Room Background & Floor (richer at 16x16 and 32x32+)
+				floorH := maxInt(2, sc*2)
+				floorY := h - floorH
 				for y := 0; y < h; y++ {
 					for x := 0; x < w; x++ {
 						if !alive {
 							setPixSafe(buf, w, h, x, y, 6, 10, 24)
 						} else if y >= floorY {
-							setPixSafe(buf, w, h, x, y, 22, 34, 52)
+							// Subtle wooden plank pattern on larger matrices
+							if detailed && (x/maxInt(1, sc)+y)%4 == 0 {
+								setPixSafe(buf, w, h, x, y, 36, 48, 72)
+							} else {
+								setPixSafe(buf, w, h, x, y, 22, 34, 52)
+							}
 						} else if sleeping {
 							setPixSafe(buf, w, h, x, y, 4, 6, 16)
 						} else {
-							setPixSafe(buf, w, h, x, y, 8, 12, 26)
+							setPixSafe(buf, w, h, x, y, 9, 14, 30)
 						}
 					}
 				}
 
+				// Room Window + Potted Plant + Top Status HUD on 16x16 and 32x32+
+				if detailed && alive {
+					// Top HUD: Happiness (left, pink) & Hunger (right, green/amber)
+					hudH := maxInt(1, sc/2)
+					halfW := maxInt(4, w/2-1)
+					hapFill := (happiness * halfW) / 100
+					hunFill := (hunger * halfW) / 100
+					fillRectSafe(buf, w, h, 0, 0, halfW, hudH, 30, 20, 35)
+					fillRectSafe(buf, w, h, 0, 0, hapFill, hudH, 236, 72, 153)
+					fillRectSafe(buf, w, h, w-halfW, 0, halfW, hudH, 20, 32, 24)
+					var hr, hg, hb byte = 34, 197, 94
+					if hunger < 35 {
+						hr, hg, hb = 249, 115, 22
+					}
+					fillRectSafe(buf, w, h, w-halfW, 0, hunFill, hudH, hr, hg, hb)
+
+					// Cozy Bedroom Window showing Day Sky+Sun or Night Sky+Moon
+					winW := 4 * sc
+					winH := 4 * sc
+					winX := 1 * sc
+					winY := 2 * sc
+					if winY+winH < floorY-1 {
+						// Frame
+						fillRectSafe(buf, w, h, winX, winY, winW+2, winH+2, 55, 70, 98)
+						if sleeping {
+							fillRectSafe(buf, w, h, winX+1, winY+1, winW, winH, 8, 12, 36)
+							fillRectSafe(buf, w, h, winX+1+sc, winY+1, sc, sc, 248, 250, 252) // Moon
+							if (tick/6)%2 == 0 {
+								setPixSafe(buf, w, h, winX+winW-1, winY+winH-1, 253, 224, 71) // Star
+							}
+						} else {
+							fillRectSafe(buf, w, h, winX+1, winY+1, winW, winH, 56, 189, 248)
+							fillRectSafe(buf, w, h, winX+1, winY+1, sc, sc, 253, 224, 71) // Sun
+						}
+					}
+
+					// Potted plant in far-left corner on 32x32+
+					if minDim >= 28 {
+						px := w - 3*sc - 1
+						py := floorY - 3*sc
+						fillRectSafe(buf, w, h, px+sc/2, py+2*sc, sc*2, sc, 165, 85, 45)    // pot
+						fillRectSafe(buf, w, h, px+sc, py+sc, sc, sc, 34, 197, 94)          // stem
+						fillRectSafe(buf, w, h, px, py+sc/2, sc, sc, 22, 163, 74)           // left leaf
+						fillRectSafe(buf, w, h, px+2*sc, py+sc/2, sc, sc, 74, 222, 128)     // right leaf
+					}
+				}
+
 				if !alive {
-					// Floating Angel Ghost with golden halo 👼
+					// Floating Angel Ghost with golden halo 👼 (scaled cleanly to matrix size!)
 					cx := w / 2
-					cy := h/2 + int(math.Round(math.Sin(float64(tick)*0.18)*1.6))
+					cy := h/2 + int(math.Round(math.Sin(float64(tick)*0.18)*float64(sc)*1.4))
+					dp := func(ox, oy int, r, g, b byte) {
+						fillRectSafe(buf, w, h, cx+ox*sc, cy+oy*sc, sc, sc, r, g, b)
+					}
 					// Golden halo
-					setPixSafe(buf, w, h, cx-1, cy-3, 250, 204, 21)
-					setPixSafe(buf, w, h, cx, cy-3, 253, 224, 71)
-					setPixSafe(buf, w, h, cx+1, cy-3, 250, 204, 21)
+					dp(-1, -3, 250, 204, 21)
+					dp(0, -3, 253, 224, 71)
+					dp(1, -3, 250, 204, 21)
 					// Ghost body
 					for dy := -1; dy <= 1; dy++ {
 						for dx := -1; dx <= 1; dx++ {
-							setPixSafe(buf, w, h, cx+dx, cy+dy, 226, 232, 240)
+							dp(dx, dy, 226, 232, 240)
 						}
 					}
-					// Little wings flapping
-					wingY := cy + ((tick / 4) % 2)
-					setPixSafe(buf, w, h, cx-2, wingY, 186, 230, 253)
-					setPixSafe(buf, w, h, cx+2, wingY, 186, 230, 253)
-					// Closed peaceful eyes
-					setPixSafe(buf, w, h, cx-1, cy, 71, 85, 105)
-					setPixSafe(buf, w, h, cx+1, cy, 71, 85, 105)
+					// Flapping wings
+					wy := (tick / 4) % 2
+					dp(-2, wy, 186, 230, 253)
+					dp(2, wy, 186, 230, 253)
+					if detailed {
+						dp(-3, wy-1, 125, 211, 252)
+						dp(3, wy-1, 125, 211, 252)
+					}
+					// Peaceful closed eyes
+					dp(-1, 0, 71, 85, 105)
+					dp(1, 0, 71, 85, 105)
 					e.send(buf, w, h, "pet", cfg)
 					tick++
 					select {
@@ -293,37 +373,40 @@ func (e *Engine) StartPet(species string) {
 					continue
 				}
 
-				// Draw little pixelated 💩 on the floor if poop == true
+				// Draw scaled pixelated 💩 on the floor if poop == true
 				if poop {
-					px, py := maxInt(1, w-3), floorY-1
-					setPixSafe(buf, w, h, px, py-1, 146, 86, 42)
-					setPixSafe(buf, w, h, px-1, py, 120, 68, 32)
-					setPixSafe(buf, w, h, px, py, 120, 68, 32)
-					setPixSafe(buf, w, h, px+1, py, 120, 68, 32)
+					px, py := maxInt(sc, w-3*sc), floorY-sc
+					fillRectSafe(buf, w, h, px, py-sc, sc, sc, 146, 86, 42)
+					fillRectSafe(buf, w, h, px-sc, py, sc*3, sc, 120, 68, 32)
 					if (tick/5)%2 == 0 {
-						setPixSafe(buf, w, h, px, py-2, 163, 230, 53) // little stink wave
+						fillRectSafe(buf, w, h, px, py-2*sc, sc, sc, 163, 230, 53)
 					}
 				}
 
+				// Movement bounds adapted to sprite width
+				margin := float64(maxInt(3, 4*sc))
 				if (!sleeping && !sick) || excited {
-					posX += dir
-					if posX < 3 {
-						posX = 3
+					posX += dir * float64(sc)
+					if posX < margin {
+						posX = margin
 						dir = 0.22
 					}
-					if posX > float64(w-4) {
-						posX = float64(w - 4)
+					if posX > float64(w)-margin {
+						posX = float64(w) - margin
 						dir = -0.22
 					}
 				}
 				cx := int(math.Round(posX))
 				jump := 0
 				if excited {
-					jump = int(math.Abs(math.Sin(float64(tick)*0.55)) * 2.4)
+					jump = int(math.Abs(math.Sin(float64(tick)*0.55)) * 2.4 * float64(sc))
 				} else if !sleeping && !sick && (tick/6)%2 == 0 {
-					jump = 1
+					jump = sc
 				}
-				cy := floorY - 2 - jump
+				cy := floorY - 3*sc - jump
+				if !detailed {
+					cy = floorY - 2 - jump
+				}
 				blink := (tick % 32) == 0
 
 				// Body color per species & rarity (turns pale greenish when sick!)
@@ -340,31 +423,30 @@ func (e *Engine) StartPet(species string) {
 				switch rarity {
 				case "rare":
 					if species == "cat" {
-						br, bg, bb = 99, 102, 241 // midnight blue cat
+						br, bg, bb = 99, 102, 241
 						er, eg, eb = 56, 189, 248
 					} else if species == "robot" {
-						br, bg, bb = 34, 211, 238 // ice titanium robot
+						br, bg, bb = 34, 211, 238
 						er, eg, eb = 255, 255, 255
 					} else {
-						br, bg, bb = 168, 85, 247 // cosmic violet alien
+						br, bg, bb = 168, 85, 247
 						er, eg, eb = 250, 204, 21
 					}
 				case "epic":
 					if species == "cat" {
-						br, bg, bb = 236, 72, 153 // sakura neon cat
+						br, bg, bb = 236, 72, 153
 						er, eg, eb = 254, 240, 138
 					} else if species == "robot" {
-						br, bg, bb = 192, 38, 211 // cyber plasma robot
+						br, bg, bb = 192, 38, 211
 						er, eg, eb = 34, 211, 238
 					} else {
-						br, bg, bb = 244, 63, 94 // crimson nebula alien
+						br, bg, bb = 244, 63, 94
 						er, eg, eb = 56, 189, 248
 					}
 				case "legendary":
-					br, bg, bb = 250, 204, 21 // royal gold!
+					br, bg, bb = 250, 204, 21
 					er, eg, eb = 56, 189, 248
 				case "shiny":
-					// Animated iridescent rainbow shift!
 					br, bg, bb = hsvToRGB(math.Mod(float64(tick)*0.03, 1.0), 0.9, 1.0)
 					er, eg, eb = 255, 255, 255
 				}
@@ -373,75 +455,159 @@ func (e *Engine) StartPet(species string) {
 					er, eg, eb = 239, 68, 68
 				}
 
-				// Draw cute 5x4 pixel-art pet centered on (cx, cy)
-				for dy := -1; dy <= 1; dy++ {
-					for dx := -2; dx <= 2; dx++ {
-						setPixSafe(buf, w, h, cx+dx, cy+dy, br, bg, bb)
-					}
+				// Darker shade & highlight for richer 16x16 / 32x32+ rendering
+				dr, dg, db := byte(float64(br)*0.68), byte(float64(bg)*0.68), byte(float64(bb)*0.68)
+				lr, lg, lb := byte(math.Min(255, float64(br)*1.25)), byte(math.Min(255, float64(bg)*1.25)), byte(math.Min(255, float64(bb)*1.25))
+
+				// Helper to draw one logical sprite pixel scaled by `sc`
+				dp := func(ox, oy int, r, g, b byte) {
+					fillRectSafe(buf, w, h, cx+ox*sc, cy+oy*sc, sc, sc, r, g, b)
 				}
-				// Ears / Antenna
-				if species == "cat" {
-					setPixSafe(buf, w, h, cx-2, cy-2, br, bg, bb)
-					setPixSafe(buf, w, h, cx+2, cy-2, br, bg, bb)
-					tailDir := -3
-					if dir < 0 {
-						tailDir = 3
+
+				if !detailed {
+					// Compact 8x8 sprite (5x4)
+					for dy := -1; dy <= 1; dy++ {
+						for dx := -2; dx <= 2; dx++ {
+							dp(dx, dy, br, bg, bb)
+						}
 					}
-					setPixSafe(buf, w, h, cx+tailDir, cy-((tick/3)%2), br, bg, bb)
-				} else if species == "robot" {
-					setPixSafe(buf, w, h, cx, cy-2, 180, 195, 220)
-					setPixSafe(buf, w, h, cx, cy-3, 239, 68, 68)
+					if species == "cat" {
+						dp(-2, -2, br, bg, bb)
+						dp(2, -2, br, bg, bb)
+					} else if species == "robot" {
+						dp(0, -2, 180, 195, 220)
+						dp(0, -3, 239, 68, 68)
+					} else {
+						dp(-1, -2, br, bg, bb)
+						dp(1, -2, br, bg, bb)
+					}
+					dp(-1, 2, dr, dg, db)
+					dp(1, 2, dr, dg, db)
+					if !sleeping && !blink {
+						dp(-1, 0, er, eg, eb)
+						dp(1, 0, er, eg, eb)
+					} else {
+						dp(-1, 0, 30, 35, 50)
+						dp(1, 0, 30, 35, 50)
+					}
 				} else {
-					setPixSafe(buf, w, h, cx-1, cy-2, br, bg, bb)
-					setPixSafe(buf, w, h, cx+1, cy-2, br, bg, bb)
-				}
-				// Feet
-				setPixSafe(buf, w, h, cx-1, cy+2, br/2, bg/2, bb/2)
-				setPixSafe(buf, w, h, cx+1, cy+2, br/2, bg/2, bb/2)
-				// Eyes
-				if !sleeping && !blink {
-					setPixSafe(buf, w, h, cx-1, cy, er, eg, eb)
-					setPixSafe(buf, w, h, cx+1, cy, er, eg, eb)
-				} else {
-					setPixSafe(buf, w, h, cx-1, cy, 30, 35, 50)
-					setPixSafe(buf, w, h, cx+1, cy, 30, 35, 50)
+					// Detailed 7x6 sprite (scaled 1x on 16x16, 2x on 32x32, 4x on 64x64!)
+					// Rounded shaded body
+					for dy := -2; dy <= 1; dy++ {
+						for dx := -3; dx <= 3; dx++ {
+							if (dx == -3 || dx == 3) && (dy == -2 || dy == 1) {
+								continue
+							}
+							if dy == -2 {
+								dp(dx, dy, lr, lg, lb) // top highlight
+							} else if dy == 1 {
+								dp(dx, dy, dr, dg, db) // bottom shadow
+							} else {
+								dp(dx, dy, br, bg, bb)
+							}
+						}
+					}
+
+					// Species-specific rich features
+					if species == "cat" {
+						// Pointy ears + pink inner ear
+						dp(-3, -3, br, bg, bb)
+						dp(-2, -3, 244, 114, 182)
+						dp(3, -3, br, bg, bb)
+						dp(2, -3, 244, 114, 182)
+						// Rosy cheeks + cute nose
+						dp(-2, 0, 244, 114, 182)
+						dp(2, 0, 244, 114, 182)
+						dp(0, 0, 254, 205, 211)
+						// Animated curling tail
+						tSide := -4
+						if dir < 0 {
+							tSide = 4
+						}
+						dp(tSide, 0, br, bg, bb)
+						dp(tSide, -1-((tick/4)%2), lr, lg, lb)
+					} else if species == "robot" {
+						// Antenna with blinking red beacon + visor + chest core
+						dp(0, -3, 180, 195, 220)
+						if (tick/4)%2 == 0 {
+							dp(0, -4, 239, 68, 68)
+						} else {
+							dp(0, -4, 250, 204, 21)
+						}
+						for dx := -2; dx <= 2; dx++ {
+							dp(dx, -1, 15, 23, 42) // dark visor
+						}
+						dp(0, 1, 56, 189, 248) // glowing power core
+					} else {
+						// Alien twin glowing antennae + big saucer face + smile
+						dp(-2, -3, br, bg, bb)
+						dp(-2, -4, er, eg, eb)
+						dp(2, -3, br, bg, bb)
+						dp(2, -4, er, eg, eb)
+						dp(-1, 0, 20, 30, 45)
+						dp(0, 0, 20, 30, 45)
+						dp(1, 0, 20, 30, 45)
+					}
+
+					// Animated walking paws
+					step := (tick / 4) % 2
+					dp(-2, 2+step*0, dr, dg, db)
+					dp(2, 2, dr, dg, db)
+					if step == 1 && !sleeping {
+						dp(-1, 2, dr, dg, db)
+					} else {
+						dp(1, 2, dr, dg, db)
+					}
+
+					// Expressive eyes
+					if !sleeping && !blink {
+						dp(-1, -1, er, eg, eb)
+						dp(1, -1, er, eg, eb)
+					} else {
+						dp(-1, -1, 30, 35, 50)
+						dp(1, -1, 30, 35, 50)
+					}
 				}
 
 				// Legendary Golden Crown 👑 or Shiny Orbiting Sparkles ✨
+				crownY := -3
+				if detailed {
+					crownY = -4
+				}
 				if rarity == "legendary" {
-					setPixSafe(buf, w, h, cx-1, cy-3, 253, 224, 71)
-					setPixSafe(buf, w, h, cx, cy-3, 250, 204, 21)
-					setPixSafe(buf, w, h, cx+1, cy-3, 253, 224, 71)
-					setPixSafe(buf, w, h, cx, cy-4, 239, 68, 68) // ruby gem
+					dp(-1, crownY, 253, 224, 71)
+					dp(0, crownY, 250, 204, 21)
+					dp(1, crownY, 253, 224, 71)
+					dp(0, crownY-1, 239, 68, 68) // ruby gem
 				} else if rarity == "shiny" {
 					ang := float64(tick) * 0.28
-					sx1 := cx + int(math.Round(math.Cos(ang)*3.5))
-					sy1 := cy + int(math.Round(math.Sin(ang)*2.5))
-					sx2 := cx + int(math.Round(math.Cos(ang+math.Pi)*3.5))
-					sy2 := cy + int(math.Round(math.Sin(ang+math.Pi)*2.5))
-					setPixSafe(buf, w, h, sx1, sy1, 255, 255, 255)
-					setPixSafe(buf, w, h, sx2, sy2, 253, 224, 71)
+					for k := 0; k < 3; k++ {
+						a := ang + float64(k)*2.09
+						sx := cx + int(math.Round(math.Cos(a)*4.2*float64(sc)))
+						sy := cy + int(math.Round(math.Sin(a)*3.0*float64(sc)))
+						fillRectSafe(buf, w, h, sx, sy, sc, sc, 255, 255, 220)
+					}
 				}
 
 				// Floating reaction particle (heart / food / star / sick alert / Zzz)
 				if excited {
-					py := cy - 3 - (tick % 4)
+					py := crownY - 1 - (tick % 3)
 					if boostKind == "heart" {
-						setPixSafe(buf, w, h, cx-1, py, 236, 72, 153)
-						setPixSafe(buf, w, h, cx+1, py, 236, 72, 153)
-						setPixSafe(buf, w, h, cx, py+1, 236, 72, 153)
+						dp(-1, py, 236, 72, 153)
+						dp(1, py, 236, 72, 153)
+						dp(0, py+1, 236, 72, 153)
 					} else if boostKind == "food" {
-						setPixSafe(buf, w, h, cx, py, 250, 204, 21)
-						setPixSafe(buf, w, h, cx+1, py, 249, 115, 22)
+						dp(0, py, 250, 204, 21)
+						dp(1, py, 249, 115, 22)
 					} else {
-						setPixSafe(buf, w, h, cx, py, 56, 189, 248)
+						dp(0, py, 56, 189, 248)
 					}
 				} else if sick && (tick/4)%2 == 0 {
-					setPixSafe(buf, w, h, cx, cy-3, 239, 68, 68)
-					setPixSafe(buf, w, h, cx, cy-4, 239, 68, 68)
+					dp(0, crownY, 239, 68, 68)
+					dp(0, crownY-1, 239, 68, 68)
 				} else if sleeping && h >= 12 {
-					zy := maxInt(1, cy-4-(tick/6)%3)
-					drawBitmapText(buf, w, h, "Z", minInt(w-4, cx+2), zy, 148, 163, 184)
+					zy := maxInt(2, cy-4*sc-(tick/6)%3)
+					drawBitmapText(buf, w, h, "Z", minInt(w-4, cx+3*sc), zy, 148, 163, 184)
 				}
 
 				e.send(buf, w, h, "pet", cfg)

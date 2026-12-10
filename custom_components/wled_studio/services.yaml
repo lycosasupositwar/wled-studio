@@ -24,3 +24,29 @@ notify:
           min: 2
           max: 60
           unit_of_measurement: s
+
+widget:
+  name: Afficher un widget capteur / compteur
+  description: Affiche une étiquette et une valeur dynamique (température, solaire, compteur) en mode autonome sur la matrice LED.
+  fields:
+    label:
+      name: Étiquette
+      example: "SOLAIRE"
+      selector:
+        text:
+    value:
+      name: Valeur
+      required: true
+      example: "1850W"
+      selector:
+        text:
+    color:
+      name: Couleur (Hex)
+      default: "#34d399"
+      selector:
+        text:
+    target:
+      name: Cible (all ou ID matrice)
+      default: "all"
+      selector:
+        text:

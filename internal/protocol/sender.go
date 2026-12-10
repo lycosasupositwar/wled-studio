@@ -227,8 +227,18 @@ func (d *Dispatcher) Blackout(cfg config.AppConfig) {
 	d.BlackoutTarget(cfg, "")
 }
 
-// BlackoutTarget sends an all-black frame to a specific device or all devices.
+// BlackoutTarget sends a smooth brief fade-out to black on a specific device or all devices.
 func (d *Dispatcher) BlackoutTarget(cfg config.AppConfig, targetID string) {
+	if prev, pw, ph, ok := d.LastFrame(targetID); ok && len(prev) == pw*ph*3 {
+		fade := make([]byte, len(prev))
+		for _, factor := range []float64{0.55, 0.22} {
+			for i, v := range prev {
+				fade[i] = byte(float64(v) * factor)
+			}
+			d.SendFrameTo(fade, pw, ph, "blackout", cfg, targetID)
+			time.Sleep(35 * time.Millisecond)
+		}
+	}
 	w, h := cfg.Matrix.Width, cfg.Matrix.Height
 	if targetID != "" && targetID != "all" {
 		for _, dev := range cfg.Devices {

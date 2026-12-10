@@ -33,15 +33,15 @@
 
 | Catégorie | Ce que WLED Studio sait faire |
 | :--- | :--- |
-| 🖥️ **Capture & Médias** | Capture d'**écran / fenêtre / onglet**, **vidéos locales** (MP4, WebM, MOV), **GIFs & WebP animés** (décodage multi-frames natif), **images** (PNG, JPG, WebP) avec recadrage, zoom, luminosité, contraste, saturation et gamma. |
-| 📷 **Caméra PC & Mobile** | Transformez votre webcam ou votre smartphone (caméra avant/arrière) en source vidéo temps réel vers votre matrice LED. |
-| 🎨 **Studio d'Animation Pixel Art** | Éditeur multi-frames intuitif (façon *xLights* simplifié) : pinceau, gomme, pot de peinture, pipette, formes, **miroir H/V**, **pelure d'oignon**, **Auto-Animation en 1 clic depuis 1 frame (8 styles)**, **16 scènes prêtes à l'emploi adaptées `8×8` / `16×16` / `32×32+`**, **export GIF** et **lecture autonome serveur**. |
-| 💬 **Texte Défilant & Horloge** | Messages multi-lignes ou défilants avec jetons dynamiques `{TIME}` et `{DATE}`, choix de police, couleurs, fond transparent / bandeau / plein et bouton **Diffuser en 1 clic**. |
+| 🖥️ **Capture, Médias & Ambilight** | Capture d'**écran / fenêtre / onglet**, **vidéos locales** (MP4, WebM, MOV), **GIFs & WebP animés**, **images**, et **📺 Mode Ambilight** (*Ambiance* / *Bords TV* + lissage anti-scintillement). |
+| 📷 **Caméra PC & Mobile (HTTPS LAN auto)** | Serveur **HTTPS auto-signé intégré (`:8443`)** (auto-régénéré si l'IP de la box change) pour utiliser la **caméra et le micro smartphone** directement sur votre réseau local ! |
+| 🎨 **Studio Pixel Art & Export Hors-Ligne WLED** | Éditeur multi-frames complet : pinceau, formes (contours & **pleines**), miroir H/V, pelure d'oignon, rotation 90°/inverser, **Auto-Animation 8 styles**, **16 modèles (`8×8` / `16×16` / `32×32+`)**, **Import/Export JSON & GIF**, et **`📤 Flasher WLED`** (Preset natif ou GIF dans LittleFS pour tourner **hors réseau** !). |
+| 🎭 **6 Expériences UI, 5 Thèmes & 4 Langues** | **6 dispositions radicalement différentes** (*Studio, Dock VisionOS, Onglets Material/HA, Compact Pro Launchpad, Cinéma, Télécommande Stream Deck*), **5 thèmes** (*Néon, Clair, OLED, HA, Cyberpunk*), **6 accents** et **4 langues** (`FR / EN / DE / ES`). |
 | 🎵 **Visualiseur Audio FFT & Micro WLED** | Compatible **Micro WLED AudioSync (UDP 11988, mode autonome serveur)** et **Micro PC / Mobile**, avec 4 modes (*Barres*, *Miroir*, *Onde Radiale*, *VU-Mètre Plasma*). |
-| 🏠 **Home Assistant (Add-on + HACS)** | Disponible en **Add-on HAOS (Ingress + icônes)** ET en **intégration HACS** (`custom_components/wled_studio` avec icônes `brand/`) : entités `select`, `number`, `button`, `sensor` et service `wled_studio.notify`. |
-| 🔁 **Mode Serveur 24/7, Horloge/Météo & Planificateur** | **Aperçu live de ce qui tourne sur le serveur**, effets autonomes, **Horloge + Météo Open-Meteo** (sans clé API), **Playlist 24/7**, planification quotidienne (`HH:MM`) et **Notifications Flash** (`POST /api/notify`). |
-| 🎮 **Arcade LED (Mobile & Clavier)** | Jouez à **🐍 Snake**, **🧱 Tetris** et **👾 Space Invaders** directement sur votre matrice WLED depuis le pavé tactile Mobile PWA ou le clavier ! |
-| 🧩 **Mur Multi-Matrices, Mode Indépendant & 🌉 Storyboard** | Combinez plusieurs contrôleurs en **un seul mur**, pilotez **chaque matrice indépendamment** (choix mémorisé), ou créez un **🌉 Storyboard Multi-Matrices** adaptatif à toutes les résolutions (`8×8`, `16×16`, `32×32`...) avec plages de frames, décors persistants et traversées (`→ ← ↓ ↑`) ! |
+| 🏠 **Home Assistant (Add-on + HACS)** | **Add-on HAOS (Ingress + icônes)** ET **intégration HACS** (`custom_components/wled_studio`, traduite FR/EN/DE/ES) : entités `select` (Effets, Animations, **Storyboards**), `number`, `button`, `sensor`, services `wled_studio.notify` et **`wled_studio.widget`**. |
+| 🔁 **Mode Serveur 24/7, Widgets & Planificateur** | **12 effets autonomes** (*Feu DOOM, Plasma, Matrix, Starfield 3D, Lampe à Lave, Océan, Confettis...*), **Horloge + Météo Open-Meteo**, **Widgets Capteurs & Compte à rebours**, **Playlist 24/7**, **Planificateur**, **Notifications Flash** et **Webhooks NFC/Siri**. |
+| 🎮 **Arcade LED (5 Mini-Jeux)** | Jouez à **🐍 Snake**, **🧱 Tetris**, **👾 Space Invaders**, **🏓 Pong** et **💥 Casse-Briques** directement sur votre matrice WLED depuis le pavé tactile Mobile PWA ou le clavier ! |
+| 🧩 **Mur Multi-Matrices, Indépendant & 🌉 Storyboard** | Combinez plusieurs contrôleurs, pilotez chaque matrice indépendamment, créez/sauvegardez des **🌉 Storyboards Multi-Matrices** adaptatifs (`8×8`, `16×16`, `32×32`...) avec **Démo Aventurier 3 scènes**, et lisez les **📋 Presets natifs WLED**. |
 | 🔍 **Découverte LAN & Contrôle** | Scan automatique des contrôleurs WLED sur le réseau local, détection des dimensions 2D (`/json/info`), contrôle Power ON/OFF et **QR Code** d'accès mobile immédiat. |
 
 ---
@@ -236,6 +236,9 @@ flowchart LR
 | `GET` | `/api/wled/discover` | Scan LAN des contrôleurs WLED |
 | `GET / POST` | `/api/wled/info` / `state` | Proxy `/json/info` et `/json/state` vers un contrôleur WLED |
 | `POST` | `/api/notify` | Notification flash défilante temporaire (reprend l'animation ensuite) |
+| `POST` | `/api/widget` & `/api/countdown` | Affiche un widget capteur (`label` + `value`) ou un compte à rebours autonome |
+| `GET / POST / DELETE` | `/api/storyboards` & `/api/storyboard/play/{id}` | Sauvegarde et lecture des Storyboards multi-matrices |
+| `GET / POST` | `/api/wled/presets`, `/preset/save`, `/upload` | Lecture des presets natifs WLED & envoi hors-ligne (Preset / GIF LittleFS) |
 | `POST` | `/api/clock/start` | Lance le mode Horloge & Météo Open-Meteo autonome |
 | `GET / PUT` | `/api/playlist` & `/api/playlist/start` | Playlist 24/7 autonome côté serveur |
 | `GET / PUT` | `/api/schedules` | Règles du planificateur quotidien (`HH:MM`) |

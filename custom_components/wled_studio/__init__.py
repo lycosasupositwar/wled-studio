@@ -40,6 +40,31 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 }
             ),
         )
+
+    async def handle_widget(call: ServiceCall) -> None:
+        payload = {
+            "label": call.data.get("label", ""),
+            "value": str(call.data.get("value", "")),
+            "color": call.data.get("color", "#34d399"),
+            "target": call.data.get("target", "all"),
+        }
+        for coord in hass.data.get(DOMAIN, {}).values():
+            await coord.async_post("/api/widget", payload)
+
+    if not hass.services.has_service(DOMAIN, "widget"):
+        hass.services.async_register(
+            DOMAIN,
+            "widget",
+            handle_widget,
+            schema=vol.Schema(
+                {
+                    vol.Optional("label", default=""): str,
+                    vol.Required("value"): str,
+                    vol.Optional("color", default="#34d399"): str,
+                    vol.Optional("target", default="all"): str,
+                }
+            ),
+        )
     return True
 
 

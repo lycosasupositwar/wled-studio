@@ -56,6 +56,7 @@ export class DeviceManager {
             <div class="device-meta">${escapeHTML(d.host)}:${d.port} • ${d.width}×${d.height} @ (${d.offsetX},${d.offsetY}) • ${d.colorOrder}${d.serpentine ? ' • Serpentin' : ''}</div>
           </div>
           <div class="device-actions">
+            <button class="btn btn-soft btn-sm" data-act="presets" data-host="${escapeHTML(d.host)}" title="Charger les presets internes stockés dans cet ESP32">📋 Presets</button>
             <button class="btn btn-soft btn-sm" data-act="power-on" data-host="${escapeHTML(d.host)}" title="Allumer WLED">ON</button>
             <button class="btn btn-soft btn-sm" data-act="power-off" data-host="${escapeHTML(d.host)}" title="Éteindre WLED">OFF</button>
             <button class="btn btn-soft btn-sm" data-act="toggle" data-id="${escapeHTML(d.id)}">${d.enabled ? 'Actif' : 'Pause'}</button>
@@ -88,6 +89,36 @@ export class DeviceManager {
       await fetch(`api/devices/${encodeURIComponent(dev.id)}`, { method: 'DELETE' });
       await this.app.loadConfig();
       this.app.toast(`Contrôleur supprimé`, 'ok');
+    } else if (act === 'presets' && host) {
+      try {
+        const resp = await fetch(`api/wled/presets?host=${encodeURIComponent(host)}`);
+        if (!resp.ok) throw new Error();
+        const presets = await resp.json();
+        if (!presets || presets.length === 0) {
+          return this.app.toast(`Aucun preset interne trouvé sur ${host}`, 'err');
+        }
+        this.discoveredEl.innerHTML = `
+          <div class="row-between mb-8"><strong>📋 Presets natifs stockés sur ${escapeHTML(host)} (hors-ligne) :</strong></div>
+          <div class="row-gap">
+            ${presets.map((p) => `<button class="btn btn-soft btn-sm" data-run-ps="${p.id}" data-ps-host="${escapeHTML(host)}">#${p.id} ${escapeHTML(p.name)}</button>`).join('')}
+          </div>
+        `;
+        this.discoveredEl.classList.remove('hidden');
+        this.discoveredEl.querySelectorAll('[data-run-ps]').forEach((b) => {
+          b.addEventListener('click', async () => {
+            this.app.stopStream();
+            await fetch(`api/effect/stop?target=all`, { method: 'POST' });
+            const r = await fetch(`api/wled/preset/activate?host=${encodeURIComponent(b.dataset.psHost)}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ ps: Number(b.dataset.runPs) }),
+            });
+            if (r.ok) this.app.toast(`Preset interne #${b.dataset.runPs} activé sur ${b.dataset.psHost}`, 'ok');
+          });
+        });
+      } catch {
+        this.app.toast(`Impossible de lire les presets sur ${host}`, 'err');
+      }
     } else if (act === 'power-on' || act === 'power-off') {
       const on = act === 'power-on';
       const resp = await fetch(`api/wled/state?host=${encodeURIComponent(host)}`, {

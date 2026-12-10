@@ -19,6 +19,7 @@ async def async_setup_entry(
         [
             WLEDStudioEffectSelect(coordinator, entry.entry_id),
             WLEDStudioAnimationSelect(coordinator, entry.entry_id),
+            WLEDStudioStoryboardSelect(coordinator, entry.entry_id),
         ]
     )
 
@@ -73,4 +74,28 @@ class WLEDStudioAnimationSelect(CoordinatorEntity[WLEDStudioCoordinator], Select
         for a in self.coordinator.data.get("animations", []):
             if a.get("name") == option:
                 await self.coordinator.async_post(f"/api/animation/play/{a['id']}")
+                return
+
+
+class WLEDStudioStoryboardSelect(CoordinatorEntity[WLEDStudioCoordinator], SelectEntity):
+    _attr_name = "WLED Studio Storyboard"
+    _attr_icon = "mdi:movie-open-play"
+
+    def __init__(self, coordinator: WLEDStudioCoordinator, entry_id: str) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{entry_id}_storyboard"
+
+    @property
+    def options(self) -> list[str]:
+        sbs = self.coordinator.data.get("config", {}).get("storyboards", [])
+        return [s["name"] for s in sbs if s.get("name")] or ["(Aucun storyboard)"]
+
+    @property
+    def current_option(self) -> str | None:
+        return None
+
+    async def async_select_option(self, option: str) -> None:
+        for s in self.coordinator.data.get("config", {}).get("storyboards", []):
+            if s.get("name") == option:
+                await self.coordinator.async_post(f"/api/storyboard/play/{s['id']}")
                 return

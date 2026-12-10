@@ -98,14 +98,35 @@ type WeatherConfig struct {
 	Lon  float64 `json:"lon"`
 }
 
+// StoryboardStep persists one step of a saved multi-matrix storyboard.
+type StoryboardStep struct {
+	DeviceID      string `json:"deviceId"`
+	AnimationID   string `json:"animationId,omitempty"`
+	StartFrame    int    `json:"startFrame,omitempty"`
+	EndFrame      int    `json:"endFrame,omitempty"`
+	Direction     string `json:"direction"`
+	Gap           int    `json:"gap"`
+	KeepLastFrame bool   `json:"keepLastFrame"`
+}
+
+// SavedStoryboard stores a named reusable multi-matrix storyboard or relay path.
+type SavedStoryboard struct {
+	ID          string           `json:"id"`
+	Name        string           `json:"name"`
+	AnimationID string           `json:"animationId"`
+	Speed       float64          `json:"speed"`
+	Steps       []StoryboardStep `json:"steps"`
+}
+
 // AppConfig is the root persistent configuration.
 type AppConfig struct {
-	Matrix         MatrixConfig   `json:"matrix"`
-	Devices        []Device       `json:"devices"`
-	Presets        []Preset       `json:"presets"`
-	Schedules      []ScheduleRule `json:"schedules"`
-	ServerPlaylist []PlaylistItem `json:"serverPlaylist"`
-	Weather        WeatherConfig  `json:"weather"`
+	Matrix         MatrixConfig      `json:"matrix"`
+	Devices        []Device          `json:"devices"`
+	Presets        []Preset          `json:"presets"`
+	Schedules      []ScheduleRule    `json:"schedules"`
+	ServerPlaylist []PlaylistItem    `json:"serverPlaylist"`
+	Storyboards    []SavedStoryboard `json:"storyboards"`
+	Weather        WeatherConfig     `json:"weather"`
 }
 
 // Store manages thread-safe access and JSON persistence for AppConfig.
@@ -268,6 +289,9 @@ func normalizeConfig(c AppConfig) AppConfig {
 	if c.ServerPlaylist == nil {
 		c.ServerPlaylist = []PlaylistItem{}
 	}
+	if c.Storyboards == nil {
+		c.Storyboards = []SavedStoryboard{}
+	}
 	if c.Weather.City == "" && c.Weather.Lat == 0 && c.Weather.Lon == 0 {
 		c.Weather = WeatherConfig{City: "Paris", Lat: 48.8566, Lon: 2.3522}
 	}
@@ -295,7 +319,43 @@ func (s *Store) Get() AppConfig {
 	cp.Presets = append([]Preset(nil), s.cfg.Presets...)
 	cp.Schedules = append([]ScheduleRule(nil), s.cfg.Schedules...)
 	cp.ServerPlaylist = append([]PlaylistItem(nil), s.cfg.ServerPlaylist...)
+	cp.Storyboards = append([]SavedStoryboard(nil), s.cfg.Storyboards...)
 	return cp
+}
+
+// UpsertStoryboard saves or updates a named multi-matrix storyboard.
+func (s *Store) UpsertStoryboard(sb SavedStoryboard) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if sb.Speed <= 0 {
+		sb.Speed = 1.0
+	}
+	found := false
+	for i := range s.cfg.Storyboards {
+		if s.cfg.Storyboards[i].ID == sb.ID {
+			s.cfg.Storyboards[i] = sb
+			found = true
+			break
+		}
+	}
+	if !found {
+		s.cfg.Storyboards = append(s.cfg.Storyboards, sb)
+	}
+	return s.saveLocked()
+}
+
+// DeleteStoryboard removes a saved storyboard by ID.
+func (s *Store) DeleteStoryboard(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]SavedStoryboard, 0, len(s.cfg.Storyboards))
+	for _, sb := range s.cfg.Storyboards {
+		if sb.ID != id {
+			out = append(out, sb)
+		}
+	}
+	s.cfg.Storyboards = out
+	return s.saveLocked()
 }
 
 // UpdateSchedules replaces the daily schedule rules and saves to disk.

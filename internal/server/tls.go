@@ -18,14 +18,14 @@ import (
 
 // EnsureSelfSignedCert loads or generates a 10-year ECDSA self-signed TLS certificate
 // containing all local LAN IPv4 addresses (e.g. 192.168.x.x) + localhost in Subject Alternative Names.
+// Automatically regenerates if the host's LAN IP changed (e.g. new router/box).
 func EnsureSelfSignedCert(dataDir string) (certPath, keyPath string, err error) {
 	certPath = filepath.Join(dataDir, "cert.pem")
 	keyPath = filepath.Join(dataDir, "key.pem")
 
-	if _, err1 := os.Stat(certPath); err1 == nil {
-		if _, err2 := os.Stat(keyPath); err2 == nil {
-			return certPath, keyPath, nil
-		}
+	localIPs := wled.LocalIPs()
+	if certCoversAllIPs(certPath, keyPath, localIPs) {
+		return certPath, keyPath, nil
 	}
 
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -39,7 +39,7 @@ func EnsureSelfSignedCert(dataDir string) (certPath, keyPath string, err error) 
 	}
 
 	ips := []net.IP{net.ParseIP("127.0.0.1"), net.ParseIP("::1")}
-	for _, s := range wled.LocalIPs() {
+	for _, s := range localIPs {
 		if ip := net.ParseIP(s); ip != nil {
 			ips = append(ips, ip)
 		}
@@ -94,4 +94,32 @@ func EnsureSelfSignedCert(dataDir string) (certPath, keyPath string, err error) 
 	}
 
 	return certPath, keyPath, nil
+}
+
+func certCoversAllIPs(certPath, keyPath string, requiredIPs []string) bool {
+	if _, err := os.Stat(keyPath); err != nil {
+		return false
+	}
+	raw, err := os.ReadFile(certPath)
+	if err != nil {
+		return false
+	}
+	block, _ := pem.Decode(raw)
+	if block == nil {
+		return false
+	}
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil || time.Now().After(cert.NotAfter.Add(-24*time.Hour)) {
+		return false
+	}
+	have := make(map[string]bool, len(cert.IPAddresses))
+	for _, ip := range cert.IPAddresses {
+		have[ip.String()] = true
+	}
+	for _, req := range requiredIPs {
+		if !have[req] {
+			return false
+		}
+	}
+	return true
 }

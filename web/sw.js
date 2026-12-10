@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wled-studio-v26';
+const CACHE_NAME = 'wled-studio-v29';
 const APP_SHELL = [
   '/',
   '/index.html',

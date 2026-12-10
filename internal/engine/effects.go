@@ -380,6 +380,100 @@ func (e *Engine) render(buf []byte, w, h int, effect string, params map[string]a
 			}
 		}
 
+	case "starfield":
+		// 3D Hyperspace Starfield flying from center outward
+		for i := range buf {
+			buf[i] = byte(float64(buf[i]) * 0.65)
+		}
+		cx, cy := float64(w-1)/2.0, float64(h-1)/2.0
+		maxR := math.Hypot(cx, cy) + 1.0
+		const starCount = 24
+		for i := 0; i < starCount; i++ {
+			angle := float64(i) * 2.3999632 // golden angle distribution
+			z := math.Mod(ts*0.75+float64(i)/float64(starCount), 1.0)
+			if z < 0 {
+				z += 1.0
+			}
+			dist := z * z * maxR
+			sx := int(math.Round(cx + math.Cos(angle)*dist))
+			sy := int(math.Round(cy + math.Sin(angle)*dist))
+			if sx >= 0 && sx < w && sy >= 0 && sy < h {
+				br := byte(math.Min(255, 60+z*195))
+				off := (sy*w + sx) * 3
+				buf[off], buf[off+1], buf[off+2] = br, br, byte(math.Min(255, float64(br)+35))
+			}
+		}
+
+	case "lavalamp":
+		// Smooth Metaballs Lava Lamp using color1 & color2
+		r1, g1, b1 := parseHexColor(paramString(params, "color1", "#ec4899"))
+		r2, g2, b2 := parseHexColor(paramString(params, "color2", "#7c3aed"))
+		blobs := [4][2]float64{
+			{float64(w) * (0.5 + 0.35*math.Sin(ts*0.9)), float64(h) * (0.5 + 0.38*math.Cos(ts*0.7))},
+			{float64(w) * (0.5 + 0.35*math.Cos(ts*1.1+1.5)), float64(h) * (0.5 + 0.38*math.Sin(ts*0.8+0.7))},
+			{float64(w) * (0.5 + 0.32*math.Sin(ts*0.6+3.1)), float64(h) * (0.5 + 0.35*math.Cos(ts*1.2+2.0))},
+			{float64(w) * (0.5 + 0.30*math.Cos(ts*0.8+4.2)), float64(h) * (0.5 + 0.32*math.Sin(ts*0.6+1.1))},
+		}
+		rad := math.Max(2.5, float64(minInt(w, h))*0.24*scale)
+		for y := 0; y < h; y++ {
+			for x := 0; x < w; x++ {
+				sum := 0.0
+				for _, bl := range blobs {
+					dx := float64(x) - bl[0]
+					dy := float64(y) - bl[1]
+					sum += (rad * rad) / (dx*dx + dy*dy + 1.0)
+				}
+				off := (y*w + x) * 3
+				if sum > 1.35 {
+					mix := math.Min(1.0, (sum-1.35)*0.9)
+					buf[off] = byte(float64(r2)*(1-mix) + float64(r1)*mix)
+					buf[off+1] = byte(float64(g2)*(1-mix) + float64(g1)*mix)
+					buf[off+2] = byte(float64(b2)*(1-mix) + float64(b1)*mix)
+				} else if sum > 0.75 {
+					glow := (sum - 0.75) / 0.60
+					buf[off] = byte(float64(r2) * glow * 0.45)
+					buf[off+1] = byte(float64(g2) * glow * 0.45)
+					buf[off+2] = byte(float64(b2) * glow * 0.45)
+				} else {
+					buf[off], buf[off+1], buf[off+2] = 6, 4, 16
+				}
+			}
+		}
+
+	case "ocean":
+		// Rolling turquoise & deep-blue ocean waves with sparkling seafoam
+		for y := 0; y < h; y++ {
+			ny := float64(y) / float64(maxInt(h-1, 1))
+			for x := 0; x < w; x++ {
+				nx := float64(x) / float64(maxInt(w-1, 1)) * 4.5 * scale
+				w1 := math.Sin(nx + ts*1.5 + ny*3.0)
+				w2 := math.Cos(nx*1.4 - ts*1.1 + ny*2.2)
+				v := 0.5 + 0.25*(w1+w2)
+				off := (y*w + x) * 3
+				if v > 0.86 {
+					buf[off], buf[off+1], buf[off+2] = 200, 245, 255 // seafoam sparkle
+				} else {
+					buf[off] = byte(6 + v*20)
+					buf[off+1] = byte(45 + v*165)
+					buf[off+2] = byte(95 + v*155)
+				}
+			}
+		}
+
+	case "confetti":
+		// Festive twinkling colorful sparkles fading smoothly
+		for i := range buf {
+			buf[i] = byte(float64(buf[i]) * 0.88)
+		}
+		sparks := maxInt(1, (w*h)/120)
+		for s := 0; s < sparks; s++ {
+			px := rng.Intn(w)
+			py := rng.Intn(h)
+			r, g, b := hsvToRGB(rng.Float64(), 0.95, 1.0)
+			off := (py*w + px) * 3
+			buf[off], buf[off+1], buf[off+2] = r, g, b
+		}
+
 	default: // "plasma"
 		for y := 0; y < h; y++ {
 			ny := float64(y) / float64(h) * 4.0 * scale

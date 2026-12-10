@@ -5,8 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"mime/multipart"
 	"net"
 	"net/http"
+	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -124,6 +128,139 @@ func (c *Client) SetState(ctx context.Context, host string, st StateRequest) err
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return fmt.Errorf("wled returned HTTP %d", resp.StatusCode)
+	}
+	return nil
+}
+
+// NativePreset represents a preset stored inside a WLED controller's flash memory (/presets.json).
+type NativePreset struct {
+	ID   int    `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetPresets fetches /presets.json from a WLED controller.
+func (c *Client) GetPresets(ctx context.Context, host string) ([]NativePreset, error) {
+	url := fmt.Sprintf("http://%s/presets.json", strings.TrimSpace(host))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("http %d", resp.StatusCode)
+	}
+	var raw map[string]map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+		return nil, err
+	}
+	out := make([]NativePreset, 0, len(raw))
+	for k, v := range raw {
+		id, err := strconv.Atoi(k)
+		if err != nil || id <= 0 {
+			continue
+		}
+		name, _ := v["n"].(string)
+		if name == "" {
+			name = fmt.Sprintf("Preset #%d", id)
+		}
+		out = append(out, NativePreset{ID: id, Name: name})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
+}
+
+// ActivatePreset triggers a native preset stored in WLED's flash memory.
+func (c *Client) ActivatePreset(ctx context.Context, host string, psID int) error {
+	payload, _ := json.Marshal(map[string]any{"on": true, "ps": psID})
+	url := fmt.Sprintf("http://%s/json/state", strings.TrimSpace(host))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("wled returned HTTP %d", resp.StatusCode)
+	}
+	return nil
+}
+
+// SavePixelPreset pushes a Pixel Art frame directly into WLED's internal flash as a standalone offline preset!
+func (c *Client) SavePixelPreset(ctx context.Context, host string, slot int, name string, hexPixels []string) error {
+	if slot < 1 || slot > 250 {
+		slot = 1
+	}
+	if name == "" {
+		name = "WLED Studio"
+	}
+	// WLED seg[0].i accepts hex color strings ["RRGGBB", ...]
+	payload, err := json.Marshal(map[string]any{
+		"on":    true,
+		"psave": slot,
+		"n":     name,
+		"seg": []map[string]any{
+			{"id": 0, "i": hexPixels},
+		},
+	})
+	if err != nil {
+		return err
+	}
+	longClient := &http.Client{Timeout: 6 * time.Second}
+	url := fmt.Sprintf("http://%s/json/state", strings.TrimSpace(host))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := longClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("wled returned HTTP %d", resp.StatusCode)
+	}
+	return nil
+}
+
+// UploadFile uploads a binary file (e.g. animated .gif) directly to WLED's LittleFS (/upload).
+func (c *Client) UploadFile(ctx context.Context, host, filename string, data []byte) error {
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	if !strings.HasPrefix(filename, "/") {
+		filename = "/" + filename
+	}
+	part, err := writer.CreateFormFile("data", filename)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(part, bytes.NewReader(data)); err != nil {
+		return err
+	}
+	_ = writer.Close()
+
+	longClient := &http.Client{Timeout: 12 * time.Second}
+	url := fmt.Sprintf("http://%s/upload", strings.TrimSpace(host))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, &body)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	resp, err := longClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("wled upload HTTP %d", resp.StatusCode)
 	}
 	return nil
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"io"
 	"io/fs"
 	"net/http"
 	"strings"
@@ -99,19 +100,28 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/clock/start", s.handleClockStart)
 	s.mux.HandleFunc("/api/weather", s.handleWeather)
 	s.mux.HandleFunc("/api/notify", s.handleNotify)
+	s.mux.HandleFunc("/api/widget", s.handleWidget)
+	s.mux.HandleFunc("/api/countdown", s.handleCountdown)
 	s.mux.HandleFunc("/api/playlist", s.handlePlaylist)
 	s.mux.HandleFunc("/api/playlist/start", s.handlePlaylistStart)
 	s.mux.HandleFunc("/api/playlist/stop", s.handlePlaylistStop)
 	s.mux.HandleFunc("/api/schedules", s.handleSchedules)
+	s.mux.HandleFunc("/api/storyboards", s.handleStoryboards)
+	s.mux.HandleFunc("/api/storyboards/", s.handleStoryboardByID)
+	s.mux.HandleFunc("/api/storyboard/play/", s.handleStoryboardPlay)
 	s.mux.HandleFunc("/api/animations", s.handleAnimations)
 	s.mux.HandleFunc("/api/animations/", s.handleAnimationByID)
 	s.mux.HandleFunc("/api/animation/play/", s.handleAnimationPlay)
 	s.mux.HandleFunc("/api/animation/relay/", s.handleAnimationRelay)
 
-	// WLED discovery & control proxy
+	// WLED discovery, native presets & offline flash upload proxy
 	s.mux.HandleFunc("/api/wled/discover", s.handleWLEDDiscover)
 	s.mux.HandleFunc("/api/wled/info", s.handleWLEDInfo)
 	s.mux.HandleFunc("/api/wled/state", s.handleWLEDState)
+	s.mux.HandleFunc("/api/wled/presets", s.handleWLEDPresets)
+	s.mux.HandleFunc("/api/wled/preset/activate", s.handleWLEDPresetActivate)
+	s.mux.HandleFunc("/api/wled/preset/save", s.handleWLEDPresetSave)
+	s.mux.HandleFunc("/api/wled/upload", s.handleWLEDUpload)
 
 	// Dynamic PWA PNG icons (zero binary bloat in repo)
 	s.mux.HandleFunc("/icons/icon-192.png", s.handleIconPNG(192))
@@ -636,6 +646,123 @@ func (s *Server) handleSchedules(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (s *Server) handleWidget(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		Label  string `json:"label"`
+		Value  string `json:"value"`
+		Color  string `json:"color"`
+		Target string `json:"target"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	eng := s.manager.TargetForStart(target)
+	eng.StartWidget(body.Label, body.Value, body.Color)
+	writeJSON(w, http.StatusOK, eng.Status())
+}
+
+func (s *Server) handleCountdown(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		Title      string `json:"title"`
+		Seconds    int    `json:"seconds"`
+		TargetDate string `json:"targetDate"`
+		Color      string `json:"color"`
+		Target     string `json:"target"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	eng := s.manager.TargetForStart(target)
+	eng.StartCountdown(body.Title, body.Seconds, body.TargetDate, body.Color)
+	writeJSON(w, http.StatusOK, eng.Status())
+}
+
+func (s *Server) handleStoryboards(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		writeJSON(w, http.StatusOK, s.store.Get().Storyboards)
+	case http.MethodPost:
+		var sb config.SavedStoryboard
+		if err := json.NewDecoder(r.Body).Decode(&sb); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if sb.ID == "" {
+			sb.ID = "sb-" + time.Now().Format("20060102150405.000")
+		}
+		if sb.Name == "" {
+			sb.Name = "Storyboard"
+		}
+		if err := s.store.UpsertStoryboard(sb); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, sb)
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
+}
+
+func (s *Server) handleStoryboardByID(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimPrefix(r.URL.Path, "/api/storyboards/")
+	if r.Method != http.MethodDelete || id == "" {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	if err := s.store.DeleteStoryboard(id); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, s.store.Get().Storyboards)
+}
+
+func (s *Server) handleStoryboardPlay(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	id := strings.TrimPrefix(r.URL.Path, "/api/storyboard/play/")
+	for _, sb := range s.store.Get().Storyboards {
+		if sb.ID == id {
+			anim, _ := s.animStore.Get(sb.AnimationID)
+			steps := make([]engine.RelayStep, len(sb.Steps))
+			for i, st := range sb.Steps {
+				steps[i] = engine.RelayStep{
+					DeviceID:      st.DeviceID,
+					AnimationID:   st.AnimationID,
+					StartFrame:    st.StartFrame,
+					EndFrame:      st.EndFrame,
+					Direction:     st.Direction,
+					Gap:           st.Gap,
+					KeepLastFrame: st.KeepLastFrame,
+				}
+			}
+			s.manager.StartRelayAnimation(anim, s.animStore, 0, sb.Speed, steps)
+			writeJSON(w, http.StatusOK, s.manager.WallStatus())
+			return
+		}
+	}
+	writeError(w, http.StatusNotFound, "storyboard not found")
+}
+
 func (s *Server) handleWLEDDiscover(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
@@ -678,6 +805,93 @@ func (s *Server) handleWLEDState(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
 	if err := s.wledClient.SetState(ctx, host, st); err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleWLEDPresets(w http.ResponseWriter, r *http.Request) {
+	host := r.URL.Query().Get("host")
+	if host == "" {
+		writeError(w, http.StatusBadRequest, "missing host")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+	presets, err := s.wledClient.GetPresets(ctx, host)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, presets)
+}
+
+func (s *Server) handleWLEDPresetActivate(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	host := r.URL.Query().Get("host")
+	var body struct {
+		PS int `json:"ps"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || host == "" {
+		writeError(w, http.StatusBadRequest, "invalid request")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+	if err := s.wledClient.ActivatePreset(ctx, host, body.PS); err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleWLEDPresetSave(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	host := r.URL.Query().Get("host")
+	var body struct {
+		Slot   int      `json:"slot"`
+		Name   string   `json:"name"`
+		Pixels []string `json:"pixels"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || host == "" || len(body.Pixels) == 0 {
+		writeError(w, http.StatusBadRequest, "invalid preset payload")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	if err := s.wledClient.SavePixelPreset(ctx, host, body.Slot, body.Name, body.Pixels); err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleWLEDUpload(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	host := r.URL.Query().Get("host")
+	filename := r.URL.Query().Get("filename")
+	if host == "" || filename == "" {
+		writeError(w, http.StatusBadRequest, "missing host or filename")
+		return
+	}
+	data, err := io.ReadAll(io.LimitReader(r.Body, 2*1024*1024))
+	if err != nil || len(data) == 0 {
+		writeError(w, http.StatusBadRequest, "empty file")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	if err := s.wledClient.UploadFile(ctx, host, filename, data); err != nil {
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
 	}

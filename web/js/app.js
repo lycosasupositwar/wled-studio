@@ -417,6 +417,22 @@ class WLEDStudioApp {
     bindTune('tune-contrast', 'contrast', 'val-contrast', '%');
     bindTune('tune-saturation', 'saturation', 'val-sat', '%');
     bindTune('tune-zoom', 'zoom', 'val-zoom', '×', 100);
+    bindTune('tune-smoothing', 'smoothing', 'val-smooth', '%');
+
+    // Ambilight mode selector (Normal | Ambiance | Bords TV)
+    document.querySelectorAll('#ambilight-mode-group .seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#ambilight-mode-group .seg-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        this.pipeline.tuning.ambilight = btn.dataset.ambi;
+        // Enable smooth anti-flicker automatically when switching to Ambilight!
+        if (btn.dataset.ambi !== 'off' && this.pipeline.tuning.smoothing === 0) {
+          this.pipeline.tuning.smoothing = 65;
+          document.getElementById('tune-smoothing').value = 65;
+          document.getElementById('val-smooth').textContent = '65%';
+        }
+      });
+    });
 
     document.getElementById('btn-reset-tuning').addEventListener('click', () => {
       this.pipeline.tuning = { fit: 'cover', brightness: 100, contrast: 100, saturation: 115, zoom: 100 };
@@ -587,6 +603,37 @@ class WLEDStudioApp {
       this.config.schedules = rules;
       this._renderSchedules();
       this.toast(`Règle ${rule.time} ajoutée`, 'ok');
+    });
+
+    // Live Domotics Widget & Countdown
+    document.getElementById('btn-start-widget')?.addEventListener('click', async () => {
+      this.stopStream();
+      const label = document.getElementById('widget-label').value.trim();
+      const value = document.getElementById('widget-value').value.trim();
+      const color = document.getElementById('widget-color').value;
+      await fetch('api/widget', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ label, value, color, target: this.targetDevice || 'all' }),
+      });
+      this.serverRunning = true;
+      this._updateStreamButton();
+      this.toast(`Widget "${label} ${value}" affiché sur le serveur !`, 'ok');
+    });
+
+    document.getElementById('btn-start-countdown')?.addEventListener('click', async () => {
+      this.stopStream();
+      const title = document.getElementById('cd-title').value.trim();
+      const targetDate = document.getElementById('cd-date').value;
+      const seconds = Number(document.getElementById('cd-seconds').value) || 0;
+      await fetch('api/countdown', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, targetDate, seconds, color: '#f97316', target: this.targetDevice || 'all' }),
+      });
+      this.serverRunning = true;
+      this._updateStreamButton();
+      this.toast(`Compte à rebours "${title || 'Timer'}" lancé !`, 'ok');
     });
 
     // Export / Import Config

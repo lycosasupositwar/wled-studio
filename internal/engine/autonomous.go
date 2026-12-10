@@ -388,6 +388,148 @@ func (e *Engine) StartServerPlaylist(items []config.PlaylistItem, animStore *con
 	}()
 }
 
+// StartWidget displays a live domotics sensor/counter (label + value, e.g. "SOLAIRE" / "1850W") autonomously.
+func (e *Engine) StartWidget(label, value, colorHex string) {
+	if colorHex == "" {
+		colorHex = "#34d399"
+	}
+	e.Stop()
+	e.mu.Lock()
+	e.running = true
+	e.effect = "widget:" + label
+	e.params = map[string]any{"label": label, "value": value, "color": colorHex}
+	stopCh := make(chan struct{})
+	e.stopCh = stopCh
+	e.mu.Unlock()
+
+	go func() {
+		r, g, b := parseHexColor(colorHex)
+		scroll := 0.0
+		for {
+			select {
+			case <-stopCh:
+				return
+			default:
+			}
+			cfg := e.store.Get()
+			w, h := e.targetDimensions(cfg)
+			if w > 0 && h > 0 {
+				buf := make([]byte, w*h*3)
+				if h >= 14 && label != "" {
+					// Top row: label (scroll if wider than panel), Bottom row: bright value
+					lw := measureText(label)
+					lx := (w - lw) / 2
+					if lw > w {
+						lx = w - int(math.Mod(scroll, float64(lw+w+2)))
+					}
+					drawBitmapText(buf, w, h, label, lx, maxInt(1, h/2-6), 165, 180, 210)
+					vw := measureText(value)
+					vx := (w - vw) / 2
+					if vw > w {
+						vx = w - int(math.Mod(scroll, float64(vw+w+2)))
+					}
+					drawBitmapText(buf, w, h, value, vx, minInt(h-6, h/2+2), r, g, b)
+				} else {
+					combined := value
+					if label != "" {
+						combined = label + " " + value
+					}
+					tw := measureText(combined)
+					x := (w - tw) / 2
+					if tw > w {
+						x = w - int(math.Mod(scroll, float64(tw+w+2)))
+					}
+					drawBitmapText(buf, w, h, combined, x, maxInt(0, (h-5)/2), r, g, b)
+				}
+				e.send(buf, w, h, "widget:"+label, cfg)
+				scroll += 0.5
+			}
+			select {
+			case <-stopCh:
+				return
+			case <-time.After(60 * time.Millisecond):
+			}
+		}
+	}()
+}
+
+// StartCountdown displays an autonomous live countdown (either from seconds or until a target RFC3339/YYYY-MM-DD date).
+func (e *Engine) StartCountdown(title string, seconds int, targetDate string, colorHex string) {
+	if colorHex == "" {
+		colorHex = "#f97316"
+	}
+	var target time.Time
+	if seconds > 0 {
+		target = time.Now().Add(time.Duration(seconds) * time.Second)
+	} else if targetDate != "" {
+		if t, err := time.Parse("2006-01-02", targetDate); err == nil {
+			target = t
+		} else if t, err := time.Parse(time.RFC3339, targetDate); err == nil {
+			target = t
+		}
+	}
+	if target.IsZero() {
+		target = time.Now().Add(5 * time.Minute)
+	}
+
+	e.Stop()
+	e.mu.Lock()
+	e.running = true
+	e.effect = "countdown:" + title
+	e.params = map[string]any{"title": title, "color": colorHex}
+	stopCh := make(chan struct{})
+	e.stopCh = stopCh
+	e.mu.Unlock()
+
+	go func() {
+		r, g, b := parseHexColor(colorHex)
+		for {
+			select {
+			case <-stopCh:
+				return
+			default:
+			}
+			rem := time.Until(target)
+			var val string
+			if rem <= 0 {
+				val = "00:00"
+			} else if rem >= 24*time.Hour {
+				days := int(rem.Hours() / 24)
+				val = fmt.Sprintf("J-%d", days)
+			} else if rem >= time.Hour {
+				hrs := int(rem.Hours())
+				mins := int(rem.Minutes()) % 60
+				val = fmt.Sprintf("%02d:%02d", hrs, mins)
+			} else {
+				mins := int(rem.Minutes())
+				secs := int(rem.Seconds()) % 60
+				val = fmt.Sprintf("%02d:%02d", mins, secs)
+			}
+
+			cfg := e.store.Get()
+			w, h := e.targetDimensions(cfg)
+			if w > 0 && h > 0 {
+				buf := make([]byte, w*h*3)
+				if h >= 14 && title != "" {
+					tw := measureText(title)
+					drawBitmapText(buf, w, h, title, (w-tw)/2, maxInt(1, h/2-6), 200, 215, 240)
+					vw := measureText(val)
+					drawBitmapText(buf, w, h, val, (w-vw)/2, minInt(h-6, h/2+2), r, g, b)
+				} else {
+					vw := measureText(val)
+					drawBitmapText(buf, w, h, val, (w-vw)/2, maxInt(0, (h-5)/2), r, g, b)
+				}
+				e.send(buf, w, h, "countdown", cfg)
+			}
+			select {
+			case <-stopCh:
+				return
+			case <-time.After(500 * time.Millisecond):
+			}
+		}
+	}()
+}
+
 // StartScheduler runs a lightweight background loop checking daily HH:MM schedule rules.
 func (e *Engine) StartScheduler(animStore *config.AnimationStore) {
 	go func() {

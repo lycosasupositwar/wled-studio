@@ -100,7 +100,9 @@ Utilisez le menu déroulant en haut à droite (**`🧩 Toutes (Mur)`** ou **`�
   - **🖥️ Écran / Fenêtre** : choisissez un écran, une fenêtre ou un onglet (ex. YouTube, Spotify visualizer).
   - **🎬 Vidéo / Image / GIF** : glissez-déposez un MP4, WebM, PNG, JPG ou GIF animé (décodage multi-frames natif) avec barre de lecture et boucle.
   - **📷 Caméra** : webcam ou caméra avant/arrière sur smartphone (bouton *Changer de caméra*).
-- **Traitement d'image** : cadrage (*Remplir / Adapter / Étirer*), luminosité, contraste, saturation, zoom et Gamma.
+- **Traitement d'image & 📺 Mode Ambilight** : cadrage (*Remplir / Adapter / Étirer*), luminosité, contraste, saturation, zoom, Gamma, **Mode Ambilight** (*Ambiance* globale ou *Bords TV* projetés) + curseur **Lissage Ambilight** anti-scintillement.
+- **🎨 Apparence & Langue** : cliquez sur **`🎨`** en haut pour choisir parmi **6 dispositions UI** (*Studio*, *Dock VisionOS*, *Onglets Material/HA*, *Compact Pro Launchpad*, *Cinéma*, *Télécommande Stream Deck*), **5 thèmes** (*Néon, Clair, OLED, HA, Cyberpunk*), **6 couleurs d'accent** et **3 styles d'aperçu LED** (*Diodes, Halo, Pixels*). Changez de langue (`FR / EN / DE / ES`) dans la barre latérale ou l'onglet QR.
+- **HTTPS LAN intégré (`:8443`)** : WLED Studio génère automatiquement un certificat TLS local couvrant toutes vos IPs de box (auto-régénéré si l'IP change) pour débloquer la caméra et le micro sur smartphone sans reverse-proxy externe.
 - **Export GIF** : cliquez sur **🔴 GIF** au-dessus de l'aperçu LED pour enregistrer l'affichage en cours en fichier `.gif` aux dimensions exactes de votre matrice.
 
 ---
@@ -109,8 +111,9 @@ Utilisez le menu déroulant en haut à droite (**`🧩 Toutes (Mur)`** ou **`�
 
 Tout ce qui se trouve dans l'onglet **Mode Serveur 24/7** tourne sur le serveur même après fermeture de la page :
 
-1. **8 Effets Autonomes** : *Plasma Néon*, *Feu Réaliste (DOOM Fire 2D)*, *Arc-en-Ciel*, *Pluie Matrix*, *Dégradé Fluide*, *Couleur Fixe*, *Stroboscope*, *Mire Calibration* (avec vitesse, échelle et couleurs 1/2).
-2. **Visualiseur Audio avec le Micro de votre WLED (AudioSync UDP `11988`)** :
+1. **12 Effets Autonomes** : *Plasma Néon*, *Feu Réaliste (DOOM Fire 2D)*, *Arc-en-Ciel*, *Pluie Matrix*, *Dégradé Fluide*, *Couleur Fixe*, *Stroboscope*, *Starfield 3D*, *Lampe à Lave*, *Océan*, *Confettis*, *Mire Calibration*.
+2. **📊 Widgets Capteurs & ⏳ Compte à Rebours** : affichez une étiquette + valeur dynamique (`POST /api/widget`) ou un minuteur / compte à rebours vers une date (`POST /api/countdown`).
+3. **Visualiseur Audio avec le Micro de votre WLED (AudioSync UDP `11988`)** :
    - Sur votre WLED équipé d'un micro : **Config → Usermods → AudioReactive → UDP Sound Sync → Mode : `Send`**.
    - Dans WLED Studio : le voyant passe au vert (**`● Signal Micro WLED reçu`**). Choisissez un des 4 styles (*Barres*, *Miroir*, *Onde Radiale*, *VU-Mètre*) et cliquez sur **Activer le Visualiseur**.
 3. **Horloge & Météo Autonome** : renseignez votre ville / latitude / longitude (API gratuite Open-Meteo, sans clé API), choisissez la couleur et cliquez sur **▶ Lancer**.
@@ -122,7 +125,9 @@ Tout ce qui se trouve dans l'onglet **Mode Serveur 24/7** tourne sur le serveur 
 ## 6. Studio d'Animation Pixel Art & Storyboard Multi-Matrices
 
 ### Outils & Raccourcis Clavier
-- **Outils** : Pinceau (1/2/3 px), Gomme, Pot de peinture, Pipette, Ligne, Rectangle, Cercle, **Pelure d'oignon** (*Onion Skin*), **Miroir H / V**, décalage `← ↑ ↓ →`.
+- **Outils** : Pinceau (1/2/3 px), Gomme, Pot de peinture, Pipette, Ligne, Rectangle & Cercle (**contour ou forme pleine**), **Pelure d'oignon**, **Miroir H / V**, décalage `← ↑ ↓ →`, **Rotation 90° (`↻`)**, **Miroir de frame (`⇄`)**, **Inverser couleurs (`◐`)**, **Import/Export JSON** (`.wledanim.json`), et **Webhooks NFC / Siri (`🔗`)**.
+- **📤 Flasher WLED (Mode 100 % Hors-Ligne)** : envoie une image fixe comme **Preset natif** dans la mémoire flash du contrôleur WLED (`psave`), ou une animation multi-frames en **GIF animé** dans LittleFS (`/upload`) — fonctionne même serveur éteint !
+- **🧙‍♂️ Démo Aventurier & Sauvegarde de Storyboards** : cliquez sur **`🧙‍♂️ Démo Aventurier`** pour générer et lancer automatiquement 3 scènes Pixel Art adaptées aux tailles réelles de vos panneaux, puis sauvegardez vos propres Storyboards pour les déclencher depuis la page ou Home Assistant !
 - **Raccourcis clavier** : `Ctrl+Z` (Annuler), `Ctrl+Y` (Rétablir), `Espace` (Lecture/Pause), `← / →` (Frame précédente/suivante), `B` (Pinceau), `E` (Gomme), `G` (Remplir).
 
 ### Création ultra-rapide
@@ -143,10 +148,10 @@ Même si vos panneaux sont de **tailles différentes** (ex. `8×8`, `16×16`, `3
 
 ---
 
-## 7. Arcade LED (Snake, Tetris, Space Invaders)
+## 7. Arcade LED (Snake, Tetris, Space Invaders, Pong, Casse-Briques)
 
 Ouvrez l'onglet **Arcade LED** (`Jeux` sur mobile) :
-- Choisissez **🐍 Snake**, **🧱 Tetris** ou **👾 Space Invaders**.
+- Choisissez **🐍 Snake**, **🧱 Tetris**, **👾 Space Invaders**, **🏓 Pong** ou **💥 Casse-Briques**.
 - Le jeu démarre immédiatement sur la matrice sélectionnée (en haut).
 - **Contrôles** : flèches / `WASD` + `Espace` au clavier, ou **pavé tactile D-Pad + bouton Action** sur smartphone.
 

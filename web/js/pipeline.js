@@ -18,7 +18,10 @@ export class LEDPipeline {
       contrast: 100,      // %
       saturation: 115,    // %
       zoom: 100,          // %
+      ambilight: 'off',   // off | ambient | edges
+      smoothing: 0,       // 0..90 % temporal EMA smoothing
     };
+    this.prevRGB = null;
 
     this.overlay = {
       enabled: false,
@@ -116,14 +119,86 @@ export class LEDPipeline {
       this._drawOverlay(ctx, w, h, dt);
     }
 
-    // Extract RGBA -> RGB packet buffer
+    // Extract RGBA -> RGB packet buffer (with optional Ambilight & temporal smoothing!)
     const imgData = ctx.getImageData(0, 0, w, h).data;
     const out = this.packetBuf;
-    let p = 4;
-    for (let i = 0; i < imgData.length; i += 4) {
-      out[p++] = imgData[i];
-      out[p++] = imgData[i + 1];
-      out[p++] = imgData[i + 2];
+    const pixelCount = w * h;
+
+    if (this.tuning.ambilight === 'ambient') {
+      // Dominant vibrant average color across the entire frame
+      let sr = 0, sg = 0, sb = 0, cnt = 0;
+      for (let i = 0; i < imgData.length; i += 4) {
+        sr += imgData[i]; sg += imgData[i + 1]; sb += imgData[i + 2]; cnt++;
+      }
+      const ar = cnt ? Math.round(sr / cnt) : 0;
+      const ag = cnt ? Math.round(sg / cnt) : 0;
+      const ab = cnt ? Math.round(sb / cnt) : 0;
+      for (let i = 0, p = 4; i < imgData.length; i += 4) {
+        out[p++] = ar; out[p++] = ag; out[p++] = ab;
+        imgData[i] = ar; imgData[i + 1] = ag; imgData[i + 2] = ab;
+      }
+    } else if (this.tuning.ambilight === 'edges') {
+      // Ambilight TV edges: average each border strip and project soft directional glow inward
+      const sampleZone = (x0, y0, x1, y1) => {
+        let sr = 0, sg = 0, sb = 0, c = 0;
+        for (let y = y0; y < y1; y++) {
+          for (let x = x0; x < x1; x++) {
+            const o = (y * w + x) * 4;
+            sr += imgData[o]; sg += imgData[o + 1]; sb += imgData[o + 2]; c++;
+          }
+        }
+        return c ? [sr / c, sg / c, sb / c] : [0, 0, 0];
+      };
+      const bw = Math.max(1, Math.floor(w * 0.2));
+      const bh = Math.max(1, Math.floor(h * 0.2));
+      const cTop = sampleZone(0, 0, w, bh);
+      const cBot = sampleZone(0, h - bh, w, h);
+      const cLeft = sampleZone(0, 0, bw, h);
+      const cRight = sampleZone(w - bw, 0, w, h);
+
+      for (let y = 0; y < h; y++) {
+        const ty = y / Math.max(1, h - 1);
+        for (let x = 0; x < w; x++) {
+          const tx = x / Math.max(1, w - 1);
+          const r = Math.round(((cTop[0] * (1 - ty) + cBot[0] * ty) + (cLeft[0] * (1 - tx) + cRight[0] * tx)) * 0.5);
+          const g = Math.round(((cTop[1] * (1 - ty) + cBot[1] * ty) + (cLeft[1] * (1 - tx) + cRight[1] * tx)) * 0.5);
+          const b = Math.round(((cTop[2] * (1 - ty) + cBot[2] * ty) + (cLeft[2] * (1 - tx) + cRight[2] * tx)) * 0.5);
+          const idx = (y * w + x) * 4;
+          const p = 4 + (y * w + x) * 3;
+          out[p] = r; out[p + 1] = g; out[p + 2] = b;
+          imgData[idx] = r; imgData[idx + 1] = g; imgData[idx + 2] = b;
+        }
+      }
+    } else {
+      let p = 4;
+      for (let i = 0; i < imgData.length; i += 4) {
+        out[p++] = imgData[i];
+        out[p++] = imgData[i + 1];
+        out[p++] = imgData[i + 2];
+      }
+    }
+
+    // Temporal EMA smoothing (anti-flicker for Ambilight & video)
+    const smooth = Math.max(0, Math.min(0.92, (this.tuning.smoothing || 0) / 100));
+    if (smooth > 0.01) {
+      if (!this.prevRGB || this.prevRGB.length !== pixelCount * 3) {
+        this.prevRGB = new Float32Array(out.subarray(4, 4 + pixelCount * 3));
+      } else {
+        const keep = smooth;
+        const fresh = 1 - smooth;
+        for (let i = 0; i < pixelCount; i++) {
+          const p3 = i * 3;
+          const r = this.prevRGB[p3] * keep + out[4 + p3] * fresh;
+          const g = this.prevRGB[p3 + 1] * keep + out[4 + p3 + 1] * fresh;
+          const b = this.prevRGB[p3 + 2] * keep + out[4 + p3 + 2] * fresh;
+          this.prevRGB[p3] = r; this.prevRGB[p3 + 1] = g; this.prevRGB[p3 + 2] = b;
+          const ri = Math.round(r), gi = Math.round(g), bi = Math.round(b);
+          out[4 + p3] = ri; out[4 + p3 + 1] = gi; out[4 + p3 + 2] = bi;
+          imgData[i * 4] = ri; imgData[i * 4 + 1] = gi; imgData[i * 4 + 2] = bi;
+        }
+      }
+    } else {
+      this.prevRGB = null;
     }
 
     // Render live preview

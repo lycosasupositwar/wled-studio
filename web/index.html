@@ -279,6 +279,18 @@
                     <div class="row-between"><span>Zoom / Crop</span><span id="val-zoom" class="mono-sm">1.0×</span></div>
                     <input type="range" id="tune-zoom" min="100" max="300" value="100" class="slider" />
                   </div>
+                  <div class="slider-row">
+                    <div class="row-between"><span>📺 Mode Ambilight</span></div>
+                    <div class="segmented" id="ambilight-mode-group">
+                      <button class="seg-btn active" data-ambi="off">Normal</button>
+                      <button class="seg-btn" data-ambi="ambient">Ambiance</button>
+                      <button class="seg-btn" data-ambi="edges">Bords TV</button>
+                    </div>
+                  </div>
+                  <div class="slider-row">
+                    <div class="row-between"><span>Lissage Ambilight</span><span id="val-smooth" class="mono-sm">0%</span></div>
+                    <input type="range" id="tune-smoothing" min="0" max="90" value="0" class="slider" />
+                  </div>
                 </div>
               </div>
             </div>
@@ -308,6 +320,10 @@
                 <button class="fx-tile" data-server-fx="gradient"><span>🎨</span><strong>Dégradé Fluide</strong></button>
                 <button class="fx-tile" data-server-fx="solid"><span>💡</span><strong>Couleur Fixe</strong></button>
                 <button class="fx-tile" data-server-fx="strobe"><span>⚡</span><strong>Stroboscope</strong></button>
+                <button class="fx-tile" data-server-fx="starfield"><span>🌌</span><strong>Starfield 3D</strong></button>
+                <button class="fx-tile" data-server-fx="lavalamp"><span>🫧</span><strong>Lampe à Lave</strong></button>
+                <button class="fx-tile" data-server-fx="ocean"><span>🌊</span><strong>Océan</strong></button>
+                <button class="fx-tile" data-server-fx="confetti"><span>🎆</span><strong>Confettis</strong></button>
                 <button class="fx-tile" data-server-fx="testgrid"><span>📐</span><strong>Mire Calibration</strong></button>
               </div>
 
@@ -398,6 +414,39 @@
             </div>
           </div>
 
+          <!-- Live Domotics Widget & Countdown -->
+          <div class="grid-2 mt-16">
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h3>📊 Widget Capteur / Compteur</h3>
+                  <p class="muted-sm">Affiche une valeur en direct (solaire, température, compteur HA) sur le serveur.</p>
+                </div>
+                <button id="btn-start-widget" class="btn btn-primary btn-sm">▶ Afficher</button>
+              </div>
+              <div class="form-grid-3">
+                <label class="field"><span>Étiquette</span><input type="text" id="widget-label" value="SOLAIRE" /></label>
+                <label class="field"><span>Valeur</span><input type="text" id="widget-value" value="1850W" /></label>
+                <label class="field"><span>Couleur</span><input type="color" id="widget-color" value="#34d399" /></label>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h3>⏳ Compte à Rebours / Minuteur</h3>
+                  <p class="muted-sm">Minuteur (secondes) ou compte à rebours jusqu'à une date (Noël, anniversaire...).</p>
+                </div>
+                <button id="btn-start-countdown" class="btn btn-primary btn-sm">▶ Lancer</button>
+              </div>
+              <div class="form-grid-3">
+                <label class="field"><span>Titre</span><input type="text" id="cd-title" value="NOEL" /></label>
+                <label class="field"><span>Date cible</span><input type="date" id="cd-date" value="2026-12-25" /></label>
+                <label class="field"><span>Ou Secondes</span><input type="number" id="cd-seconds" min="0" placeholder="ex: 300" /></label>
+              </div>
+            </div>
+          </div>
+
           <!-- Playlist 24/7 Server & Daily Scheduler -->
           <div class="grid-2 mt-16">
             <div class="card">
@@ -460,6 +509,7 @@
                 <input type="text" id="anim-name" class="input-inline" value="Mon Animation" placeholder="Nom de l'animation" />
                 <input type="file" id="anim-import-file" accept="image/*" class="hidden" />
                 <button id="btn-anim-send-server" class="btn btn-server btn-sm" title="Sauvegarde et lance immédiatement sur le serveur (navigateur fermé)">🚀 Lancer sur le Serveur</button>
+                <button id="btn-anim-push-wled" class="btn btn-soft btn-sm" title="Envoie l'image (Preset) ou l'animation (GIF) directement dans la mémoire flash du WLED pour tourner hors réseau !">📤 Flasher WLED</button>
                 <button id="btn-anim-stream" class="btn btn-primary btn-sm" title="Voir en direct pendant que vous dessinez">📡 Aperçu Live</button>
                 <button id="btn-anim-save" class="btn btn-soft btn-sm">💾 Sauvegarder</button>
                 <button id="btn-anim-import" class="btn btn-soft btn-sm" title="Importer une image ou un GIF animé en frames éditables">📥 Import</button>
@@ -539,12 +589,21 @@
                     <label class="toggle-inline"><input type="checkbox" id="anim-onion" checked /><span>Pelure d'oignon</span></label>
                     <label class="toggle-inline"><input type="checkbox" id="anim-mirror-x" /><span>Miroir H</span></label>
                     <label class="toggle-inline"><input type="checkbox" id="anim-mirror-y" /><span>Miroir V</span></label>
+                    <label class="toggle-inline"><input type="checkbox" id="anim-fill-shape" /><span>Forme pleine</span></label>
+                  </div>
+                  <div class="row-gap mt-12">
+                    <input type="file" id="anim-import-json" accept="application/json" class="hidden" />
+                    <button class="btn btn-soft btn-sm" id="btn-anim-export-json" title="Exporter en JSON pour partager">📤 Export JSON</button>
+                    <button class="btn btn-soft btn-sm" id="btn-anim-import-json" title="Importer une animation .json">📥 Import JSON</button>
                   </div>
                   <div class="row-gap mt-12">
                     <button class="btn btn-soft btn-sm" data-shift="-1,0" title="Décaler à gauche">←</button>
                     <button class="btn btn-soft btn-sm" data-shift="0,-1" title="Décaler en haut">↑</button>
                     <button class="btn btn-soft btn-sm" data-shift="0,1" title="Décaler en bas">↓</button>
                     <button class="btn btn-soft btn-sm" data-shift="1,0" title="Décaler à droite">→</button>
+                    <button class="btn btn-soft btn-sm" id="btn-frame-rot90" title="Tourner la frame de 90°">↻ 90°</button>
+                    <button class="btn btn-soft btn-sm" id="btn-frame-fliph" title="Retourner horizontalement">⇄</button>
+                    <button class="btn btn-soft btn-sm" id="btn-frame-invert" title="Inverser les couleurs">◐</button>
                     <button class="btn btn-soft btn-sm" id="btn-anim-undo">↩ Annuler</button>
                     <button class="btn btn-soft btn-sm" id="btn-anim-redo">↪ Rétablir</button>
                   </div>
@@ -662,6 +721,11 @@
               <button id="btn-relay-add-step" class="btn btn-soft btn-sm">+ Ajouter l'étape</button>
             </div>
             <div id="relay-steps-list" class="pl-list"></div>
+            <div class="row-gap mt-12">
+              <input type="text" id="relay-sb-name" class="input-inline" placeholder="Nom du Storyboard..." value="Mon Histoire" />
+              <button id="btn-relay-save" class="btn btn-soft btn-sm">💾 Sauvegarder Storyboard (HA)</button>
+            </div>
+            <div id="saved-storyboards-list" class="pl-list mt-12"></div>
           </div>
 
           <div class="grid-2 mt-16">
@@ -743,10 +807,12 @@
               </div>
             </div>
 
-            <div class="fx-grid mb-8" style="grid-template-columns: repeat(3, 1fr);">
+            <div class="fx-grid mb-8" style="grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));">
               <button class="fx-tile active" data-game="snake"><span>🐍</span><strong>Snake</strong></button>
               <button class="fx-tile" data-game="tetris"><span>🧱</span><strong>Tetris</strong></button>
               <button class="fx-tile" data-game="invaders"><span>👾</span><strong>Space Invaders</strong></button>
+              <button class="fx-tile" data-game="pong"><span>🏓</span><strong>Pong</strong></button>
+              <button class="fx-tile" data-game="breakout"><span>💥</span><strong>Casse-Briques</strong></button>
             </div>
 
             <div class="arcade-grid mt-16">
@@ -1055,6 +1121,6 @@
   <video id="hidden-video" playsinline muted class="hidden"></video>
   <img id="hidden-image" class="hidden" alt="" />
 
-  <script type="module" src="js/app.js?v=25"></script>
+  <script type="module" src="js/app.js?v=29"></script>
 </body>
 </html>

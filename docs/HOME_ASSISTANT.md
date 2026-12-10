@@ -38,15 +38,17 @@ L'intégration HACS ajoute des **entités natives** et le service **`wled_studio
 
 | Entité / Service | Type | Rôle |
 | :--- | :---: | :--- |
-| `select.wled_studio_effet` | Select | Choisir un effet serveur (`plasma`, `fire`, `rainbow`, `matrix`, `gradient`, `solid`, `strobe`, `testgrid`, `audio:bars`, `audio:mirror`, `audio:radial`, `audio:vu`, `clock`) |
+| `select.wled_studio_effet` | Select | Choisir un effet serveur (`plasma`, `fire`, `rainbow`, `matrix`, `gradient`, `solid`, `strobe`, `starfield`, `lavalamp`, `ocean`, `confetti`, `testgrid`, `audio:*`, `clock`) |
 | `select.wled_studio_animation` | Select | Lancer n'importe quelle animation Pixel Art sauvegardée (*Traîneau du Père Noël*, *Halloween*, etc.) |
+| `select.wled_studio_storyboard` | Select | Lancer n'importe quel **Storyboard Multi-Matrices** sauvegardé (*L'Aventurier*, etc.) |
 | `number.wled_studio_luminosite` | Number | Régler la luminosité globale (`0` à `100 %`) |
-| `button.wled_studio_blackout` | Button | Éteindre instantanément toutes les LEDs |
+| `button.wled_studio_blackout` | Button | Éteindre progressivement toutes les LEDs |
 | `button.wled_studio_arreter` | Button | Arrêter l'effet/animation serveur en cours |
 | `button.wled_studio_horloge_meteo` | Button | Lancer le mode Horloge & Météo autonome |
 | `button.wled_studio_playlist_24_7` | Button | Lancer la Playlist Serveur 24/7 |
 | `sensor.wled_studio_statut` | Sensor | État en direct + attributs (`fps`, `kbps`, `active_devices`, `canvas`, `audiosync_active`, `audiosync_sender`) |
 | `wled_studio.notify` | Service | Envoyer une **notification flash défilante** (`text`, `color`, `duration`) puis reprendre l'animation précédente |
+| `wled_studio.widget` | Service | Afficher un **widget capteur / compteur** en direct (`label`, `value`, `color`, `target`) |
 
 ---
 
@@ -163,6 +165,20 @@ action:
   - service: button.press
     target:
       entity_id: button.wled_studio_blackout
+```
+
+### ☀️ 7. Afficher la production solaire en direct sur la matrice (Widget)
+```yaml
+alias: "WLED - Widget Production Solaire"
+trigger:
+  - platform: state
+    entity_id: sensor.production_solaire_w
+action:
+  - service: wled_studio.widget
+    data:
+      label: "SOLAIRE"
+      value: "{{ states('sensor.production_solaire_w') | round(0) }}W"
+      color: "#facc15"
 ```
 
 ---

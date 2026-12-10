@@ -380,6 +380,84 @@ export class SourceManager {
       return;
     }
 
+    if (this.fxName === 'starfield') {
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(0, 0, w, h);
+      const cx = (w - 1) / 2, cy = (h - 1) / 2, maxR = Math.hypot(cx, cy) + 1;
+      for (let i = 0; i < 24; i++) {
+        const a = i * 2.3999632;
+        const z = ((t * 0.75 + i / 24) % 1 + 1) % 1;
+        const dist = z * z * maxR;
+        const sx = Math.round(cx + Math.cos(a) * dist);
+        const sy = Math.round(cy + Math.sin(a) * dist);
+        const br = Math.min(255, Math.round(60 + z * 195));
+        ctx.fillStyle = `rgb(${br},${br},${Math.min(255, br + 35)})`;
+        ctx.fillRect(sx, sy, 1, 1);
+      }
+      return;
+    }
+
+    if (this.fxName === 'confetti') {
+      ctx.fillStyle = 'rgba(0,0,0,0.14)';
+      ctx.fillRect(0, 0, w, h);
+      const sparks = Math.max(1, Math.floor((w * h) / 120));
+      for (let s = 0; s < sparks; s++) {
+        const [r, g, b] = hsvToRgb(Math.random(), 0.95, 1.0);
+        ctx.fillStyle = `rgb(${r},${g},${b})`;
+        ctx.fillRect(Math.floor(Math.random() * w), Math.floor(Math.random() * h), 1, 1);
+      }
+      return;
+    }
+
+    if (this.fxName === 'ocean') {
+      for (let y = 0; y < h; y++) {
+        const ny = y / Math.max(h - 1, 1);
+        for (let x = 0; x < w; x++) {
+          const nx = (x / Math.max(w - 1, 1)) * 4.5 * sc;
+          const v = 0.5 + 0.25 * (Math.sin(nx + t * 1.5 + ny * 3) + Math.cos(nx * 1.4 - t * 1.1 + ny * 2.2));
+          const off = (y * w + x) * 4;
+          if (v > 0.86) { d[off] = 200; d[off + 1] = 245; d[off + 2] = 255; }
+          else { d[off] = Math.round(6 + v * 20); d[off + 1] = Math.round(45 + v * 165); d[off + 2] = Math.round(95 + v * 155); }
+          d[off + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      return;
+    }
+
+    if (this.fxName === 'lavalamp') {
+      const [r1, g1, b1] = hexToRgb(this.fxColor1 || '#ec4899');
+      const [r2, g2, b2] = hexToRgb(this.fxColor2 || '#7c3aed');
+      const blobs = [
+        [w * (0.5 + 0.35 * Math.sin(t * 0.9)), h * (0.5 + 0.38 * Math.cos(t * 0.7))],
+        [w * (0.5 + 0.35 * Math.cos(t * 1.1 + 1.5)), h * (0.5 + 0.38 * Math.sin(t * 0.8 + 0.7))],
+        [w * (0.5 + 0.32 * Math.sin(t * 0.6 + 3.1)), h * (0.5 + 0.35 * Math.cos(t * 1.2 + 2.0))],
+        [w * (0.5 + 0.30 * Math.cos(t * 0.8 + 4.2)), h * (0.5 + 0.32 * Math.sin(t * 0.6 + 1.1))],
+      ];
+      const rad = Math.max(2.5, Math.min(w, h) * 0.24 * sc);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          let sum = 0;
+          for (const bl of blobs) sum += (rad * rad) / ((x - bl[0]) ** 2 + (y - bl[1]) ** 2 + 1);
+          const off = (y * w + x) * 4;
+          if (sum > 1.35) {
+            const mix = Math.min(1, (sum - 1.35) * 0.9);
+            d[off] = Math.round(r2 * (1 - mix) + r1 * mix);
+            d[off + 1] = Math.round(g2 * (1 - mix) + g1 * mix);
+            d[off + 2] = Math.round(b2 * (1 - mix) + b1 * mix);
+          } else if (sum > 0.75) {
+            const gl = (sum - 0.75) / 0.6 * 0.45;
+            d[off] = Math.round(r2 * gl); d[off + 1] = Math.round(g2 * gl); d[off + 2] = Math.round(b2 * gl);
+          } else {
+            d[off] = 6; d[off + 1] = 4; d[off + 2] = 16;
+          }
+          d[off + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      return;
+    }
+
     // rainbow or plasma
     for (let y = 0; y < h; y++) {
       const ny = (y / h) * 4 * sc;

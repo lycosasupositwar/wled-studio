@@ -30,6 +30,7 @@ export class AnimationStudio {
     this.color = '#06b6d4';
     this.mirrorX = false;
     this.mirrorY = false;
+    this.fillShape = false;
     this.onionSkin = true;
     this.undoStack = [];
     this.redoStack = [];
@@ -140,10 +141,45 @@ export class AnimationStudio {
     });
     document.getElementById('anim-mirror-x').addEventListener('change', (e) => { this.mirrorX = e.target.checked; });
     document.getElementById('anim-mirror-y').addEventListener('change', (e) => { this.mirrorY = e.target.checked; });
+    document.getElementById('anim-fill-shape')?.addEventListener('change', (e) => { this.fillShape = e.target.checked; });
     document.getElementById('anim-onion').addEventListener('change', (e) => {
       this.onionSkin = e.target.checked;
       this.renderEditor();
     });
+
+    // Export / Import Animation JSON + Frame Transforms + Push Offline to WLED Flash
+    document.getElementById('btn-anim-export-json')?.addEventListener('click', () => this.exportJSON());
+    const jsonIn = document.getElementById('anim-import-json');
+    document.getElementById('btn-anim-import-json')?.addEventListener('click', () => jsonIn?.click());
+    jsonIn?.addEventListener('change', (e) => {
+      if (e.target.files[0]) { this.importJSON(e.target.files[0]); jsonIn.value = ''; }
+    });
+    document.getElementById('btn-frame-rot90')?.addEventListener('click', () => {
+      this._pushUndo();
+      this.frames[this.currentFrame] = this._rotate90(this.frames[this.currentFrame]);
+      this.renderEditor(); this.renderTimeline();
+    });
+    document.getElementById('btn-frame-fliph')?.addEventListener('click', () => {
+      this._pushUndo();
+      const src = this.frames[this.currentFrame];
+      const out = this._emptyFrame();
+      for (let y = 0; y < this.height; y++) {
+        for (let x = 0; x < this.width; x++) {
+          const s = (y * this.width + x) * 3;
+          const d = (y * this.width + (this.width - 1 - x)) * 3;
+          out[d] = src[s]; out[d + 1] = src[s + 1]; out[d + 2] = src[s + 2];
+        }
+      }
+      this.frames[this.currentFrame] = out;
+      this.renderEditor(); this.renderTimeline();
+    });
+    document.getElementById('btn-frame-invert')?.addEventListener('click', () => {
+      this._pushUndo();
+      const buf = this.frames[this.currentFrame];
+      for (let i = 0; i < buf.length; i++) buf[i] = 255 - buf[i];
+      this.renderEditor(); this.renderTimeline();
+    });
+    document.getElementById('btn-anim-push-wled')?.addEventListener('click', () => this.pushOfflineToWLED());
 
     // Undo / Redo / Clear / Fill BG
     document.getElementById('btn-anim-undo').addEventListener('click', () => this.undo());
@@ -428,6 +464,12 @@ export class AnimationStudio {
   _drawRect(buf, x0, y0, x1, y1, rgb) {
     const minX = Math.min(x0, x1), maxX = Math.max(x0, x1);
     const minY = Math.min(y0, y1), maxY = Math.max(y0, y1);
+    if (this.fillShape) {
+      for (let y = minY; y <= maxY; y++) {
+        for (let x = minX; x <= maxX; x++) this._setPixelSym(buf, x, y, rgb);
+      }
+      return;
+    }
     for (let x = minX; x <= maxX; x++) {
       this._setPixelSym(buf, x, minY, rgb);
       this._setPixelSym(buf, x, maxY, rgb);
@@ -440,6 +482,14 @@ export class AnimationStudio {
 
   _drawCircle(buf, x0, y0, x1, y1, rgb) {
     const r = Math.round(Math.hypot(x1 - x0, y1 - y0));
+    if (this.fillShape) {
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (dx * dx + dy * dy <= r * r) this._setPixelSym(buf, x0 + dx, y0 + dy, rgb);
+        }
+      }
+      return;
+    }
     const steps = Math.max(12, r * 8);
     for (let i = 0; i < steps; i++) {
       const a = (i / steps) * Math.PI * 2;
@@ -960,6 +1010,7 @@ export class AnimationStudio {
         <div class="device-actions">
           <button class="btn btn-primary btn-sm" data-lib-act="play-server" data-id="${escapeHTML(a.id)}" title="Tourne sur la cible sélectionnée (même navigateur fermé)">▶ Autonome</button>
           <button class="btn btn-soft btn-sm" data-lib-act="relay" data-id="${escapeHTML(a.id)}" title="Fait traverser l'animation de panneau en panneau">🌉 Traversée</button>
+          <button class="btn btn-soft btn-sm" data-lib-act="webhook" data-id="${escapeHTML(a.id)}" title="Copier l'URL Webhook (NFC / Siri / Stream Deck)">🔗</button>
           <button class="btn btn-soft btn-sm" data-lib-act="edit" data-id="${escapeHTML(a.id)}">Éditer</button>
           <button class="btn btn-danger btn-sm" data-lib-act="delete" data-id="${escapeHTML(a.id)}">✕</button>
         </div>
@@ -1003,6 +1054,10 @@ export class AnimationStudio {
         body: JSON.stringify({ gap: 2, speed: 1.0 }),
       });
       this.app.toast(`🌉 Traversée multi-matrices lancée pour "${anim.name}" !`, 'ok');
+    } else if (libAct === 'webhook') {
+      const url = `${location.origin}/api/animation/play/${encodeURIComponent(id)}`;
+      navigator.clipboard?.writeText(`curl -X POST "${url}"`).catch(() => {});
+      this.app.toast(`Webhook copié : POST ${url}`, 'ok');
     } else if (libAct === 'edit') {
       this.currentId = anim.id;
       document.getElementById('anim-name').value = anim.name;
@@ -1083,6 +1138,7 @@ export class AnimationStudio {
       this.renderRelaySteps();
     });
     document.getElementById('btn-relay-demo')?.addEventListener('click', () => this.createAndRunAdventurerDemo());
+    document.getElementById('btn-relay-save')?.addEventListener('click', () => this.saveStoryboard());
     document.getElementById('btn-relay-run')?.addEventListener('click', async () => {
       const animId = document.getElementById('relay-anim-select').value;
       if (!animId) return this.app.toast('Sauvegardez d’abord une animation dans la bibliothèque', 'err');
@@ -1123,6 +1179,102 @@ export class AnimationStudio {
         : `<option value="">(Aucun panneau)</option>`;
     }
     this.renderRelaySteps();
+    this.renderSavedStoryboards();
+  }
+
+  async saveStoryboard() {
+    if (this.relaySteps.length === 0) return this.app.toast('Ajoutez au moins une étape avant de sauvegarder', 'err');
+    const name = document.getElementById('relay-sb-name')?.value.trim() || 'Mon Storyboard';
+    const animationId = document.getElementById('relay-anim-select')?.value || '';
+    const speed = (Number(document.getElementById('relay-speed')?.value) || 100) / 100;
+    const resp = await fetch('api/storyboards', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, animationId, speed, steps: this.relaySteps }),
+    });
+    if (resp.ok) {
+      await this.app.loadConfig();
+      this.renderSavedStoryboards();
+      this.app.toast(`Storyboard "${name}" sauvegardé (disponible dans Home Assistant) !`, 'ok');
+    }
+  }
+
+  renderSavedStoryboards() {
+    const el = document.getElementById('saved-storyboards-list');
+    if (!el) return;
+    const list = this.app.config?.storyboards || [];
+    if (list.length === 0) {
+      el.innerHTML = `<div class="muted-sm">Aucun storyboard sauvegardé.</div>`;
+      return;
+    }
+    el.innerHTML = list.map((sb) => `
+      <div class="pl-row">
+        <div><strong>🌉 ${escapeHTML(sb.name)}</strong> <span class="badge">${sb.steps.length} étape(s)</span></div>
+        <div class="row-gap">
+          <button class="btn btn-server btn-sm" data-sb-play="${escapeHTML(sb.id)}">▶ Lancer</button>
+          <button class="btn btn-soft btn-sm" data-sb-hook="${escapeHTML(sb.id)}" title="Copier Webhook NFC / Siri">🔗</button>
+          <button class="btn btn-danger btn-sm" data-sb-del="${escapeHTML(sb.id)}">✕</button>
+        </div>
+      </div>
+    `).join('');
+    el.querySelectorAll('[data-sb-hook]').forEach((b) => b.addEventListener('click', () => {
+      const url = `${location.origin}/api/storyboard/play/${encodeURIComponent(b.dataset.sbHook)}`;
+      navigator.clipboard?.writeText(`curl -X POST "${url}"`).catch(() => {});
+      this.app.toast(`Webhook Storyboard copié : POST ${url}`, 'ok');
+    }));
+    el.querySelectorAll('[data-sb-play]').forEach((b) => b.addEventListener('click', async () => {
+      this.app.stopStream();
+      await fetch(`api/storyboard/play/${encodeURIComponent(b.dataset.sbPlay)}`, { method: 'POST' });
+      this.app.serverRunning = true;
+      this.app._updateStreamButton();
+      this.app.toast('🌉 Storyboard lancé sur le serveur !', 'ok');
+    }));
+    el.querySelectorAll('[data-sb-del]').forEach((b) => b.addEventListener('click', async () => {
+      await fetch(`api/storyboards/${encodeURIComponent(b.dataset.sbDel)}`, { method: 'DELETE' });
+      await this.app.loadConfig();
+      this.renderSavedStoryboards();
+    }));
+  }
+
+  exportJSON() {
+    const name = document.getElementById('anim-name').value.trim() || 'animation';
+    const data = {
+      name,
+      width: this.width,
+      height: this.height,
+      fps: this.fps,
+      frames: this.frames.map((f) => uint8ToBase64(f)),
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${name.replace(/\s+/g, '_')}.wledanim.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    this.app.toast('Animation exportée en JSON !', 'ok');
+  }
+
+  async importJSON(file) {
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (!parsed.frames || !Array.isArray(parsed.frames) || !parsed.width || !parsed.height) throw new Error();
+      this.width = parsed.width;
+      this.height = parsed.height;
+      this.liveCanvas.width = parsed.width;
+      this.liveCanvas.height = parsed.height;
+      this.fps = parsed.fps || 10;
+      this.frames = parsed.frames.map((b64) => base64ToUint8(b64));
+      this.currentFrame = 0;
+      this.currentId = '';
+      document.getElementById('anim-name').value = parsed.name || 'Import';
+      document.getElementById('anim-fps').value = this.fps;
+      document.getElementById('val-anim-fps').textContent = `${this.fps} FPS`;
+      this.renderEditor();
+      this.renderTimeline();
+      this.app.toast(`Animation JSON "${parsed.name}" importée (${this.frames.length} frames) !`, 'ok');
+    } catch {
+      this.app.toast('Fichier JSON d’animation invalide', 'err');
+    }
   }
 
   renderRelaySteps() {
@@ -1228,6 +1380,57 @@ export class AnimationStudio {
         this.app._updateStreamButton();
         this.app.toast('🧙‍♂️ Storyboard "L’Aventurier" lancé sur vos panneaux !', 'ok');
       }
+    }
+  }
+
+  async pushOfflineToWLED() {
+    const devs = this.app.config?.devices || [];
+    const dev = devs.find((d) => d.id === this.app.targetDevice) || devs.find((d) => d.enabled && d.host) || devs[0];
+    if (!dev || !dev.host) {
+      return this.app.toast('Configurez d’abord un contrôleur WLED avec une IP', 'err');
+    }
+    const name = (document.getElementById('anim-name').value.trim() || 'wled_art').replace(/[^a-zA-Z0-9_-]/g, '_');
+
+    if (this.frames.length <= 1) {
+      // Push single Pixel Art frame as a native offline WLED Preset (works 100% standalone on ESP32!)
+      const frame = this.frames[0];
+      const pixels = [];
+      for (let i = 0; i < frame.length; i += 3) {
+        pixels.push(
+          frame[i].toString(16).padStart(2, '0') +
+          frame[i + 1].toString(16).padStart(2, '0') +
+          frame[i + 2].toString(16).padStart(2, '0')
+        );
+      }
+      const resp = await fetch(`api/wled/preset/save?host=${encodeURIComponent(dev.host)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slot: 1, name, pixels }),
+      });
+      if (resp.ok) {
+        this.app.toast(`📤 Image enregistrée dans la mémoire flash de ${dev.name} (Preset #1 hors-ligne) !`, 'ok');
+      } else {
+        this.app.toast(`Impossible d’écrire dans ${dev.host}`, 'err');
+      }
+      return;
+    }
+
+    // Multi-frame animation -> encode as GIF and upload directly to WLED LittleFS (/upload)
+    const enc = new MiniGIFEncoder(this.width, this.height, Math.round(100 / Math.max(1, this.fps)));
+    const pkt = new Uint8Array(4 + this.width * this.height * 3);
+    for (const f of this.frames) {
+      pkt.set(f, 4);
+      enc.addFrameFromPacket(pkt);
+    }
+    const blob = enc.finish();
+    const resp = await fetch(`api/wled/upload?host=${encodeURIComponent(dev.host)}&filename=${encodeURIComponent(name + '.gif')}`, {
+      method: 'POST',
+      body: blob,
+    });
+    if (resp.ok) {
+      this.app.toast(`📤 GIF "${name}.gif" envoyé dans la mémoire flash de ${dev.name} (hors-ligne) !`, 'ok');
+    } else {
+      this.app.toast(`Upload GIF refusé par ${dev.host} (vérifiez l'espace flash LittleFS)`, 'err');
     }
   }
 

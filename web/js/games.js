@@ -34,6 +34,8 @@ export class ArcadeManager {
     this.snake = null;
     this.tetris = null;
     this.invaders = null;
+    this.pong = null;
+    this.breakout = null;
 
     this._bindEvents();
   }
@@ -95,6 +97,8 @@ export class ArcadeManager {
 
     if (name === 'snake') this._initSnake();
     else if (name === 'tetris') this._initTetris();
+    else if (name === 'pong') this._initPong();
+    else if (name === 'breakout') this._initBreakout();
     else this._initInvaders();
 
     // Automatically switch stream source to Arcade & start streaming!
@@ -121,6 +125,12 @@ export class ArcadeManager {
       else if (dir === 'right') this._tetrisMove(1, 0);
       else if (dir === 'down') this._tetrisMove(0, 1);
       else if (dir === 'up' || dir === 'action') this._tetrisRotate();
+    } else if (this.game === 'pong' && this.pong) {
+      if (dir === 'up' || dir === 'left') this.pong.p1 = Math.max(0, this.pong.p1 - 1);
+      else if (dir === 'down' || dir === 'right') this.pong.p1 = Math.min(this.h - this.pong.padH, this.pong.p1 + 1);
+    } else if (this.game === 'breakout' && this.breakout) {
+      if (dir === 'left') this.breakout.padX = Math.max(0, this.breakout.padX - 2);
+      else if (dir === 'right') this.breakout.padX = Math.min(this.w - this.breakout.padW, this.breakout.padX + 2);
     } else if (this.game === 'invaders') {
       if (dir === 'left') this.invaders.shipX = Math.max(1, this.invaders.shipX - 1);
       else if (dir === 'right') this.invaders.shipX = Math.min(this.w - 2, this.invaders.shipX + 1);
@@ -147,6 +157,16 @@ export class ArcadeManager {
         if (now - this.lastTick >= speedMs) {
           this.lastTick = now;
           this._tickTetris();
+        }
+      } else if (this.game === 'pong') {
+        if (now - this.lastTick >= 85) {
+          this.lastTick = now;
+          this._tickPong();
+        }
+      } else if (this.game === 'breakout') {
+        if (now - this.lastTick >= 90) {
+          this.lastTick = now;
+          this._tickBreakout();
         }
       } else if (this.game === 'invaders') {
         if (now - this.lastTick >= 95) {
@@ -374,6 +394,101 @@ export class ArcadeManager {
     }
   }
 
+  /* ==================== 4. PONG (Player vs AI) ==================== */
+  _initPong() {
+    const padH = Math.max(3, Math.floor(this.h * 0.25));
+    this.pong = {
+      padH,
+      p1: Math.floor((this.h - padH) / 2),
+      ai: Math.floor((this.h - padH) / 2),
+      bx: Math.floor(this.w / 2),
+      by: Math.floor(this.h / 2),
+      vx: 1,
+      vy: 1,
+    };
+  }
+
+  _tickPong() {
+    const p = this.pong;
+    p.bx += p.vx;
+    p.by += p.vy;
+    if (p.by <= 0 || p.by >= this.h - 1) p.vy *= -1;
+    p.by = Math.max(0, Math.min(this.h - 1, p.by));
+
+    const aiMid = p.ai + Math.floor(p.padH / 2);
+    if (p.by < aiMid && p.ai > 0) p.ai--;
+    else if (p.by > aiMid && p.ai < this.h - p.padH) p.ai++;
+
+    if (p.bx <= 1 && p.by >= p.p1 && p.by < p.p1 + p.padH) {
+      p.vx = 1;
+      this.score += 10;
+      this._updateScoreUI();
+    } else if (p.bx >= this.w - 2 && p.by >= p.ai && p.by < p.ai + p.padH) {
+      p.vx = -1;
+    } else if (p.bx < 0) {
+      this.gameOver = true;
+      this._updateScoreUI();
+    } else if (p.bx >= this.w) {
+      this.score += 50;
+      this._updateScoreUI();
+      p.bx = Math.floor(this.w / 2);
+      p.by = Math.floor(this.h / 2);
+      p.vx = -1;
+    }
+  }
+
+  /* ==================== 5. BREAKOUT (Casse-Briques) ==================== */
+  _initBreakout() {
+    const padW = Math.max(3, Math.floor(this.w * 0.28));
+    const bricks = [];
+    const rows = Math.max(2, Math.min(4, Math.floor(this.h * 0.25)));
+    const cols = ['#ef4444', '#f97316', '#facc15', '#22c55e'];
+    for (let y = 1; y <= rows; y++) {
+      for (let x = 0; x < this.w; x++) {
+        bricks.push({ x, y, color: cols[(y - 1) % cols.length] });
+      }
+    }
+    this.breakout = {
+      padW,
+      padX: Math.floor((this.w - padW) / 2),
+      bx: Math.floor(this.w / 2),
+      by: this.h - 3,
+      vx: 1,
+      vy: -1,
+      bricks,
+    };
+  }
+
+  _tickBreakout() {
+    const b = this.breakout;
+    b.bx += b.vx;
+    b.by += b.vy;
+    if (b.bx <= 0 || b.bx >= this.w - 1) {
+      b.vx *= -1;
+      b.bx = Math.max(0, Math.min(this.w - 1, b.bx));
+    }
+    if (b.by <= 0) {
+      b.vy = 1;
+      b.by = 0;
+    }
+    const hitIdx = b.bricks.findIndex((br) => br.x === b.bx && br.y === b.by);
+    if (hitIdx >= 0) {
+      b.bricks.splice(hitIdx, 1);
+      b.vy *= -1;
+      this.score += 20;
+      this._updateScoreUI();
+      if (b.bricks.length === 0) this._initBreakout();
+    }
+    if (b.by >= this.h - 2 && b.bx >= b.padX && b.bx < b.padX + b.padW && b.vy > 0) {
+      b.vy = -1;
+      if (b.bx === b.padX) b.vx = -1;
+      else if (b.bx === b.padX + b.padW - 1) b.vx = 1;
+    } else if (b.by >= this.h) {
+      this.gameOver = true;
+      this._updateScoreUI();
+    }
+  }
+
   /* ==================== RENDER ==================== */
   _render() {
     const ctx = this.liveCtx;
@@ -413,6 +528,23 @@ export class ArcadeManager {
           });
         });
       }
+    } else if (this.game === 'pong' && this.pong) {
+      const p = this.pong;
+      ctx.fillStyle = '#1e293b';
+      for (let y = 0; y < this.h; y += 2) ctx.fillRect(Math.floor(this.w / 2), y, 1, 1);
+      ctx.fillStyle = '#22d3ee';
+      ctx.fillRect(0, p.p1, 1, p.padH);
+      ctx.fillStyle = '#ec4899';
+      ctx.fillRect(this.w - 1, p.ai, 1, p.padH);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(p.bx, p.by, 1, 1);
+    } else if (this.game === 'breakout' && this.breakout) {
+      const b = this.breakout;
+      b.bricks.forEach((br) => { ctx.fillStyle = br.color; ctx.fillRect(br.x, br.y, 1, 1); });
+      ctx.fillStyle = '#22d3ee';
+      ctx.fillRect(b.padX, this.h - 1, b.padW, 1);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(b.bx, b.by, 1, 1);
     } else if (this.game === 'invaders' && this.invaders) {
       const inv = this.invaders;
       inv.enemies.forEach((e) => {

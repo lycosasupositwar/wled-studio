@@ -131,6 +131,10 @@ class WLEDStudioApp {
           infoEl.textContent = `☀️ Lever : ${ad.sunrise} • 🌙 Coucher : ${ad.sunset} (Open-Meteo)`;
         }
       }
+
+      // Sync Multi-Panel Scenes UI & MQTT status
+      this._renderScenesUI();
+      this._loadMQTTStatus();
     } catch {
       this.toast('Connexion au serveur WLED Studio impossible', 'err');
     }
@@ -707,6 +711,112 @@ class WLEDStudioApp {
       }
     });
 
+    // Tap Tempo / BPM sync for effects
+    this._tapTimes = [];
+    document.getElementById('btn-tap-tempo')?.addEventListener('click', () => {
+      const now = performance.now();
+      if (this._tapTimes.length > 0 && now - this._tapTimes[this._tapTimes.length - 1] > 2500) {
+        this._tapTimes = [];
+      }
+      this._tapTimes.push(now);
+      if (this._tapTimes.length > 6) this._tapTimes.shift();
+      if (this._tapTimes.length >= 2) {
+        let sum = 0;
+        for (let i = 1; i < this._tapTimes.length; i++) sum += this._tapTimes[i] - this._tapTimes[i - 1];
+        const bpm = Math.max(40, Math.min(240, Math.round(60000 / (sum / (this._tapTimes.length - 1)))));
+        const speedPct = Math.max(20, Math.min(300, Math.round((bpm / 120) * 100)));
+        const speedEl = document.getElementById('fx-speed');
+        if (speedEl) {
+          speedEl.value = speedPct;
+          document.getElementById('val-fx-speed').textContent = `${(speedPct / 100).toFixed(1)}×`;
+        }
+        const bpmBadge = document.getElementById('val-tap-bpm');
+        if (bpmBadge) bpmBadge.textContent = `${bpm} BPM`;
+        if (this.serverRunning && this.activeServerEffect) {
+          this.startServerEffect(this.activeServerEffect);
+        }
+      }
+    });
+
+    // Sparkline Chart & Now Playing
+    document.getElementById('btn-start-sparkline')?.addEventListener('click', async () => {
+      this.stopStream();
+      const label = document.getElementById('spark-label')?.value.trim() || 'DATA';
+      const raw = document.getElementById('spark-values')?.value || '';
+      const values = raw.split(/[,;\s]+/).map(Number).filter((n) => !Number.isNaN(n));
+      const color = document.getElementById('spark-color')?.value || '#34d399';
+      await fetch('api/sparkline', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ label, values, color, target: this.targetDevice || 'all' }),
+      });
+      this.serverRunning = true;
+      this._updateStreamButton();
+      this.toast(`📈 Graphique Sparkline "${label}" affiché !`, 'ok');
+    });
+
+    document.getElementById('btn-start-nowplaying')?.addEventListener('click', async () => {
+      this.stopStream();
+      const artist = document.getElementById('np-artist')?.value.trim() || '';
+      const title = document.getElementById('np-title')?.value.trim() || 'Music';
+      const imageUrl = document.getElementById('np-image')?.value.trim() || '';
+      await fetch('api/nowplaying', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ artist, title, imageUrl, target: this.targetDevice || 'all' }),
+      });
+      this.serverRunning = true;
+      this._updateStreamButton();
+      this.toast(`🎵 Now Playing "${artist ? artist + ' - ' : ''}${title}" lancé !`, 'ok');
+    });
+
+    // Multi-Panel Scenes Builder
+    this._sceneDraft = [];
+    document.getElementById('btn-scene-add-item')?.addEventListener('click', () => {
+      const devId = document.getElementById('scene-item-dev')?.value;
+      const rawMode = document.getElementById('scene-item-mode')?.value || 'effect:fire';
+      if (!devId) return this.toast('Ajoutez d’abord un panneau WLED', 'err');
+      const [mode, value] = rawMode.split(':');
+      this._sceneDraft = this._sceneDraft.filter((x) => x.deviceId !== devId);
+      this._sceneDraft.push({ deviceId: devId, mode, value: value || '' });
+      this._renderSceneDraft();
+    });
+    document.getElementById('btn-scene-save')?.addEventListener('click', async () => {
+      if (this._sceneDraft.length === 0) return this.toast('Associez au moins un panneau avant de sauvegarder', 'err');
+      const name = document.getElementById('scene-name')?.value.trim() || 'Ma Scène';
+      const resp = await fetch('api/scenes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, items: this._sceneDraft }),
+      });
+      if (resp.ok) {
+        this._sceneDraft = [];
+        await this.loadConfig();
+        this._renderSceneDraft();
+        this.toast(`🎭 Scène "${name}" sauvegardée !`, 'ok');
+      }
+    });
+
+    // Native MQTT Bridge Settings
+    document.getElementById('btn-save-mqtt')?.addEventListener('click', async () => {
+      const payload = {
+        enabled: Boolean(document.getElementById('mqtt-enabled')?.checked),
+        broker: document.getElementById('mqtt-broker')?.value.trim() || '',
+        topicPrefix: document.getElementById('mqtt-prefix')?.value.trim() || 'wled-studio',
+        username: document.getElementById('mqtt-user')?.value.trim() || '',
+        password: document.getElementById('mqtt-pass')?.value || '',
+      };
+      const resp = await fetch('api/mqtt', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (resp.ok) {
+        this.toast(`📡 Configuration MQTT ${payload.enabled ? 'activée' : 'enregistrée'} !`, 'ok');
+        setTimeout(() => this._loadMQTTStatus(), 1200);
+      }
+    });
+
     // Full Backup / Restore (Config + Pixel Art Animations)
     document.getElementById('btn-export-config').addEventListener('click', async () => {
       try {
@@ -985,6 +1095,81 @@ class WLEDStudioApp {
       deferredPrompt = null;
       installBtn.classList.add('hidden');
     });
+  }
+
+  _renderSceneDraft() {
+    const el = document.getElementById('scene-draft-pills');
+    if (!el) return;
+    const devs = this.config?.devices || [];
+    el.innerHTML = (this._sceneDraft || []).map((it) => {
+      const d = devs.find((x) => x.id === it.deviceId);
+      return `<span class="badge">${d ? d.name : it.deviceId}: ${it.value || it.mode}</span>`;
+    }).join('');
+  }
+
+  _renderScenesUI() {
+    const devSel = document.getElementById('scene-item-dev');
+    if (devSel) {
+      const devs = this.config?.devices || [];
+      devSel.innerHTML = devs.length
+        ? devs.map((d) => `<option value="${d.id}">${d.name}</option>`).join('')
+        : `<option value="">(Aucun panneau)</option>`;
+    }
+    const listEl = document.getElementById('scenes-list');
+    if (!listEl) return;
+    const scenes = this.config?.scenes || [];
+    if (scenes.length === 0) {
+      listEl.innerHTML = `<div class="muted-sm">Aucune scène enregistrée.</div>`;
+      return;
+    }
+    listEl.innerHTML = scenes.map((sc) => `
+      <div class="pl-row">
+        <div><strong>🎭 ${sc.name}</strong> <span class="badge">${(sc.items || []).length} panneau(x)</span></div>
+        <div class="row-gap">
+          <button class="btn btn-server btn-sm" data-sc-play="${sc.id}">▶ Lancer</button>
+          <button class="btn btn-soft btn-sm" data-sc-hook="${sc.id}" title="Copier Webhook">🔗</button>
+          <button class="btn btn-danger btn-sm" data-sc-del="${sc.id}">✕</button>
+        </div>
+      </div>
+    `).join('');
+    listEl.querySelectorAll('[data-sc-play]').forEach((b) => b.addEventListener('click', async () => {
+      this.stopStream();
+      await fetch(`api/scene/play/${encodeURIComponent(b.dataset.scPlay)}`, { method: 'POST' });
+      this.serverRunning = true;
+      this._updateStreamButton();
+      this.toast('🎭 Scène multi-panneaux lancée !', 'ok');
+    }));
+    listEl.querySelectorAll('[data-sc-hook]').forEach((b) => b.addEventListener('click', () => {
+      const url = `${location.origin}/api/scene/play/${encodeURIComponent(b.dataset.scHook)}`;
+      navigator.clipboard?.writeText(`curl -X POST "${url}"`).catch(() => {});
+      this.toast(`Webhook Scène copié : POST ${url}`, 'ok');
+    }));
+    listEl.querySelectorAll('[data-sc-del]').forEach((b) => b.addEventListener('click', async () => {
+      await fetch(`api/scenes/${encodeURIComponent(b.dataset.scDel)}`, { method: 'DELETE' });
+      await this.loadConfig();
+    }));
+  }
+
+  async _loadMQTTStatus() {
+    try {
+      const resp = await fetch('api/mqtt');
+      if (!resp.ok) return;
+      const st = await resp.json();
+      const en = document.getElementById('mqtt-enabled');
+      if (en) en.checked = Boolean(st.enabled);
+      const br = document.getElementById('mqtt-broker');
+      if (br && st.broker) br.value = st.broker;
+      const pr = document.getElementById('mqtt-prefix');
+      if (pr && st.topicPrefix) pr.value = st.topicPrefix;
+      const us = document.getElementById('mqtt-user');
+      if (us && st.username) us.value = st.username;
+      const line = document.getElementById('mqtt-status-line');
+      if (line && st.enabled) {
+        line.innerHTML = st.connected
+          ? `<span style="color:#22c55e;">● Connecté à ${st.broker}</span> (<code>${st.topicPrefix}/#</code>)`
+          : `<span style="color:#f59e0b;">● Déconnecté</span> ${st.lastError ? `(${st.lastError})` : ''}`;
+      }
+    } catch {}
   }
 
   toast(msg, kind = '') {

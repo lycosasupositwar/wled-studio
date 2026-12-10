@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 
 	"wledsync/internal/config"
 	"wledsync/internal/engine"
+	"wledsync/internal/mqtt"
 	"wledsync/internal/protocol"
 	"wledsync/internal/wled"
 )
@@ -24,11 +26,17 @@ type Server struct {
 	manager    *engine.Manager
 	wledClient *wled.Client
 	audioSync  *wled.AudioSyncReceiver
+	mqttClient *mqtt.Client
 	webFS      fs.FS
 	port       string
 	httpsPort  string
 	version    string
 	mux        *http.ServeMux
+}
+
+// SetMQTTClient attaches the optional native MQTT 3.1.1 client for status & live reload.
+func (s *Server) SetMQTTClient(mc *mqtt.Client) {
+	s.mqttClient = mc
 }
 
 // New constructs the HTTP server handler.
@@ -101,14 +109,21 @@ func (s *Server) registerRoutes() {
 	// Server-side headless effects, Pixel Art animations, Clock/Weather, Notify, Playlist & Schedules
 	s.mux.HandleFunc("/api/effect/start", s.handleEffectStart)
 	s.mux.HandleFunc("/api/effect/stop", s.handleEffectStop)
+	s.mux.HandleFunc("/api/effect/capture", s.handleEffectCapture)
 	s.mux.HandleFunc("/api/clock/start", s.handleClockStart)
 	s.mux.HandleFunc("/api/weather", s.handleWeather)
 	s.mux.HandleFunc("/api/notify", s.handleNotify)
 	s.mux.HandleFunc("/api/widget", s.handleWidget)
+	s.mux.HandleFunc("/api/sparkline", s.handleSparkline)
+	s.mux.HandleFunc("/api/nowplaying", s.handleNowPlaying)
 	s.mux.HandleFunc("/api/countdown", s.handleCountdown)
 	s.mux.HandleFunc("/api/pomodoro/start", s.handlePomodoroStart)
 	s.mux.HandleFunc("/api/aqi/start", s.handleAQIStart)
 	s.mux.HandleFunc("/api/sunrise/start", s.handleSunriseStart)
+	s.mux.HandleFunc("/api/scenes", s.handleScenes)
+	s.mux.HandleFunc("/api/scenes/", s.handleSceneByID)
+	s.mux.HandleFunc("/api/scene/play/", s.handleScenePlay)
+	s.mux.HandleFunc("/api/mqtt", s.handleMQTT)
 	s.mux.HandleFunc("/api/playlist", s.handlePlaylist)
 	s.mux.HandleFunc("/api/playlist/start", s.handlePlaylistStart)
 	s.mux.HandleFunc("/api/playlist/stop", s.handlePlaylistStop)
@@ -1057,6 +1072,177 @@ func (s *Server) handleSunriseStart(w http.ResponseWriter, r *http.Request) {
 	target := r.URL.Query().Get("target")
 	s.manager.TargetForStart(target).StartSunrise(body.DurationMin)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleEffectCapture(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		Effect string         `json:"effect"`
+		Width  int            `json:"width"`
+		Height int            `json:"height"`
+		Count  int            `json:"count"`
+		Params map[string]any `json:"params"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Effect == "" {
+		writeError(w, http.StatusBadRequest, "missing effect")
+		return
+	}
+	frames := engine.CaptureEffectFrames(body.Effect, body.Width, body.Height, body.Count, body.Params)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"effect": body.Effect,
+		"width":  body.Width,
+		"height": body.Height,
+		"frames": frames,
+	})
+}
+
+func (s *Server) handleSparkline(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		Label  string    `json:"label"`
+		Values []float64 `json:"values"`
+		Color  string    `json:"color"`
+		Target string    `json:"target"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	s.manager.TargetForStart(target).StartSparkline(body.Label, body.Values, body.Color)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleNowPlaying(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		Title    string `json:"title"`
+		Artist   string `json:"artist"`
+		ImageURL string `json:"imageUrl"`
+		Target   string `json:"target"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	s.manager.TargetForStart(target).StartNowPlaying(body.Title, body.Artist, body.ImageURL)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleScenes(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		writeJSON(w, http.StatusOK, s.store.Get().Scenes)
+	case http.MethodPost:
+		var sc config.Scene
+		if err := json.NewDecoder(r.Body).Decode(&sc); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if sc.ID == "" {
+			sc.ID = fmt.Sprintf("scene-%d", time.Now().UnixMilli())
+		}
+		if sc.Name == "" {
+			sc.Name = "Ma Scène"
+		}
+		if err := s.store.UpsertScene(sc); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, sc)
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
+}
+
+func (s *Server) handleSceneByID(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimPrefix(r.URL.Path, "/api/scenes/")
+	if id == "" {
+		writeError(w, http.StatusBadRequest, "missing scene id")
+		return
+	}
+	if r.Method == http.MethodDelete {
+		if err := s.store.DeleteScene(id); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+		return
+	}
+	writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+}
+
+func (s *Server) handleScenePlay(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	id := strings.TrimPrefix(r.URL.Path, "/api/scene/play/")
+	for _, sc := range s.store.Get().Scenes {
+		if sc.ID == id {
+			s.manager.StartScene(sc, s.animStore)
+			writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+			return
+		}
+	}
+	writeError(w, http.StatusNotFound, "scene not found")
+}
+
+func (s *Server) handleMQTT(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		cfg := s.store.Get().MQTT
+		out := map[string]any{
+			"enabled":     cfg.Enabled,
+			"broker":      cfg.Broker,
+			"username":    cfg.Username,
+			"topicPrefix": cfg.TopicPrefix,
+			"connected":   false,
+			"lastError":   "",
+		}
+		if s.mqttClient != nil {
+			st := s.mqttClient.Status()
+			out["connected"] = st["connected"]
+			out["lastError"] = st["lastError"]
+		}
+		writeJSON(w, http.StatusOK, out)
+	case http.MethodPut, http.MethodPost:
+		var m config.MQTTConfig
+		if err := json.NewDecoder(r.Body).Decode(&m); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		// Keep existing password if left blank on update
+		if m.Password == "" {
+			m.Password = s.store.Get().MQTT.Password
+		}
+		if err := s.store.UpdateMQTT(m); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if s.mqttClient != nil {
+			s.mqttClient.Reload()
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
 }
 
 func (s *Server) handleWLEDUpload(w http.ResponseWriter, r *http.Request) {

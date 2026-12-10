@@ -210,6 +210,7 @@ const PHRASES = {
   '🕒 Horloge & Météo Autonome': ['🕒 Autonomous Clock & Weather', '🕒 Autonome Uhr & Wetter', '🕒 Reloj y Clima Autónomo'],
   "Affiche l'heure + météo Open-Meteo (gratuit, sans clé API) même navigateur fermé.": ['Displays time + Open-Meteo weather (free, no API key) even with browser closed.', 'Zeigt Uhrzeit + Open-Meteo Wetter (kostenlos, ohne API-Key) auch ohne Browser.', 'Muestra hora + clima Open-Meteo (gratis, sin API key) incluso con el navegador cerrado.'],
   '▶ Lancer': ['▶ Start', '▶ Starten', '▶ Iniciar'],
+  '▶ Autonome': ['▶ Autonomous', '▶ Autonom', '▶ Autónomo'],
   'Ville': ['City', 'Stadt', 'Ciudad'],
   'Couleur Horloge': ['Clock Color', 'Uhrfarbe', 'Color del Reloj'],
   'Enregistrer position': ['Save Location', 'Standort speichern', 'Guardar ubicación'],
@@ -347,6 +348,151 @@ const PHRASES = {
   'Serpentin (Zigzag)': ['Serpentine (Zigzag)', 'Serpentine (Zickzack)', 'Serpentín (Zigzag)'],
   'Annuler': ['Cancel', 'Abbrechen', 'Cancelar'],
   'Enregistrer': ['Save', 'Speichern', 'Guardar'],
+  'DDP (Recommandé)': ['DDP (Recommended)', 'DDP (Empfohlen)', 'DDP (Recomendado)'],
+  'Horizontal': ['Horizontal', 'Horizontal', 'Horizontal'],
+  'Vertical': ['Vertical', 'Vertikal', 'Vertical'],
+
+  // Ambilight & Studio Live extras
+  '📺 Mode Ambilight': ['📺 Ambilight Mode', '📺 Ambilight-Modus', '📺 Modo Ambilight'],
+  'Normal': ['Normal', 'Normal', 'Normal'],
+  'Ambiance': ['Ambient', 'Ambiente', 'Ambiente'],
+  'Bords TV': ['TV Edges', 'TV-Ränder', 'Bordes TV'],
+  'Lissage Ambilight': ['Ambilight Smoothing', 'Ambilight-Glättung', 'Suavizado Ambilight'],
+  'cliquez pour choisir': ['click to choose', 'zum Auswählen klicken', 'haz clic para elegir'],
+  'pour diffuser même navigateur fermé.': ['to stream even with the browser closed.', 'zum Streamen auch ohne Browser.', 'para transmitir incluso con el navegador cerrado.'],
+  'Glissez-déposez une vidéo, image ou GIF ici': ['Drag & drop a video, image or GIF here', 'Video, Bild oder GIF hierher ziehen', 'Arrastra un vídeo, imagen o GIF aquí'],
+
+  // New Effects, Widgets, Countdown, Pomodoro, AQI, Sunrise, Auto-Dim
+  'Étoiles 3D': ['3D Starfield', '3D-Sternenfeld', 'Estrellas 3D'],
+  'Starfield 3D': ['3D Starfield', '3D-Sternenfeld', 'Estrellas 3D'],
+  'Lampe à Lave': ['Lava Lamp', 'Lavalampe', 'Lámpara de Lava'],
+  'Océan': ['Ocean', 'Ozean', 'Océano'],
+  'Confettis': ['Confetti', 'Konfetti', 'Confeti'],
+  '📊 Widget Capteur / Compteur': ['📊 Sensor / Counter Widget', '📊 Sensor- / Zähler-Widget', '📊 Widget Sensor / Contador'],
+  'Affiche une valeur en direct (solaire, température, compteur HA) sur le serveur.': ['Displays a live value (solar, temperature, HA counter) on the server.', 'Zeigt einen Live-Wert (Solar, Temperatur, HA-Zähler) auf dem Server.', 'Muestra un valor en vivo (solar, temperatura, contador HA) en el servidor.'],
+  '▶ Afficher': ['▶ Display', '▶ Anzeigen', '▶ Mostrar'],
+  'Étiquette': ['Label', 'Beschriftung', 'Etiqueta'],
+  'Valeur': ['Value', 'Wert', 'Valor'],
+  'Couleur': ['Color', 'Farbe', 'Color'],
+  '⏳ Compte à Rebours / Minuteur': ['⏳ Countdown / Timer', '⏳ Countdown / Timer', '⏳ Cuenta Regresiva / Temporizador'],
+  'Minuteur (secondes) ou compte à rebours jusqu\'à une date (Noël, anniversaire...).': ['Timer (seconds) or countdown to a target date (Christmas, birthday...).', 'Timer (Sekunden) oder Countdown bis zu einem Datum (Weihnachten...).', 'Temporizador (segundos) o cuenta regresiva hasta una fecha (Navidad...).'],
+  'Titre': ['Title', 'Titel', 'Título'],
+  'Date cible': ['Target Date', 'Zieldatum', 'Fecha objetivo'],
+  'Ou Secondes': ['Or Seconds', 'Oder Sekunden', 'O Segundos'],
+  '🍅 Pomodoro, 🍃 Qualité Air/UV & 🌅 Aube': ['🍅 Pomodoro, 🍃 Air Quality/UV & 🌅 Sunrise', '🍅 Pomodoro, 🍃 Luftqualität/UV & 🌅 Sonnenaufgang', '🍅 Pomodoro, 🍃 Calidad Aire/UV y 🌅 Amanecer'],
+  'Modes bien-être & environnement 100 % autonomes sur le serveur (Open-Meteo gratuit).': ['100% autonomous wellness & environment modes on the server (free Open-Meteo).', '100 % autonome Wellness- & Umwelt-Modi auf dem Server (kostenloses Open-Meteo).', 'Modos de bienestar y entorno 100 % autónomos en el servidor (Open-Meteo gratis).'],
+  'Focus (min)': ['Focus (min)', 'Fokus (Min)', 'Enfoque (min)'],
+  'Pause (min)': ['Break (min)', 'Pause (Min)', 'Descanso (min)'],
+  'Aube (min)': ['Sunrise (min)', 'Aufgang (Min)', 'Alba (min)'],
+  '🍃 Air (AQI) & UV': ['🍃 Air (AQI) & UV', '🍃 Luft (AQI) & UV', '🍃 Aire (AQI) y UV'],
+  '🌅 Simulation Aube': ['🌅 Sunrise Lamp', '🌅 Sonnenaufgang', '🌅 Simulación Alba'],
+  '🌙 Luminosité Adaptative Jour / Nuit': ['🌙 Adaptive Day / Night Brightness', '🌙 Adaptive Tag-/Nacht-Helligkeit', '🌙 Brillo Adaptativo Día / Noche'],
+  'Adapte la luminosité au lever/coucher du soleil (Open-Meteo).': ['Adjusts brightness to sunrise/sunset automatically (Open-Meteo).', 'Passt die Helligkeit an Sonnenauf-/untergang an (Open-Meteo).', 'Ajusta el brillo al amanecer y atardecer (Open-Meteo).'],
+  'Luminosité Jour (%)': ['Day Brightness (%)', 'Tag-Helligkeit (%)', 'Brillo Día (%)'],
+  'Luminosité Nuit (%)': ['Night Brightness (%)', 'Nacht-Helligkeit (%)', 'Brillo Noche (%)'],
+  'Basé sur votre ville météo ci-dessus': ['Based on your weather city above', 'Basierend auf Ihrer Wetter-Stadt oben', 'Basado en tu ciudad del clima arriba'],
+  'Enregistrer Jour/Nuit': ['Save Day/Night', 'Tag/Nacht speichern', 'Guardar Día/Noche'],
+
+  // Playlist & Scheduler options
+  'Effet (plasma, fire, matrix...)': ['Effect (plasma, fire, matrix...)', 'Effekt (plasma, fire, matrix...)', 'Efecto (plasma, fire, matrix...)'],
+  'Effet (ex: fire)': ['Effect (e.g. fire)', 'Effekt (z.B. fire)', 'Efecto (ej: fire)'],
+  'Texte défilant': ['Scrolling Text', 'Lauftext', 'Texto desplazable'],
+  'Lancer Playlist 24/7': ['Start 24/7 Playlist', '24/7 Playlist starten', 'Iniciar Playlist 24/7'],
+  'Blackout (éteindre)': ['Blackout (turn off)', 'Blackout (ausschalten)', 'Apagar (Blackout)'],
+
+  // Studio Pro tools, Flash WLED, Auto-Anim & Storyboard options
+  '📤 Flasher WLED': ['📤 Flash WLED', '📤 Auf WLED flashen', '📤 Flashear WLED'],
+  'Forme pleine': ['Filled Shape', 'Gefüllte Form', 'Forma rellena'],
+  '🖼️ Import GIF/Img': ['🖼️ Import GIF/Img', '🖼️ GIF/Bild Import', '🖼️ Importar GIF/Img'],
+  '🎨 Décor → Toutes': ['🎨 BG → All Frames', '🎨 Dekor → Alle', '🎨 Fondo → Todos'],
+  '✨ Fondu (Morph)': ['✨ Smooth Morph', '✨ Überblenden', '✨ Fundido (Morph)'],
+  '➡ Défilement Horizontal': ['➡ Horizontal Scroll', '➡ Horizontal scrollen', '➡ Desplazamiento Horizontal'],
+  '⬆ Défilement Vertical': ['⬆ Vertical Scroll', '⬆ Vertikal scrollen', '⬆ Desplazamiento Vertical'],
+  '💓 Pulsation / Respiration': ['💓 Pulse / Breathing', '💓 Pulsieren / Atmen', '💓 Pulsación / Respiración'],
+  '🌈 Cycle Arc-en-Ciel (Couleurs)': ['🌈 Rainbow Color Cycle', '🌈 Regenbogen-Farbzyklus', '🌈 Ciclo Arcoíris (Colores)'],
+  '🏀 Flottement / Rebond': ['🏀 Floating / Bounce', '🏀 Schweben / Hüpfen', '🏀 Flotación / Rebote'],
+  '✨ Scintillement Étoilé': ['✨ Starry Sparkle', '✨ Sternenfunkeln', '✨ Destello Estelar'],
+  '🔄 Rotation 90°': ['🔄 Rotate 90°', '🔄 90° Drehen', '🔄 Rotar 90°'],
+  '⚡ Glitch Néon': ['⚡ Neon Glitch', '⚡ Neon-Glitch', '⚡ Glitch Neón'],
+  'Attribuez une animation ou une plage de frames précise à chaque panneau (ex: Panneau 1 frames #1-12 grimpe la liane → Panneau 2 frames #13-28 court sur le pont → Panneau 3 frames #29-40 !), ou faites glisser librement dans n\'importe quelle direction.': [
+    'Assign an animation or exact frame range to each panel (e.g. Panel 1 frames #1-12 climbs vine → Panel 2 frames #13-28 runs on bridge → Panel 3 frames #29-40!), or glide freely in any direction.',
+    'Weise jedem Panel eine Animation oder Frame-Spanne zu (z.B. Panel 1 #1-12 → Panel 2 #13-28 → Panel 3 #29-40!), oder gleite frei in jede Richtung.',
+    'Asigna una animación o rango de cuadros a cada panel (ej: Panel 1 #1-12 → Panel 2 #13-28 → Panel 3 #29-40), o desliza libremente en cualquier dirección.',
+  ],
+  '🎬 Scène / Frames (sur place)': ['🎬 Scene / Frames (in place)', '🎬 Szene / Frames (vor Ort)', '🎬 Escena / Cuadros (en sitio)'],
+  '→ Glisser Gauche → Droite': ['→ Glide Left → Right', '→ Gleiten Links → Rechts', '→ Deslizar Izq → Der'],
+  '← Glisser Droite → Gauche': ['← Glide Right → Left', '← Gleiten Rechts → Links', '← Deslizar Der → Izq'],
+  '↓ Glisser Haut → Bas': ['↓ Glide Top → Bottom', '↓ Gleiten Oben → Unten', '↓ Deslizar Arriba → Abajo'],
+  '↑ Glisser Bas → Haut': ['↑ Glide Bottom → Top', '↑ Gleiten Unten → Oben', '↑ Deslizar Abajo → Arriba'],
+  '💾 Sauvegarder Storyboard (HA)': ['💾 Save Storyboard (HA)', '💾 Storyboard speichern (HA)', '💾 Guardar Storyboard (HA)'],
+  'Pause / Gap': ['Pause / Gap', 'Pause / Abstand', 'Pausa / Espacio'],
+  'Transparent': ['Transparent', 'Transparent', 'Transparente'],
+  'Bandeau sombre': ['Dark Banner', 'Dunkles Band', 'Banda oscura'],
+  'Fond plein': ['Solid Background', 'Vollfläche', 'Fondo sólido'],
+  'Pixel / Mono': ['Pixel / Mono', 'Pixel / Mono', 'Píxel / Mono'],
+  'Moderne': ['Modern', 'Modern', 'Moderna'],
+  'Classique': ['Classic', 'Klassisch', 'Clásica'],
+  'Message (jetons : {TIME}, {DATE} • retour à la ligne pour multi-lignes)': [
+    'Message (tokens: {TIME}, {DATE} • new line for multi-line)',
+    'Nachricht (Tokens: {TIME}, {DATE} • Zeilenumbruch für mehrzeilig)',
+    'Mensaje (tokens: {TIME}, {DATE} • salto de línea para varias líneas)',
+  ],
+
+  // Arcade, Mosaic 2D & Connect/Backup
+  'Casse-Briques': ['Breakout', 'Breakout', 'Rompeladrillos'],
+  '🧱 Mur Vidéo / Mosaïque 2D (': ['🧱 Video Wall / 2D Mosaic (', '🧱 Videowand / 2D-Mosaik (', '🧱 Muro de Vídeo / Mosaico 2D ('],
+  '▬ Ligne (N×1)': ['▬ Row (N×1)', '▬ Reihe (N×1)', '▬ Fila (N×1)'],
+  '▮ Colonne (1×N)': ['▮ Column (1×N)', '▮ Spalte (1×N)', '▮ Columna (1×N)'],
+  '⊞ Grille 2×2': ['⊞ 2×2 Grid', '⊞ 2×2 Raster', '⊞ Rejilla 2×2'],
+  '↺ Superposer': ['↺ Stack (0,0)', '↺ Stapeln (0,0)', '↺ Superponer'],
+  '💾 Backup Complet (Config + Animations)': ['💾 Full Backup (Config + Animations)', '💾 Voll-Backup (Konfig + Animationen)', '💾 Copia Completa (Config + Animaciones)'],
+  '📥 Restaurer Backup': ['📥 Restore Backup', '📥 Backup wiederherstellen', '📥 Restaurar Copia'],
+  'Serveur :': ['Server:', 'Server:', 'Servidor:'],
+  'Protocoles :': ['Protocols:', 'Protokolle:', 'Protocolos:'],
+  'Sources :': ['Sources:', 'Quellen:', 'Fuentes:'],
+  'Export GIF :': ['GIF Export:', 'GIF-Export:', 'Exportar GIF:'],
+  'Go statique zéro-dépendance (< 10 Mo en micro-Docker': ['Zero-dependency static Go (< 10 MB micro-Docker', 'Abhängigkeitsfreies Go (< 10 MB Micro-Docker', 'Go estático sin dependencias (< 10 MB micro-Docker'],
+  'Capture d\'écran/fenêtre, Vidéos/Images/GIFs, Caméra PC/Mobile, Audio FFT, Effets Serveur Autonomes, Dessin Tactile & Texte': [
+    'Screen/window capture, Videos/Images/GIFs, PC/Mobile Camera, Audio FFT, Autonomous Server Effects, Pixel Art & Text',
+    'Bildschirm/Fenster, Videos/Bilder/GIFs, PC/Handy-Kamera, Audio FFT, Autonome Server-Effekte, Pixel Art & Text',
+    'Captura pantalla/ventana, Vídeos/Imágenes/GIFs, Cámara PC/Móvil, Audio FFT, Efectos Autónomos, Pixel Art y Texto',
+  ],
+  'Enregistrement direct depuis l\'aperçu LED au format de votre matrice': [
+    'Direct recording from LED preview at your matrix resolution',
+    'Direkte Aufnahme aus der LED-Vorschau im Matrix-Format',
+    'Grabación directa desde la vista LED en el formato de tu matriz',
+  ],
+  'Sur iOS : Safari → Partager →': ['On iOS: Safari → Share →', 'Auf iOS: Safari → Teilen →', 'En iOS: Safari → Compartir →'],
+  "Sur l'écran d'accueil": ['Add to Home Screen', 'Zum Home-Bildschirm', 'Añadir a pantalla de inicio'],
+  'Sur Android : Chrome → Menu →': ['On Android: Chrome → Menu →', 'Auf Android: Chrome → Menü →', 'En Android: Chrome → Menú →'],
+  "Installer l'application": ['Install App', 'App installieren', 'Instalar aplicación'],
+  'Nom de l\'animation': ['Animation name', 'Animationsname', 'Nombre de animación'],
+  'Texte → Frames Pixel Art...': ['Text → Pixel Art Frames...', 'Text → Pixel-Art Frames...', 'Texto → Cuadros Pixel Art...'],
+  'Ex: SONNETTE ! ou LIVRAISON': ['e.g. DOORBELL! or DELIVERY', 'z.B. KLINGEL! oder PAKET', 'ej: ¡TIMBRE! o ENTREGA'],
+  'Nom du storyboard (ex: L\'Aventurier)': ['Storyboard name (e.g. Adventurer)', 'Storyboard-Name (z.B. Abenteurer)', 'Nombre del storyboard (ej: Aventurero)'],
+
+  // Sparkline, Now Playing, Scenes, MQTT, Tap Tempo, Capture FX
+  '📈 Graphique Sparkline Live': ['📈 Live Sparkline Chart', '📈 Live Sparkline-Diagramm', '📈 Gráfico Sparkline en Vivo'],
+  "Trace une courbe LED animée (solaire, conso, température, ping) via l'API ou MQTT.": ['Draws an animated LED chart (solar, power, temperature, ping) via API or MQTT.', 'Zeichnet eine animierte LED-Kurve (Solar, Strom, Temperatur, Ping) via API/MQTT.', 'Dibuja una gráfica LED animada (solar, consumo, temperatura, ping) vía API/MQTT.'],
+  'Valeurs (virgules)': ['Values (commas)', 'Werte (Komma)', 'Valores (comas)'],
+  '🎵 Now Playing (Pochette + Titre)': ['🎵 Now Playing (Cover + Title)', '🎵 Now Playing (Cover + Titel)', '🎵 Reproduciendo (Portada + Título)'],
+  "Affiche la pochette d'album pixelisée + titre défilant (Spotify / HA Media Player).": ['Displays pixelated album art + scrolling title (Spotify / HA Media Player).', 'Zeigt pixeliges Album-Cover + Lauftext (Spotify / HA Media Player).', 'Muestra la portada pixelada + título desplazable (Spotify / HA Media Player).'],
+  'Artiste': ['Artist', 'Künstler', 'Artista'],
+  'URL Pochette (optionnel)': ['Cover URL (optional)', 'Cover-URL (optional)', 'URL Portada (opcional)'],
+  '🎭 Scènes Multi-Panneaux (1 clic)': ['🎭 Multi-Panel Scenes (1 click)', '🎭 Multi-Panel Szenen (1 Klick)', '🎭 Escenas Multi-Panel (1 clic)'],
+  'Lance un effet ou une animation différente sur chaque panneau simultanément.': ['Launches a different effect or animation on each panel simultaneously.', 'Startet gleichzeitig verschiedene Effekte/Animationen auf jedem Panel.', 'Lanza un efecto o animación diferente en cada panel simultáneamente.'],
+  '💾 Enregistrer Scène': ['💾 Save Scene', '💾 Szene speichern', '💾 Guardar Escena'],
+  'Nom de la scène': ['Scene Name', 'Szenenname', 'Nombre de escena'],
+  'Panneau': ['Panel', 'Panel', 'Panel'],
+  'Mode / Effet': ['Mode / Effect', 'Modus / Effekt', 'Modo / Efecto'],
+  '+ Associer Panneau': ['+ Assign Panel', '+ Panel zuweisen', '+ Asignar Panel'],
+  '📡 Pont MQTT Natif (Domotique)': ['📡 Native MQTT Bridge (Smart Home)', '📡 Nativer MQTT-Client (Smart Home)', '📡 Puente MQTT Nativo (Domótica)'],
+  'Broker (IP:Port)': ['Broker (IP:Port)', 'Broker (IP:Port)', 'Broker (IP:Puerto)'],
+  'Préfixe Topic': ['Topic Prefix', 'Topic-Präfix', 'Prefijo Topic'],
+  'Utilisateur (optionnel)': ['Username (optional)', 'Benutzer (optional)', 'Usuario (opcional)'],
+  'Mot de passe': ['Password', 'Passwort', 'Contraseña'],
+  'Enregistrer MQTT': ['Save MQTT', 'MQTT speichern', 'Guardar MQTT'],
+  '🧪 Capturer → Frames': ['🧪 Capture → Frames', '🧪 Effekt → Frames', '🧪 Capturar → Cuadros'],
 };
 
 const LANG_INDEX = { en: 0, de: 1, es: 2 };
@@ -397,15 +543,44 @@ export class I18n {
     const selector = 'h1,h2,h3,p,span,strong,small,button,option,label > span';
     document.querySelectorAll(selector).forEach((el) => {
       if (el.hasAttribute('data-i18n')) return;
-      // Only translate elements that don't contain child element tags (pure text leaves)
       if (el.children.length > 0) return;
-      const orig = el.dataset.origFr !== undefined ? el.dataset.origFr : el.textContent.trim();
+      const orig = el.dataset.origFr !== undefined ? el.dataset.origFr : el.textContent.trim().replace(/\s+/g, ' ');
       if (!orig) return;
       if (el.dataset.origFr === undefined && PHRASES[orig]) {
         el.dataset.origFr = orig;
       }
       if (el.dataset.origFr) {
         el.textContent = this.translatePhrase(el.dataset.origFr);
+      }
+    });
+
+    // 3. Direct text nodes inside mixed elements (e.g., <label>📥 Restaurer Backup <input/></label>, <li>, <p>)
+    document.querySelectorAll('label, li, p, span, div').forEach((el) => {
+      if (el.hasAttribute('data-i18n') || el.children.length === 0) return;
+      el.childNodes.forEach((node) => {
+        if (node.nodeType !== Node.TEXT_NODE) return;
+        const orig = node._origFr !== undefined ? node._origFr : node.nodeValue.trim().replace(/\s+/g, ' ');
+        if (!orig) return;
+        if (node._origFr === undefined && PHRASES[orig]) {
+          node._origFr = orig;
+        }
+        if (node._origFr) {
+          const lead = /^\s/.test(node.nodeValue) ? ' ' : '';
+          const trail = /\s$/.test(node.nodeValue) ? ' ' : '';
+          node.nodeValue = lead + this.translatePhrase(node._origFr) + trail;
+        }
+      });
+    });
+
+    // 4. Input & textarea placeholders
+    document.querySelectorAll('input[placeholder], textarea[placeholder]').forEach((el) => {
+      const orig = el.dataset.origPhFr !== undefined ? el.dataset.origPhFr : el.placeholder.trim();
+      if (!orig) return;
+      if (el.dataset.origPhFr === undefined && PHRASES[orig]) {
+        el.dataset.origPhFr = orig;
+      }
+      if (el.dataset.origPhFr) {
+        el.placeholder = this.translatePhrase(el.dataset.origPhFr);
       }
     });
 

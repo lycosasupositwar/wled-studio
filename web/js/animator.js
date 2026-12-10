@@ -188,6 +188,7 @@ export class AnimationStudio {
     });
     document.getElementById('btn-anim-apply-bg')?.addEventListener('click', () => this.applyCurrentAsBackground());
     document.getElementById('btn-anim-morph')?.addEventListener('click', () => this.morphToNextFrame());
+    document.getElementById('btn-anim-capture-fx')?.addEventListener('click', () => this.captureServerEffectToFrames());
 
     // Undo / Redo / Clear / Fill BG
     document.getElementById('btn-anim-undo').addEventListener('click', () => this.undo());
@@ -1585,6 +1586,31 @@ export class AnimationStudio {
     this.renderEditor();
     this.renderTimeline();
     this.app.toast(`✨ ${steps} frames de transition fluide insérées après #${this.currentFrame + 1} !`, 'ok');
+  }
+
+  async captureServerEffectToFrames() {
+    const fx = document.getElementById('anim-capture-fx')?.value || 'fire';
+    this.app.toast(`🧪 Capture de 16 frames de l’effet "${fx}"...`, 'ok');
+    const resp = await fetch('api/effect/capture', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ effect: fx, width: this.width, height: this.height, count: 16 }),
+    });
+    if (!resp.ok) {
+      return this.app.toast('Impossible de capturer cet effet', 'err');
+    }
+    const data = await resp.json();
+    if (!Array.isArray(data.frames) || data.frames.length === 0) return;
+    this.frames = data.frames.map((b64) => base64ToUint8(b64));
+    this.currentFrame = 0;
+    this.currentId = '';
+    this.fps = 10;
+    document.getElementById('anim-fps').value = 10;
+    document.getElementById('val-anim-fps').textContent = '10 FPS';
+    document.getElementById('anim-name').value = `FX_${fx}`;
+    this.renderEditor();
+    this.renderTimeline();
+    this.app.toast(`🧪 ${this.frames.length} frames de "${fx}" capturées — modifiez ou flashez hors-ligne dans WLED !`, 'ok');
   }
 
   exportGIF() {

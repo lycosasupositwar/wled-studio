@@ -18,6 +18,7 @@ import (
 
 	"wledsync/internal/config"
 	"wledsync/internal/engine"
+	"wledsync/internal/mqtt"
 	"wledsync/internal/protocol"
 	"wledsync/internal/server"
 	"wledsync/internal/wled"
@@ -95,6 +96,10 @@ func main() {
 	defer mgr.StopAll()
 	mgr.StartScheduler(animStore)
 
+	mqttClient := mqtt.NewClient(store, animStore, mgr, dispatcher)
+	mqttClient.Start()
+	defer mqttClient.Stop()
+
 	wledClient := wled.NewClient()
 
 	_, port, err := net.SplitHostPort(*addr)
@@ -109,6 +114,7 @@ func main() {
 	}
 
 	srv := server.New(store, animStore, dispatcher, mgr, wledClient, audioSync, web.Assets, port, httpsPort, appVersion)
+	srv.SetMQTTClient(mqttClient)
 	httpServer := &http.Server{
 		Addr:              *addr,
 		Handler:           srv.Handler(),

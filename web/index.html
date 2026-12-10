@@ -339,6 +339,7 @@
                 <div class="color-row">
                   <label class="field inline"><span>Couleur 1</span><input type="color" id="fx-color1" value="#7c3aed" /></label>
                   <label class="field inline"><span>Couleur 2</span><input type="color" id="fx-color2" value="#06b6d4" /></label>
+                  <button id="btn-tap-tempo" class="btn btn-soft btn-sm" title="Tapez en rythme pour synchroniser la vitesse au BPM de la musique">🥁 Tap Tempo <span id="val-tap-bpm" class="mono-sm"></span></button>
                 </div>
               </div>
             </div>
@@ -483,6 +484,95 @@
               <div class="row-between mt-12">
                 <span class="muted-sm">Basé sur votre ville météo ci-dessus</span>
                 <button id="btn-save-autodim" class="btn btn-primary btn-sm">Enregistrer Jour/Nuit</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sparkline Chart & Now Playing -->
+          <div class="grid-2 mt-16">
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h3>📈 Graphique Sparkline Live</h3>
+                  <p class="muted-sm">Trace une courbe LED animée (solaire, conso, température, ping) via l'API ou MQTT.</p>
+                </div>
+                <button id="btn-start-sparkline" class="btn btn-primary btn-sm">▶ Afficher</button>
+              </div>
+              <div class="form-grid-3">
+                <label class="field"><span>Étiquette</span><input type="text" id="spark-label" value="SOLAIRE" /></label>
+                <label class="field"><span>Valeurs (virgules)</span><input type="text" id="spark-values" value="10,22,35,58,72,90,84,95,78,60,42,30" /></label>
+                <label class="field"><span>Couleur</span><input type="color" id="spark-color" value="#34d399" /></label>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h3>🎵 Now Playing (Pochette + Titre)</h3>
+                  <p class="muted-sm">Affiche la pochette d'album pixelisée + titre défilant (Spotify / HA Media Player).</p>
+                </div>
+                <button id="btn-start-nowplaying" class="btn btn-primary btn-sm">▶ Afficher</button>
+              </div>
+              <div class="form-grid-3">
+                <label class="field"><span>Artiste</span><input type="text" id="np-artist" value="Daft Punk" /></label>
+                <label class="field"><span>Titre</span><input type="text" id="np-title" value="Around The World" /></label>
+                <label class="field"><span>URL Pochette (optionnel)</span><input type="url" id="np-image" placeholder="https://..." /></label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Multi-Panel Scenes & Native MQTT Bridge -->
+          <div class="grid-2 mt-16">
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h3>🎭 Scènes Multi-Panneaux (1 clic)</h3>
+                  <p class="muted-sm">Lance un effet ou une animation différente sur chaque panneau simultanément.</p>
+                </div>
+                <button id="btn-scene-save" class="btn btn-primary btn-sm">💾 Enregistrer Scène</button>
+              </div>
+              <div class="form-grid-3 mb-8">
+                <label class="field"><span>Nom de la scène</span><input type="text" id="scene-name" value="Soirée Cosy" /></label>
+                <label class="field"><span>Panneau</span><select id="scene-item-dev"></select></label>
+                <label class="field"><span>Mode / Effet</span>
+                  <select id="scene-item-mode">
+                    <option value="effect:fire">🔥 Feu Réaliste</option>
+                    <option value="effect:plasma">🌈 Plasma Néon</option>
+                    <option value="effect:starfield">🌌 Starfield 3D</option>
+                    <option value="effect:lavalamp">🫧 Lampe à Lave</option>
+                    <option value="effect:ocean">🌊 Océan</option>
+                    <option value="effect:matrix">💚 Pluie Matrix</option>
+                    <option value="clock:">🕒 Horloge &amp; Météo</option>
+                    <option value="aqi:">🍃 Air (AQI) &amp; UV</option>
+                    <option value="sunrise:">🌅 Simulation Aube</option>
+                    <option value="blackout:">🌑 Blackout (éteindre)</option>
+                  </select>
+                </label>
+              </div>
+              <div class="row-between mb-8">
+                <div id="scene-draft-pills" class="row-gap"></div>
+                <button id="btn-scene-add-item" class="btn btn-soft btn-sm">+ Associer Panneau</button>
+              </div>
+              <div id="scenes-list" class="pl-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h3>📡 Pont MQTT Natif (Domotique)</h3>
+                  <p class="muted-sm" id="mqtt-status-line">Connectez Mosquitto / Zigbee2MQTT / Node-RED (topics : notify, effect, scene, widget, sparkline, nowplaying, brightness, blackout).</p>
+                </div>
+                <label class="toggle-inline"><input type="checkbox" id="mqtt-enabled" /><span>Actif</span></label>
+              </div>
+              <div class="form-grid-2">
+                <label class="field"><span>Broker (IP:Port)</span><input type="text" id="mqtt-broker" placeholder="192.168.1.10:1883" /></label>
+                <label class="field"><span>Préfixe Topic</span><input type="text" id="mqtt-prefix" value="wled-studio" /></label>
+                <label class="field"><span>Utilisateur (optionnel)</span><input type="text" id="mqtt-user" /></label>
+                <label class="field"><span>Mot de passe</span><input type="password" id="mqtt-pass" placeholder="••••••" /></label>
+              </div>
+              <div class="row-between mt-12">
+                <span class="muted-sm">Ex: <code>wled-studio/notify</code></span>
+                <button id="btn-save-mqtt" class="btn btn-primary btn-sm">Enregistrer MQTT</button>
               </div>
             </div>
           </div>
@@ -679,6 +769,19 @@
                   <div class="input-with-btn mt-12">
                     <input type="text" id="anim-text-input" placeholder="Texte → Frames Pixel Art..." />
                     <button id="btn-anim-gen-text" class="btn btn-soft btn-sm">💬 Générer</button>
+                  </div>
+                  <div class="row-gap mt-12">
+                    <select id="anim-capture-fx" class="select-sm" style="flex:1;padding:7px 8px;">
+                      <option value="fire">🔥 Feu Réaliste</option>
+                      <option value="plasma">🌈 Plasma Néon</option>
+                      <option value="matrix">💚 Pluie Matrix</option>
+                      <option value="ocean">🌊 Océan</option>
+                      <option value="starfield">🌌 Starfield 3D</option>
+                      <option value="lavalamp">🫧 Lampe à Lave</option>
+                      <option value="rainbow">✨ Arc-en-Ciel</option>
+                      <option value="confetti">🎆 Confettis</option>
+                    </select>
+                    <button id="btn-anim-capture-fx" class="btn btn-soft btn-sm" title="Capture 16 frames de cet effet serveur dans la timeline pour éditer ou flasher hors-ligne">🧪 Capturer → Frames</button>
                   </div>
                 </div>
 
@@ -1178,6 +1281,6 @@
   <video id="hidden-video" playsinline muted class="hidden"></video>
   <img id="hidden-image" class="hidden" alt="" />
 
-  <script type="module" src="js/app.js?v=31"></script>
+  <script type="module" src="js/app.js?v=33"></script>
 </body>
 </html>

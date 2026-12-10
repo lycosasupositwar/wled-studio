@@ -21,29 +21,39 @@ type Info struct {
 	Host     string `json:"host"`
 	Name     string `json:"name"`
 	Version  string `json:"ver"`
+	Arch     string `json:"arch,omitempty"`
 	LEDCount int    `json:"ledCount"`
+	PowerMA  int    `json:"powerMa"`
 	MatrixW  int    `json:"matrixW"`
 	MatrixH  int    `json:"matrixH"`
 	MAC      string `json:"mac"`
 	RSSI     int    `json:"rssi"`
+	Signal   int    `json:"signal"`
+	FreeHeap int    `json:"freeHeap"`
+	Uptime   int    `json:"uptime"`
 	Live     bool   `json:"live"`
 	Online   bool   `json:"online"`
 }
 
 type rawWLEDInfo struct {
-	Ver  string `json:"ver"`
-	Name string `json:"name"`
-	MAC  string `json:"mac"`
-	Live bool   `json:"live"`
-	Leds struct {
+	Ver      string `json:"ver"`
+	Name     string `json:"name"`
+	Arch     string `json:"arch"`
+	MAC      string `json:"mac"`
+	Live     bool   `json:"live"`
+	FreeHeap int    `json:"freeheap"`
+	Uptime   int    `json:"uptime"`
+	Leds     struct {
 		Count  int `json:"count"`
+		Pwr    int `json:"pwr"`
 		Matrix struct {
 			W int `json:"w"`
 			H int `json:"h"`
 		} `json:"matrix"`
 	} `json:"leds"`
 	Wifi struct {
-		RSSI int `json:"rssi"`
+		RSSI   int `json:"rssi"`
+		Signal int `json:"signal"`
 	} `json:"wifi"`
 }
 
@@ -99,11 +109,16 @@ func (c *Client) GetInfo(ctx context.Context, host string) (*Info, error) {
 		Host:     host,
 		Name:     raw.Name,
 		Version:  raw.Ver,
+		Arch:     raw.Arch,
 		LEDCount: raw.Leds.Count,
+		PowerMA:  raw.Leds.Pwr,
 		MatrixW:  raw.Leds.Matrix.W,
 		MatrixH:  raw.Leds.Matrix.H,
 		MAC:      raw.MAC,
 		RSSI:     raw.Wifi.RSSI,
+		Signal:   raw.Wifi.Signal,
+		FreeHeap: raw.FreeHeap,
+		Uptime:   raw.Uptime,
 		Live:     raw.Live,
 		Online:   true,
 	}, nil

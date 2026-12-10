@@ -127,6 +127,30 @@ type AutoDimConfig struct {
 	Sunset          string  `json:"sunset,omitempty"`
 }
 
+// SceneItem assigns an autonomous mode to one specific panel inside a multi-panel Scene.
+type SceneItem struct {
+	DeviceID string `json:"deviceId"`
+	Mode     string `json:"mode"`  // "effect" | "animation" | "clock" | "aqi" | "pomodoro" | "sunrise" | "blackout"
+	Value    string `json:"value"` // effect name or animation ID
+	Color    string `json:"color,omitempty"`
+}
+
+// Scene stores a named multi-panel snapshot that launches different modes on multiple panels in 1 click.
+type Scene struct {
+	ID    string      `json:"id"`
+	Name  string      `json:"name"`
+	Items []SceneItem `json:"items"`
+}
+
+// MQTTConfig configures the built-in zero-dependency MQTT 3.1.1 client.
+type MQTTConfig struct {
+	Enabled     bool   `json:"enabled"`
+	Broker      string `json:"broker"`      // e.g. "192.168.1.10:1883"
+	Username    string `json:"username"`
+	Password    string `json:"password"`
+	TopicPrefix string `json:"topicPrefix"` // default "wled-studio"
+}
+
 // AppConfig is the root persistent configuration.
 type AppConfig struct {
 	Matrix         MatrixConfig      `json:"matrix"`
@@ -135,8 +159,10 @@ type AppConfig struct {
 	Schedules      []ScheduleRule    `json:"schedules"`
 	ServerPlaylist []PlaylistItem    `json:"serverPlaylist"`
 	Storyboards    []SavedStoryboard `json:"storyboards"`
+	Scenes         []Scene           `json:"scenes"`
 	Weather        WeatherConfig     `json:"weather"`
 	AutoDim        AutoDimConfig     `json:"autoDim"`
+	MQTT           MQTTConfig        `json:"mqtt"`
 }
 
 // Store manages thread-safe access and JSON persistence for AppConfig.
@@ -423,6 +449,45 @@ func (s *Store) UpdateAutoDim(a AutoDimConfig) error {
 		a.NightBrightness = 0.2
 	}
 	s.cfg.AutoDim = a
+	return s.saveLocked()
+}
+
+// UpdateMQTT saves MQTT broker settings.
+func (s *Store) UpdateMQTT(m MQTTConfig) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if m.TopicPrefix == "" {
+		m.TopicPrefix = "wled-studio"
+	}
+	s.cfg.MQTT = m
+	return s.saveLocked()
+}
+
+// UpsertScene adds or updates a multi-panel Scene.
+func (s *Store) UpsertScene(sc Scene) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.cfg.Scenes {
+		if s.cfg.Scenes[i].ID == sc.ID {
+			s.cfg.Scenes[i] = sc
+			return s.saveLocked()
+		}
+	}
+	s.cfg.Scenes = append(s.cfg.Scenes, sc)
+	return s.saveLocked()
+}
+
+// DeleteScene removes a Scene by ID.
+func (s *Store) DeleteScene(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]Scene, 0, len(s.cfg.Scenes))
+	for _, sc := range s.cfg.Scenes {
+		if sc.ID != id {
+			out = append(out, sc)
+		}
+	}
+	s.cfg.Scenes = out
 	return s.saveLocked()
 }
 

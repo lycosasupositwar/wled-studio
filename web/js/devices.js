@@ -111,6 +111,7 @@ export class DeviceManager {
               <span class="badge">${d.protocol.toUpperCase()}</span>
             </div>
             <div class="device-meta">${escapeHTML(d.host)}:${d.port} • ${d.width}×${d.height} @ (${d.offsetX},${d.offsetY}) • ${d.colorOrder}${d.serpentine ? ' • Serpentin' : ''}</div>
+            <div class="device-meta" data-health-host="${escapeHTML(d.host)}" style="margin-top:3px;opacity:.85;">🩺 …</div>
           </div>
           <div class="device-actions">
             <button class="btn btn-soft btn-sm" data-act="presets" data-host="${escapeHTML(d.host)}" title="Charger les presets internes stockés dans cet ESP32">📋 Presets</button>
@@ -126,6 +127,28 @@ export class DeviceManager {
 
     this.listEl.querySelectorAll('button[data-act]').forEach((btn) => {
       btn.addEventListener('click', () => this._handleDeviceAction(btn.dataset));
+    });
+
+    // Probe live ESP32 WLED health telemetry (Wi-Fi RSSI, Power mA, Free RAM, Version)
+    this.refreshHealth(devices);
+  }
+
+  refreshHealth(devices) {
+    devices.forEach(async (d) => {
+      if (!d.host) return;
+      const el = this.listEl.querySelector(`[data-health-host="${CSS.escape(d.host)}"]`);
+      if (!el) return;
+      try {
+        const resp = await fetch(`api/wled/info?host=${encodeURIComponent(d.host)}`);
+        if (!resp.ok) throw new Error();
+        const info = await resp.json();
+        const kb = info.freeHeap ? `${Math.round(info.freeHeap / 1024)} Ko` : '?';
+        const pwr = info.powerMa ? `${info.powerMa} mA` : '0 mA';
+        const rssi = info.rssi ? `${info.rssi} dBm` : '?';
+        el.innerHTML = `<span style="color:#22c55e;">● En ligne</span> • v${escapeHTML(info.ver || '?')} • 📶 ${rssi} • ⚡ ${pwr} • 💾 ${kb}`;
+      } catch {
+        el.innerHTML = `<span style="color:#ef4444;">● Hors-ligne</span> (${escapeHTML(d.host)} injoignable)`;
+      }
     });
   }
 

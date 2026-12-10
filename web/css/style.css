@@ -358,6 +358,83 @@ html, body {
   background: linear-gradient(135deg, #059669, #10b981);
   box-shadow: 0 4px 16px rgba(16, 185, 129, 0.35);
 }
+.btn-server {
+  background: linear-gradient(135deg, #059669, #10b981);
+  color: #fff;
+  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.32);
+}
+.btn-server:hover { filter: brightness(1.1); }
+.mode-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.mode-badge.server {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+.mode-badge.live {
+  background: rgba(139, 92, 246, 0.2);
+  color: #c4b5fd;
+  border: 1px solid rgba(139, 92, 246, 0.4);
+}
+.card-server {
+  border-color: rgba(16, 185, 129, 0.28);
+  background: linear-gradient(160deg, rgba(16, 185, 129, 0.08), rgba(20, 25, 39, 0.85));
+}
+.info-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  color: #d1fae5;
+  font-size: 13px;
+}
+.quick-server-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.quick-srv-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+  border-radius: 11px;
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--text);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.quick-srv-btn span { font-size: 18px; }
+.quick-srv-btn strong { font-size: 11px; font-weight: 600; }
+.quick-srv-btn:hover {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.55);
+  transform: translateY(-1px);
+}
+.status-pill.server-mode {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.5);
+  color: #6ee7b7;
+}
+.status-pill.server-mode .dot {
+  background: #10b981;
+  box-shadow: 0 0 10px #10b981;
+  animation: pulse 1.6s infinite;
+}
 .btn-danger {
   background: rgba(239, 68, 68, 0.15);
   border-color: rgba(239, 68, 68, 0.35);
@@ -943,5 +1020,6 @@ html, body {
 @media (max-width: 480px) {
   .hide-xs { display: none; }
   .source-grid { grid-template-columns: 1fr 1fr; }
+  .quick-server-grid { grid-template-columns: repeat(2, 1fr); }
   .led-bezel { min-height: 210px; padding: 10px; }
 }

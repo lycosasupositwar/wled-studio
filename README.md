@@ -15,7 +15,7 @@
   <strong>Diffusez votre écran, vidéos, GIFs animés, images, caméra, audio, texte et animations Pixel Art vers vos matrices LED WLED depuis une interface Web moderne et une Mobile PWA installable.</strong>
 </p>
 
-[Fonctionnalités](#-fonctionnalités) • [Aperçu](#-aperçu-web--mobile-pwa) • [Démarrage rapide](#-démarrage-rapide) • [Studio Pixel Art](#-studio-danimation-pixel-art) • [Architecture](#-architecture) • [API](#-api-rest--websocket)
+[📖 Guide d'utilisation complet](docs/GUIDE_UTILISATION.md) • [Fonctionnalités](#-fonctionnalités) • [Aperçu](#-aperçu-web--mobile-pwa) • [Démarrage rapide](#-démarrage-rapide) • [Studio Pixel Art](#-studio-danimation-pixel-art) • [Architecture](#-architecture) • [API](#-api-rest--websocket)
 
 </div>
 
@@ -38,10 +38,10 @@
 | 🎨 **Studio d'Animation Pixel Art** | Éditeur multi-frames intuitif (façon *xLights* simplifié) : pinceau, gomme, pot de peinture, pipette, formes, **miroir H/V**, **pelure d'oignon**, **Auto-Animation en 1 clic depuis 1 frame (8 styles)**, **16 scènes prêtes à l'emploi adaptées `8×8` / `16×16` / `32×32+`**, **export GIF** et **lecture autonome serveur**. |
 | 💬 **Texte Défilant & Horloge** | Messages multi-lignes ou défilants avec jetons dynamiques `{TIME}` et `{DATE}`, choix de police, couleurs, fond transparent / bandeau / plein et bouton **Diffuser en 1 clic**. |
 | 🎵 **Visualiseur Audio FFT & Micro WLED** | Compatible **Micro WLED AudioSync (UDP 11988, mode autonome serveur)** et **Micro PC / Mobile**, avec 4 modes (*Barres*, *Miroir*, *Onde Radiale*, *VU-Mètre Plasma*). |
-| 🏠 **Home Assistant (Add-on + HACS)** | Disponible en **Add-on HAOS (Ingress)** ET en **intégration HACS** (`custom_components/wled_studio`) avec entités `select`, `number`, `button`, `sensor` et service `wled_studio.notify`. |
-| 🔁 **Playlist 24/7, Horloge/Météo & Planificateur** | Enchaînez effets, animations et **Horloge + Météo Open-Meteo** (sans clé API) **directement sur le serveur** avec planification quotidienne (`HH:MM`) et **Notifications Flash** (`POST /api/notify`). |
+| 🏠 **Home Assistant (Add-on + HACS)** | Disponible en **Add-on HAOS (Ingress + icônes)** ET en **intégration HACS** (`custom_components/wled_studio` avec icônes `brand/`) : entités `select`, `number`, `button`, `sensor` et service `wled_studio.notify`. |
+| 🔁 **Mode Serveur 24/7, Horloge/Météo & Planificateur** | **Aperçu live de ce qui tourne sur le serveur**, effets autonomes, **Horloge + Météo Open-Meteo** (sans clé API), **Playlist 24/7**, planification quotidienne (`HH:MM`) et **Notifications Flash** (`POST /api/notify`). |
 | 🎮 **Arcade LED (Mobile & Clavier)** | Jouez à **🐍 Snake**, **🧱 Tetris** et **👾 Space Invaders** directement sur votre matrice WLED depuis le pavé tactile Mobile PWA ou le clavier ! |
-| 🧩 **Mur Multi-Matrices, Mode Indépendant & 🌉 Storyboard** | Combinez plusieurs contrôleurs en **un seul mur**, pilotez **chaque matrice indépendamment en simultané**, ou créez un **🌉 Storyboard Multi-Matrices** avec plages de frames (`#1–12` sur Panneau 1, `#13–28` sur Panneau 2...), décors persistants et traversées directionnelles (`→ ← ↓ ↑`) ! |
+| 🧩 **Mur Multi-Matrices, Mode Indépendant & 🌉 Storyboard** | Combinez plusieurs contrôleurs en **un seul mur**, pilotez **chaque matrice indépendamment** (choix mémorisé), ou créez un **🌉 Storyboard Multi-Matrices** adaptatif à toutes les résolutions (`8×8`, `16×16`, `32×32`...) avec plages de frames, décors persistants et traversées (`→ ← ↓ ↑`) ! |
 | 🔍 **Découverte LAN & Contrôle** | Scan automatique des contrôleurs WLED sur le réseau local, détection des dimensions 2D (`/json/info`), contrôle Power ON/OFF et **QR Code** d'accès mobile immédiat. |
 
 ---
@@ -239,6 +239,7 @@ flowchart LR
 | `POST` | `/api/clock/start` | Lance le mode Horloge & Météo Open-Meteo autonome |
 | `GET / PUT` | `/api/playlist` & `/api/playlist/start` | Playlist 24/7 autonome côté serveur |
 | `GET / PUT` | `/api/schedules` | Règles du planificateur quotidien (`HH:MM`) |
+| `GET` | `/api/preview/frame?target=...` | Flux binaire temps réel de la dernière image diffusée par le serveur |
 | `GET` | `/api/audiosync` | État live & 16 bandes FFT reçues du micro WLED (UDP 11988) |
 | `GET` | `/api/stats` | Télémétrie temps réel (FPS, paquets/s, kbps, statut serveur & AudioSync) |
 

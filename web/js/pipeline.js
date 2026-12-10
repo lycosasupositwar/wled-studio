@@ -131,6 +131,27 @@ export class LEDPipeline {
     return out;
   }
 
+  /** Renders a raw binary frame received from the Go server ([wHi, wLo, hHi, hLo, R, G, B...]) */
+  renderExternalPacket(packet) {
+    if (!packet || packet.length < 7) return;
+    const w = (packet[0] << 8) | packet[1];
+    const h = (packet[2] << 8) | packet[3];
+    if (w <= 0 || h <= 0 || packet.length < 4 + w * h * 3) return;
+    if (w !== this.width || h !== this.height) {
+      this.setSize(w, h);
+    }
+    const img = this.workCtx.createImageData(w, h);
+    const d = img.data;
+    for (let i = 4, p = 0; p < d.length; i += 3, p += 4) {
+      d[p] = packet[i];
+      d[p + 1] = packet[i + 1];
+      d[p + 2] = packet[i + 2];
+      d[p + 3] = 255;
+    }
+    this.workCtx.putImageData(img, 0, 0);
+    this._renderPreview(d, w, h);
+  }
+
   _drawOverlay(ctx, w, h, dt) {
     const now = new Date();
     const timeStr = now.toTimeString().slice(0, 5);

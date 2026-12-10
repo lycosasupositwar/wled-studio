@@ -12,8 +12,10 @@ class WLEDStudioApp {
     this.config = null;
     this.ws = null;
     this.streaming = false;
-    this.targetDevice = 'all';
+    this.serverRunning = false;
+    this.targetDevice = localStorage.getItem('wledStudio.targetDevice') || 'all';
     this.lastSendAt = 0;
+    this._previewBusy = false;
 
     // GIF recording state
     this.gifEncoder = null;
@@ -41,10 +43,30 @@ class WLEDStudioApp {
   async _boot() {
     await this.loadConfig();
     await this.animator.loadLibrary();
+    await this._pollStats();
     this._loadNetworkQR();
     this._handleURLShortcuts();
     this._startRenderLoop();
     setInterval(() => this._pollStats(), 1000);
+    setInterval(() => this._pollServerPreview(), 110);
+  }
+
+  async _pollServerPreview() {
+    if (!this.serverRunning || this.streaming || this._previewBusy) return;
+    const studioView = document.getElementById('view-studio');
+    if (!studioView || !studioView.classList.contains('active')) return;
+    this._previewBusy = true;
+    try {
+      const t = encodeURIComponent(this.targetDevice || 'all');
+      const resp = await fetch(`api/preview/frame?target=${t}`, { cache: 'no-store' });
+      if (resp.status === 200) {
+        const buf = new Uint8Array(await resp.arrayBuffer());
+        this.pipeline.renderExternalPacket(buf);
+      }
+    } catch {
+    } finally {
+      this._previewBusy = false;
+    }
   }
 
   async loadConfig() {
@@ -140,10 +162,13 @@ class WLEDStudioApp {
     const btn = document.getElementById('btn-stream-toggle');
     if (this.streaming) {
       btn.classList.add('streaming');
-      btn.innerHTML = `<span>⏸ Arrêter</span>`;
+      btn.innerHTML = `<span>⏸ Arrêter Live</span>`;
+    } else if (this.serverRunning) {
+      btn.classList.add('streaming');
+      btn.innerHTML = `<span>⏹ Arrêter Serveur</span>`;
     } else {
       btn.classList.remove('streaming');
-      btn.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>Diffuser</span>`;
+      btn.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>Diffuser Live</span>`;
     }
   }
 
@@ -154,6 +179,10 @@ class WLEDStudioApp {
       const interval = 1000 / fps;
       if (now - this.lastSendAt < interval) return;
       this.lastSendAt = now;
+
+      // When autonomous server mode is active (and browser isn't streaming live),
+      // let _pollServerPreview() drive the LED preview with the real frame currently on the LEDs!
+      if (this.serverRunning && !this.streaming) return;
 
       const src = this.sources.getFrameSource(this.pipeline.width, this.pipeline.height);
       const packet = this.pipeline.processFrame(src);
@@ -201,9 +230,10 @@ class WLEDStudioApp {
 
   /* ---- Controls & Events ---- */
   _initControls() {
-    // Target Device Selector (Virtual Wall vs Independent Per-Matrix Control)
+    // Target Device Selector (Virtual Wall vs Independent Per-Matrix Control, persisted in localStorage)
     document.getElementById('target-device-select').addEventListener('change', (e) => {
       this.targetDevice = e.target.value || 'all';
+      localStorage.setItem('wledStudio.targetDevice', this.targetDevice);
       const dev = (this.config?.devices || []).find((d) => d.id === this.targetDevice);
       if (dev) {
         this.pipeline.setSize(dev.width, dev.height);
@@ -222,9 +252,50 @@ class WLEDStudioApp {
       }
     });
 
-    // Stream toggle & Blackout
-    document.getElementById('btn-stream-toggle').addEventListener('click', () => {
-      this.streaming ? this.stopStream() : this.startStream();
+    // Stream / Server unified toggle & Blackout
+    document.getElementById('btn-stream-toggle').addEventListener('click', async () => {
+      if (this.streaming) {
+        this.stopStream();
+      } else if (this.serverRunning) {
+        await fetch(`api/effect/stop?target=${encodeURIComponent(this.targetDevice || 'all')}`, { method: 'POST' });
+        this.serverRunning = false;
+        this._updateStreamButton();
+        this.toast('Mode serveur arrêté', 'ok');
+      } else {
+        this.startStream();
+      }
+    });
+
+    // Quick 1-click Server Launch buttons in Studio Live
+    document.querySelectorAll('.quick-srv-btn[data-quick-server]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const mode = btn.dataset.quickServer;
+        this.stopStream();
+        const target = this.targetDevice || 'all';
+        if (mode === 'clock') {
+          await fetch('api/clock/start', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ color: document.getElementById('clock-color')?.value || '#22d3ee', target }),
+          });
+          this.toast('🟢 Horloge & Météo lancée sur le serveur (24/7) !', 'ok');
+        } else if (mode === 'playlist') {
+          await this.playlist.startServer();
+        } else {
+          this.sources.stopStreams();
+          this.sources.activeType = 'effect';
+          this.sources.fxName = mode;
+          this._markActiveSource('effect', `🟢 Serveur 24/7 : ${mode}`);
+          await fetch('api/effect/start', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ effect: mode, params: { speed: 1.0, scale: 1.0 }, target }),
+          });
+          this.toast(`🟢 Effet "${mode}" lancé sur le serveur (vous pouvez fermer cette page) !`, 'ok');
+        }
+        this.serverRunning = true;
+        this._updateStreamButton();
+      });
     });
     document.getElementById('btn-blackout').addEventListener('click', async () => {
       this.stopStream();
@@ -642,11 +713,23 @@ class WLEDStudioApp {
 
       const pill = document.getElementById('stream-status-pill');
       const label = document.getElementById('status-label');
-      if (s.active) {
+      const devEngines = data.deviceEngines || {};
+      const anyServerRunning = Boolean(srv.running) || Object.keys(devEngines).length > 0;
+      this.serverRunning = anyServerRunning;
+      this._updateStreamButton();
+
+      pill.classList.remove('live', 'server-mode');
+      if (anyServerRunning && !this.streaming) {
+        pill.classList.add('server-mode');
+        const activeName = (this.targetDevice !== 'all' && devEngines[this.targetDevice]?.effect)
+          || (srv.running ? srv.effect : Object.values(devEngines)[0]?.effect || 'actif');
+        label.textContent = `SERVEUR 24/7 • ${activeName}`;
+        const sub = document.getElementById('active-source-subtitle');
+        if (sub) sub.textContent = `🟢 En cours sur le serveur : ${activeName}`;
+      } else if (s.active || this.streaming) {
         pill.classList.add('live');
-        label.textContent = srv.running ? `Serveur : ${srv.effect}` : `Live (${s.source || 'web'})`;
+        label.textContent = `LIVE • ${s.source || 'web'}`;
       } else {
-        pill.classList.remove('live');
         label.textContent = 'En veille';
       }
     } catch {}
@@ -668,12 +751,20 @@ class WLEDStudioApp {
   _refreshTargetSelect() {
     const sel = document.getElementById('target-device-select');
     if (!sel) return;
-    const prev = this.targetDevice || 'all';
+    const saved = localStorage.getItem('wledStudio.targetDevice') || this.targetDevice || 'all';
     const devs = this.config?.devices || [];
     sel.innerHTML = `<option value="all">🧩 Toutes (Mur)</option>` +
       devs.map((d) => `<option value="${d.id}">📍 ${d.name} (${d.width}×${d.height})</option>`).join('');
-    sel.value = devs.some((d) => d.id === prev) ? prev : 'all';
+    sel.value = devs.some((d) => d.id === saved) ? saved : 'all';
     this.targetDevice = sel.value;
+
+    // Apply restored target matrix dimensions immediately
+    const activeDev = devs.find((d) => d.id === this.targetDevice);
+    if (activeDev) {
+      this.pipeline.setSize(activeDev.width, activeDev.height);
+      this.animator.setMatrixSize(activeDev.width, activeDev.height);
+      this.arcade.setMatrixSize(activeDev.width, activeDev.height);
+    }
   }
 
   _renderSchedules() {

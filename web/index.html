@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>WLED Studio — LED Matrix Live &amp; Animation Controller</title>
-  <link rel="stylesheet" href="css/style.css?v=17" />
+  <link rel="stylesheet" href="css/style.css?v=18" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -32,7 +32,7 @@
         </button>
         <button class="nav-item" data-view="effects">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
-          <span>Effets &amp; Audio</span>
+          <span>Mode Serveur 24/7</span>
         </button>
         <button class="nav-item" data-view="create">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
@@ -173,42 +173,54 @@
               </div>
             </div>
 
-            <!-- Right: Source Picker & Image Tuning -->
+            <!-- Right: Quick Server Launch & Live Capture -->
             <div class="controls-column">
+              <!-- Quick Autonomous Server Actions (1-click, browser can be closed) -->
+              <div class="card card-server">
+                <div class="card-header compact">
+                  <div class="row-gap">
+                    <h3>Lancer sur le Serveur</h3>
+                    <span class="mode-badge server">24/7 AUTONOME</span>
+                  </div>
+                </div>
+                <p class="muted-sm mb-8">Tourne directement sur votre serveur (Docker / Home Assistant) : vous pouvez fermer cette page.</p>
+                <div class="quick-server-grid">
+                  <button class="quick-srv-btn" data-quick-server="fire"><span>🔥</span><strong>Feu</strong></button>
+                  <button class="quick-srv-btn" data-quick-server="plasma"><span>🌈</span><strong>Plasma</strong></button>
+                  <button class="quick-srv-btn" data-quick-server="clock"><span>🕒</span><strong>Horloge</strong></button>
+                  <button class="quick-srv-btn" data-quick-server="playlist"><span>🔁</span><strong>Playlist</strong></button>
+                </div>
+              </div>
+
+              <!-- Direct Live Device Sources -->
               <div class="card">
                 <div class="card-header compact">
-                  <h3>Sources Vidéo &amp; Capture</h3>
+                  <div class="row-gap">
+                    <h3>Diffuser depuis cet appareil</h3>
+                    <span class="mode-badge live">EN DIRECT</span>
+                  </div>
                 </div>
+                <p class="muted-sm mb-8">Cliquez sur une source pour démarrer immédiatement la diffusion en direct.</p>
                 <div class="source-grid">
                   <button class="source-card" data-source="screen">
                     <div class="source-icon bg-violet">🖥️</div>
                     <div class="source-title">Écran / Fenêtre</div>
-                    <div class="source-desc">Capture bureau temps réel</div>
-                  </button>
-                  <button class="source-card" data-source="camera">
-                    <div class="source-icon bg-cyan">📷</div>
-                    <div class="source-title">Caméra / Mobile</div>
-                    <div class="source-desc">Webcam ou smartphone</div>
+                    <div class="source-desc">Partage bureau en direct</div>
                   </button>
                   <button class="source-card" data-source="media">
                     <div class="source-icon bg-pink">🎬</div>
                     <div class="source-title">Vidéo / Image / GIF</div>
                     <div class="source-desc">Fichier local ou glisser-déposer</div>
                   </button>
-                  <button class="source-card" data-source="audio">
-                    <div class="source-icon bg-amber">🎵</div>
-                    <div class="source-title">Visualiseur Audio</div>
-                    <div class="source-desc">Spectre FFT micro / son</div>
-                  </button>
-                  <button class="source-card" data-source="effect">
-                    <div class="source-icon bg-emerald">✨</div>
-                    <div class="source-title">Effets Live</div>
-                    <div class="source-desc">Plasma, Feu, Matrix, Pluie...</div>
+                  <button class="source-card" data-source="camera">
+                    <div class="source-icon bg-cyan">📷</div>
+                    <div class="source-title">Caméra</div>
+                    <div class="source-desc">Webcam ou smartphone</div>
                   </button>
                   <button class="source-card" data-source="animation">
                     <div class="source-icon bg-indigo">🎨</div>
                     <div class="source-title">Studio Animation</div>
-                    <div class="source-desc">Pixel Art multi-frames &amp; Texte</div>
+                    <div class="source-desc">Créer &amp; diffuser Pixel Art</div>
                   </button>
                 </div>
 
@@ -262,8 +274,12 @@
           </div>
         </section>
 
-        <!-- ================= VIEW 2: EFFETS & AUDIO ================= -->
+        <!-- ================= VIEW 2: MODE SERVEUR 24/7 ================= -->
         <section id="view-effects" class="view">
+          <div class="info-banner mb-8">
+            <span class="mode-badge server">SERVEUR 24/7</span>
+            <span>Tout ce que vous lancez ici tourne <strong>directement sur votre serveur</strong> (Docker / Linux / Home Assistant). Vous pouvez fermer votre navigateur ou téléphone, vos LEDs continuent !</span>
+          </div>
           <div class="grid-2">
             <div class="card">
               <div class="card-header">
@@ -432,10 +448,11 @@
               <div class="row-gap">
                 <input type="text" id="anim-name" class="input-inline" value="Mon Animation" placeholder="Nom de l'animation" />
                 <input type="file" id="anim-import-file" accept="image/*" class="hidden" />
-                <button id="btn-anim-import" class="btn btn-soft btn-sm" title="Importer une image ou un GIF animé en frames éditables">📥 Import Img/GIF</button>
-                <button id="btn-anim-stream" class="btn btn-primary btn-sm">📡 Diffuser Live</button>
+                <button id="btn-anim-send-server" class="btn btn-server btn-sm" title="Sauvegarde et lance immédiatement sur le serveur (navigateur fermé)">🚀 Lancer sur le Serveur</button>
+                <button id="btn-anim-stream" class="btn btn-primary btn-sm" title="Voir en direct pendant que vous dessinez">📡 Aperçu Live</button>
                 <button id="btn-anim-save" class="btn btn-soft btn-sm">💾 Sauvegarder</button>
-                <button id="btn-anim-gif" class="btn btn-soft btn-sm">🎞️ Export GIF</button>
+                <button id="btn-anim-import" class="btn btn-soft btn-sm" title="Importer une image ou un GIF animé en frames éditables">📥 Import</button>
+                <button id="btn-anim-gif" class="btn btn-soft btn-sm">🎞️ GIF</button>
               </div>
             </div>
 
@@ -812,7 +829,7 @@
       </button>
       <button class="mnav-item" data-view="effects">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/></svg>
-        <span>Effets</span>
+        <span>Serveur</span>
       </button>
       <button class="mnav-item" data-view="create">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
@@ -936,6 +953,6 @@
   <video id="hidden-video" playsinline muted class="hidden"></video>
   <img id="hidden-image" class="hidden" alt="" />
 
-  <script type="module" src="js/app.js?v=16"></script>
+  <script type="module" src="js/app.js?v=19"></script>
 </body>
 </html>

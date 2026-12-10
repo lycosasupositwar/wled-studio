@@ -24,12 +24,20 @@ type Stats struct {
 	CanvasHeight   int     `json:"canvasHeight"`
 }
 
+type frameSnapshot struct {
+	rgb    []byte
+	width  int
+	height int
+	at     time.Time
+}
+
 // Dispatcher sends RGB frames to all enabled devices concurrently and tracks telemetry.
 type Dispatcher struct {
 	mu          sync.Mutex
 	conn        *net.UDPConn
 	addrCache   map[string]*net.UDPAddr
 	devBufs     map[string][]byte
+	lastFrames  map[string]*frameSnapshot
 	ddpSeq      uint8
 	artSeq      uint8
 	e131Seq     uint8
@@ -51,13 +59,14 @@ func NewDispatcher() (*Dispatcher, error) {
 	}
 	_ = conn.SetWriteBuffer(1024 * 1024)
 	return &Dispatcher{
-		conn:      conn,
-		addrCache: make(map[string]*net.UDPAddr),
-		devBufs:   make(map[string][]byte),
-		ddpSeq:    1,
-		artSeq:    1,
-		e131Seq:   1,
-		winStart:  time.Now(),
+		conn:       conn,
+		addrCache:  make(map[string]*net.UDPAddr),
+		devBufs:    make(map[string][]byte),
+		lastFrames: make(map[string]*frameSnapshot),
+		ddpSeq:     1,
+		artSeq:     1,
+		e131Seq:    1,
+		winStart:   time.Now(),
 	}, nil
 }
 
@@ -167,6 +176,28 @@ func (d *Dispatcher) SendFrameTo(rgb []byte, width, height int, source string, c
 
 	now := time.Now()
 	d.lastFrameAt = now
+
+	// Store latest raw RGB snapshot for live UI preview (per targetID and global "all")
+	snapKey := "all"
+	if singleTarget {
+		snapKey = targetID
+	}
+	frameLen := width * height * 3
+	snap, ok := d.lastFrames[snapKey]
+	if !ok || cap(snap.rgb) < frameLen {
+		snap = &frameSnapshot{rgb: make([]byte, frameLen)}
+		d.lastFrames[snapKey] = snap
+	}
+	snap.rgb = snap.rgb[:frameLen]
+	copy(snap.rgb, rgb[:frameLen])
+	snap.width = width
+	snap.height = height
+	snap.at = now
+	if !singleTarget {
+		// Also expose latest global frame as fallback
+		d.lastFrames["all"] = snap
+	}
+
 	d.winFrames++
 	d.winPackets += framePackets
 	d.winBytes += frameBytes
@@ -212,6 +243,26 @@ func (d *Dispatcher) BlackoutTarget(cfg config.AppConfig, targetID string) {
 	}
 	black := make([]byte, w*h*3)
 	d.SendFrameTo(black, w, h, "blackout", cfg, targetID)
+}
+
+// LastFrame returns a copy of the most recent RGB frame sent to targetID (or global "all").
+func (d *Dispatcher) LastFrame(targetID string) ([]byte, int, int, bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	key := targetID
+	if key == "" {
+		key = "all"
+	}
+	snap, ok := d.lastFrames[key]
+	if (!ok || time.Since(snap.at) > 5*time.Second) && key != "all" {
+		snap, ok = d.lastFrames["all"]
+	}
+	if !ok || len(snap.rgb) == 0 || time.Since(snap.at) > 5*time.Second {
+		return nil, 0, 0, false
+	}
+	cp := make([]byte, len(snap.rgb))
+	copy(cp, snap.rgb)
+	return cp, snap.width, snap.height, true
 }
 
 // Stats returns a snapshot of current streaming metrics.

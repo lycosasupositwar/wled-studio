@@ -271,6 +271,7 @@ export class AnimationStudio {
       this.app.toast('Diffusion de l’animation en direct sur WLED !', 'ok');
     });
 
+    document.getElementById('btn-anim-send-server')?.addEventListener('click', () => this.saveAndPlayOnServer());
     document.getElementById('btn-anim-save').addEventListener('click', () => this.saveToServer());
     document.getElementById('btn-anim-gif').addEventListener('click', () => this.exportGIF());
 
@@ -1023,7 +1024,20 @@ export class AnimationStudio {
     }
   }
 
-  async saveToServer() {
+  async saveAndPlayOnServer() {
+    const saved = await this.saveToServer(true);
+    if (!saved || !saved.id) return;
+    this.app.stopStream();
+    const t = encodeURIComponent(this.app.targetDevice || 'all');
+    const resp = await fetch(`api/animation/play/${encodeURIComponent(saved.id)}?target=${t}`, { method: 'POST' });
+    if (resp.ok) {
+      this.app.serverRunning = true;
+      this.app._updateStreamButton();
+      this.app.toast(`🚀 "${saved.name}" tourne maintenant sur le serveur (vous pouvez fermer cette page) !`, 'ok');
+    }
+  }
+
+  async saveToServer(silent = false) {
     const name = document.getElementById('anim-name').value.trim() || 'Mon Animation';
     const payload = {
       id: this.currentId,
@@ -1042,9 +1056,11 @@ export class AnimationStudio {
       const saved = await resp.json();
       this.currentId = saved.id;
       await this.loadLibrary();
-      this.app.toast(`Animation "${name}" sauvegardée sur le serveur !`, 'ok');
+      if (!silent) this.app.toast(`Animation "${name}" sauvegardée sur le serveur !`, 'ok');
+      return saved;
     } else {
       this.app.toast('Erreur lors de la sauvegarde', 'err');
+      return null;
     }
   }
 

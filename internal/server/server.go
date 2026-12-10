@@ -85,6 +85,7 @@ func (s *Server) registerRoutes() {
 
 	// Telemetry & System Info
 	s.mux.HandleFunc("/api/stats", s.handleStats)
+	s.mux.HandleFunc("/api/preview/frame", s.handlePreviewFrame)
 	s.mux.HandleFunc("/api/audiosync", s.handleAudioSync)
 	s.mux.HandleFunc("/api/network", s.handleNetwork)
 	s.mux.HandleFunc("/api/blackout", s.handleBlackout)
@@ -316,6 +317,23 @@ func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
 		"audioSync":     as,
 		"version":       s.version,
 	})
+}
+
+func (s *Server) handlePreviewFrame(w http.ResponseWriter, r *http.Request) {
+	target := r.URL.Query().Get("target")
+	rgb, width, height, ok := s.dispatcher.LastFrame(target)
+	if !ok {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	out := make([]byte, 4+len(rgb))
+	binary.BigEndian.PutUint16(out[0:2], uint16(width))
+	binary.BigEndian.PutUint16(out[2:4], uint16(height))
+	copy(out[4:], rgb)
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(out)
 }
 
 func (s *Server) handleAudioSync(w http.ResponseWriter, r *http.Request) {

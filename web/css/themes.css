@@ -1,0 +1,469 @@
+/* ==========================================================================
+ * WLED Studio — Appearance Engine
+ * 5 Visual Themes + 6 Completely Distinct UI Layouts + 6 Accent Palettes
+ * ========================================================================== */
+
+/* -------------------- 1. VISUAL THEMES (data-theme) -------------------- */
+
+/* Theme 2: Light Modern (Apple / HA Light inspired) */
+html[data-theme="light"] {
+  --bg: #eef2f7;
+  --bg-elev: #ffffff;
+  --bg-card: rgba(255, 255, 255, 0.92);
+  --bg-soft: rgba(15, 23, 42, 0.05);
+  --border: rgba(15, 23, 42, 0.10);
+  --border-strong: rgba(15, 23, 42, 0.20);
+  --text: #0f172a;
+  --muted: #475569;
+  --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+html[data-theme="light"] body {
+  background: radial-gradient(circle at 15% 0%, rgba(139, 92, 246, 0.09), transparent 45%),
+              radial-gradient(circle at 85% 15%, rgba(6, 182, 212, 0.09), transparent 45%),
+              var(--bg);
+}
+html[data-theme="light"] .sidebar,
+html[data-theme="light"] .topbar,
+html[data-theme="light"] .mobile-nav {
+  background: rgba(255, 255, 255, 0.92);
+}
+html[data-theme="light"] .nav-item.active {
+  color: #0f172a;
+  background: rgba(139, 92, 246, 0.14);
+}
+html[data-theme="light"] .field input[type="text"],
+html[data-theme="light"] .field input[type="number"],
+html[data-theme="light"] .field select,
+html[data-theme="light"] .field textarea,
+html[data-theme="light"] .select-sm,
+html[data-theme="light"] .input-inline,
+html[data-theme="light"] .pl-add-bar select,
+html[data-theme="light"] .pl-add-bar input {
+  background: #f8fafc;
+  color: #0f172a;
+}
+html[data-theme="light"] .info-banner {
+  background: rgba(16, 185, 129, 0.12);
+  color: #065f46;
+}
+html[data-theme="light"] .quick-srv-btn,
+html[data-theme="light"] .tool-btn {
+  background: rgba(15, 23, 42, 0.04);
+  color: #0f172a;
+}
+html[data-theme="light"] .status-pill.live,
+html[data-theme="light"] .status-pill.server-mode {
+  color: #047857;
+}
+html[data-theme="light"] .badge {
+  color: #5b21b6;
+}
+html[data-theme="light"] .dpad-btn {
+  color: #0f172a;
+  background: rgba(15, 23, 42, 0.08);
+}
+
+/* Theme 3: Pure OLED Black */
+html[data-theme="oled"] {
+  --bg: #000000;
+  --bg-elev: #050505;
+  --bg-card: #08080a;
+  --bg-soft: rgba(255, 255, 255, 0.05);
+  --border: rgba(255, 255, 255, 0.10);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --shadow: none;
+}
+html[data-theme="oled"] body { background: #000000; }
+html[data-theme="oled"] .sidebar,
+html[data-theme="oled"] .topbar,
+html[data-theme="oled"] .mobile-nav {
+  background: #000000;
+}
+
+/* Theme 4: Home Assistant Native */
+html[data-theme="ha"] {
+  --bg: #111111;
+  --bg-elev: #1c1c1c;
+  --bg-card: #1c1c1c;
+  --bg-soft: rgba(255, 255, 255, 0.06);
+  --border: rgba(255, 255, 255, 0.10);
+  --accent: #03a9f4;
+  --accent-2: #18bcf2;
+  --radius: 12px;
+  --shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+html[data-theme="ha"] body { background: #111111; }
+html[data-theme="ha"] .sidebar,
+html[data-theme="ha"] .topbar,
+html[data-theme="ha"] .mobile-nav {
+  background: #1c1c1c;
+}
+
+/* Theme 5: Cyberpunk / Retro Arcade */
+html[data-theme="cyberpunk"] {
+  --bg: #080414;
+  --bg-elev: #120826;
+  --bg-card: rgba(20, 8, 42, 0.88);
+  --bg-soft: rgba(255, 0, 180, 0.08);
+  --border: rgba(0, 240, 255, 0.28);
+  --border-strong: rgba(255, 0, 180, 0.55);
+  --accent: #ff0099;
+  --accent-2: #00f0ff;
+  --radius: 4px;
+  --radius-sm: 3px;
+  --shadow: 0 0 22px rgba(255, 0, 153, 0.22);
+}
+html[data-theme="cyberpunk"] body {
+  background: radial-gradient(circle at 20% 0%, rgba(255, 0, 153, 0.20), transparent 45%),
+              radial-gradient(circle at 80% 100%, rgba(0, 240, 255, 0.18), transparent 45%),
+              #080414;
+}
+
+/* -------------------- 2. ACCENT COLORS (data-accent) -------------------- */
+html[data-accent="cyan"]    { --accent: #06b6d4; --accent-2: #38bdf8; }
+html[data-accent="emerald"] { --accent: #10b981; --accent-2: #34d399; }
+html[data-accent="pink"]    { --accent: #ec4899; --accent-2: #f472b6; }
+html[data-accent="orange"]  { --accent: #f97316; --accent-2: #facc15; }
+html[data-accent="ha-blue"] { --accent: #03a9f4; --accent-2: #18bcf2; }
+
+/* -------------------- 3. SIX DISTINCT UI LAYOUTS (data-layout) -------------------- */
+
+/* Layout 2: FLOATING DOCK (macOS / VisionOS — no sidebar, floating glass dock at bottom) */
+@media (min-width: 901px) {
+  html[data-layout="dock"] .app-shell {
+    flex-direction: column;
+  }
+  html[data-layout="dock"] .sidebar {
+    position: fixed;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    width: auto;
+    max-width: calc(100vw - 32px);
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    padding: 8px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: 22px;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+    z-index: 60;
+    gap: 8px;
+  }
+  html[data-layout="dock"] .sidebar .brand,
+  html[data-layout="dock"] .sidebar .sidebar-footer {
+    display: none;
+  }
+  html[data-layout="dock"] .sidebar .nav-list {
+    flex-direction: row;
+    gap: 6px;
+  }
+  html[data-layout="dock"] .sidebar .nav-item {
+    flex-direction: column;
+    gap: 3px;
+    padding: 8px 14px;
+    font-size: 11px;
+    border-radius: 14px;
+  }
+  html[data-layout="dock"] .sidebar .nav-item:hover {
+    transform: translateY(-4px);
+  }
+  html[data-layout="dock"] .content {
+    padding-bottom: 96px;
+  }
+  html[data-layout="dock"] .view {
+    max-width: 1480px;
+  }
+  html[data-layout="dock"] .mobile-logo {
+    display: block;
+  }
+}
+
+/* Layout 3: TOPBAR TABS (Home Assistant / Web App style — horizontal tab bar under header, ideal for Ingress!) */
+@media (min-width: 901px) {
+  html[data-layout="topbar-tabs"] .app-shell {
+    flex-direction: column;
+  }
+  html[data-layout="topbar-tabs"] .sidebar {
+    width: 100%;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 20px;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    order: 2;
+  }
+  html[data-layout="topbar-tabs"] .main-area {
+    order: 3;
+  }
+  html[data-layout="topbar-tabs"] .sidebar .brand {
+    padding: 0;
+  }
+  html[data-layout="topbar-tabs"] .sidebar .brand-sub {
+    display: none;
+  }
+  html[data-layout="topbar-tabs"] .sidebar .nav-list {
+    flex-direction: row;
+    flex: 0 1 auto;
+    gap: 6px;
+  }
+  html[data-layout="topbar-tabs"] .sidebar .nav-item {
+    padding: 8px 13px;
+    font-size: 13px;
+  }
+  html[data-layout="topbar-tabs"] .sidebar .sidebar-footer {
+    flex-direction: row;
+    align-items: center;
+    border-top: none;
+    padding-top: 0;
+    gap: 10px;
+  }
+  html[data-layout="topbar-tabs"] .sidebar .master-box {
+    padding: 6px 10px;
+    min-width: 140px;
+  }
+  html[data-layout="topbar-tabs"] .view {
+    max-width: 1440px;
+  }
+}
+
+/* Layout 4: COMPACT PRO (Slim icon rail 68px + dense pro cards like xLights / Resolume) */
+@media (min-width: 901px) {
+  html[data-layout="compact"] .sidebar {
+    width: 72px;
+    padding: 14px 8px;
+    align-items: center;
+  }
+  html[data-layout="compact"] .sidebar .brand > div,
+  html[data-layout="compact"] .sidebar .nav-item span,
+  html[data-layout="compact"] .sidebar .sidebar-footer .label-sm,
+  html[data-layout="compact"] .sidebar .sidebar-footer .lang-select,
+  html[data-layout="compact"] .sidebar .sidebar-footer .master-box {
+    display: none;
+  }
+  html[data-layout="compact"] .sidebar .nav-item {
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border-radius: 12px;
+  }
+  html[data-layout="compact"] .content {
+    padding: 12px 14px;
+  }
+  html[data-layout="compact"] .card {
+    padding: 13px;
+    border-radius: 11px;
+  }
+  html[data-layout="compact"] .card + .card {
+    margin-top: 10px;
+  }
+  html[data-layout="compact"] .studio-grid,
+  html[data-layout="compact"] .grid-2 {
+    gap: 12px;
+  }
+  html[data-layout="compact"] .view {
+    max-width: 1680px;
+  }
+}
+
+/* Layout 5: CINEMA HERO STAGE (Giant centered LED matrix preview on top, horizontal controls below) */
+html[data-layout="stage"] .studio-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+html[data-layout="stage"] .stage-column {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.65fr);
+  gap: 16px;
+  align-items: start;
+}
+html[data-layout="stage"] .stage-column .card + .card {
+  margin-top: 0;
+}
+html[data-layout="stage"] .controls-column {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+html[data-layout="stage"] .controls-column .card + .card {
+  margin-top: 0;
+}
+html[data-layout="stage"] #led-preview {
+  max-height: 520px;
+}
+@media (max-width: 900px) {
+  html[data-layout="stage"] .stage-column,
+  html[data-layout="stage"] .controls-column {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Layout 6: TOUCH REMOTE / WALL KIOSK (Big friendly buttons, stacked cards, ideal for wall tablet / family use) */
+html[data-layout="remote"] .sidebar {
+  display: none;
+}
+html[data-layout="remote"] .mobile-logo {
+  display: block;
+}
+html[data-layout="remote"] .studio-grid,
+html[data-layout="remote"] .grid-2 {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 780px;
+  margin: 0 auto;
+}
+html[data-layout="remote"] .btn {
+  padding: 13px 18px;
+  font-size: 15px;
+  border-radius: 14px;
+}
+html[data-layout="remote"] .quick-srv-btn,
+html[data-layout="remote"] .fx-tile,
+html[data-layout="remote"] .source-card {
+  padding: 18px 14px;
+  border-radius: 16px;
+}
+html[data-layout="remote"] .quick-srv-btn span,
+html[data-layout="remote"] .fx-tile span {
+  font-size: 28px;
+}
+html[data-layout="remote"] .slider {
+  height: 10px;
+}
+html[data-layout="remote"] .slider::-webkit-slider-thumb {
+  width: 24px;
+  height: 24px;
+}
+html[data-layout="remote"] .mobile-nav {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  height: calc(var(--mnav-h) + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--bg-elev);
+  border-top: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  z-index: 50;
+}
+html[data-layout="remote"] .mnav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+html[data-layout="remote"] .mnav-item svg { width: 22px; height: 22px; }
+html[data-layout="remote"] .mnav-item.active { color: var(--accent-2); }
+html[data-layout="remote"] .content {
+  padding-bottom: calc(var(--mnav-h) + 28px);
+}
+
+/* Mobile PWA specific styling so ALL 6 layouts feel distinct & 100% responsive on phones */
+@media (max-width: 900px) {
+  /* Dock layout on mobile: floating iOS-style pill dock */
+  html[data-layout="dock"] .mobile-nav {
+    left: 12px;
+    right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    height: 60px;
+    padding-bottom: 0;
+    border-radius: 22px;
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  }
+  html[data-layout="dock"] .content {
+    padding-bottom: calc(86px + env(safe-area-inset-bottom));
+  }
+
+  /* Topbar-tabs layout on mobile: sleek top scrollable tab bar */
+  html[data-layout="topbar-tabs"] .mobile-nav {
+    position: sticky;
+    top: 0;
+    bottom: auto;
+    height: 48px;
+    padding-bottom: 0;
+    border-top: none;
+    border-bottom: 1px solid var(--border);
+    order: 2;
+  }
+  html[data-layout="topbar-tabs"] .mnav-item svg { display: none; }
+  html[data-layout="topbar-tabs"] .mnav-item { font-size: 12px; font-weight: 600; }
+  html[data-layout="topbar-tabs"] .content {
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+
+  /* Compact Pro on mobile: tight spacing for maximum info density */
+  html[data-layout="compact"] .content { padding: 8px 8px calc(var(--mnav-h) + 12px + env(safe-area-inset-bottom)); }
+  html[data-layout="compact"] .card { padding: 11px; border-radius: 11px; }
+  html[data-layout="compact"] .card + .card { margin-top: 8px; }
+  html[data-layout="compact"] .btn { padding: 7px 10px; font-size: 12px; }
+
+  /* Cinema Stage on mobile: edge-to-edge LED bezel */
+  html[data-layout="stage"] .led-bezel { padding: 6px; min-height: 240px; }
+
+  /* Modal layout picker stacks cleanly on narrow phones */
+  .layout-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* -------------------- 4. APPEARANCE MODAL PICKER -------------------- */
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 8px;
+}
+.layout-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.pick-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-soft);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.pick-card:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+.pick-card.active {
+  border-color: var(--accent-2);
+  background: rgba(6, 182, 212, 0.14);
+  box-shadow: 0 0 0 1px var(--accent-2);
+}
+.pick-card strong { font-size: 13px; }
+.pick-card small { font-size: 11px; color: var(--muted); }
+
+.accent-dots {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.accent-dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+.accent-dot:hover { transform: scale(1.1); }
+.accent-dot.active {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px var(--accent-2);
+}

@@ -11,7 +11,8 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>WLED Studio — LED Matrix Live &amp; Animation Controller</title>
-  <link rel="stylesheet" href="css/style.css?v=18" />
+  <link rel="stylesheet" href="css/style.css?v=23" />
+  <link rel="stylesheet" href="css/themes.css?v=23" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -93,6 +94,7 @@
           </div>
         </div>
         <div class="topbar-actions">
+          <button id="btn-open-appearance" class="btn btn-soft btn-icon" title="Apparence : Thèmes &amp; 6 Dispositions UI">🎨</button>
           <select id="target-device-select" class="select-sm" title="Cible : Mur Virtuel ou contrôle indépendant d'une matrice">
             <option value="all">🧩 Toutes (Mur)</option>
           </select>
@@ -867,6 +869,86 @@
     </nav>
   </div>
 
+  <!-- Appearance & UI Experience Modal -->
+  <div id="appearance-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog card">
+      <div class="card-header">
+        <div>
+          <h3>🎨 Apparence &amp; Expérience UI</h3>
+          <p class="muted-sm">Personnalisez la disposition, le thème et les couleurs en direct.</p>
+        </div>
+        <button id="appearance-close" class="btn btn-ghost btn-icon">✕</button>
+      </div>
+
+      <div class="form-stack">
+        <div>
+          <div class="label-sm mb-8">📐 Disposition de l'interface (6 expériences)</div>
+          <div class="layout-grid">
+            <button class="pick-card active" data-pick-layout="studio">
+              <strong>🖥️ Studio Classique</strong>
+              <small>Barre latérale gauche + aperçu &amp; outils</small>
+            </button>
+            <button class="pick-card" data-pick-layout="dock">
+              <strong>🍎 Dock Flottant</strong>
+              <small>Plein écran + dock translucide en bas</small>
+            </button>
+            <button class="pick-card" data-pick-layout="topbar-tabs">
+              <strong>📑 Onglets Haut (HA)</strong>
+              <small>Barre d'onglets horizontale (idéal Ingress)</small>
+            </button>
+            <button class="pick-card" data-pick-layout="compact">
+              <strong>⚡ Compact Pro</strong>
+              <small>Rail d'icônes fin + densité maximale</small>
+            </button>
+            <button class="pick-card" data-pick-layout="stage">
+              <strong>🎬 Cinéma / Scène</strong>
+              <small>Aperçu LED géant en haut + grille dessous</small>
+            </button>
+            <button class="pick-card" data-pick-layout="remote">
+              <strong>🎛️ Télécommande</strong>
+              <small>Gros boutons tactiles pour tablette/mur</small>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="label-sm mb-8">🎨 Thème visuel (5 ambiances)</div>
+          <div class="theme-grid">
+            <button class="pick-card active" data-pick-theme="neon"><strong>🌌 Nuit Néon</strong><small>Verre sombre</small></button>
+            <button class="pick-card" data-pick-theme="light"><strong>☀️ Clair</strong><small>Mode jour</small></button>
+            <button class="pick-card" data-pick-theme="oled"><strong>🖤 OLED Pur</strong><small>Noir absolu</small></button>
+            <button class="pick-card" data-pick-theme="ha"><strong>🏠 Home Assistant</strong><small>Natif HA</small></button>
+            <button class="pick-card" data-pick-theme="cyberpunk"><strong>🕹️ Cyberpunk</strong><small>Néon arcade</small></button>
+          </div>
+        </div>
+
+        <div class="row-between" style="flex-wrap:wrap;gap:12px;">
+          <div>
+            <div class="label-sm mb-8">Couleur d'accent</div>
+            <div class="accent-dots">
+              <button class="accent-dot active" data-pick-accent="violet" style="background:#8b5cf6" title="Violet"></button>
+              <button class="accent-dot" data-pick-accent="cyan" style="background:#06b6d4" title="Cyan"></button>
+              <button class="accent-dot" data-pick-accent="emerald" style="background:#10b981" title="Émeraude"></button>
+              <button class="accent-dot" data-pick-accent="pink" style="background:#ec4899" title="Rose"></button>
+              <button class="accent-dot" data-pick-accent="orange" style="background:#f97316" title="Orange"></button>
+              <button class="accent-dot" data-pick-accent="ha-blue" style="background:#03a9f4" title="Bleu HA"></button>
+            </div>
+          </div>
+
+          <div>
+            <div class="label-sm mb-8">Style aperçu LED</div>
+            <div class="segmented" style="margin-top:0;">
+              <button class="seg-btn active" data-pick-led="round">Diodes</button>
+              <button class="seg-btn" data-pick-led="glow">Halo</button>
+              <button class="seg-btn" data-pick-led="pixel">Pixels</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Device Edit Modal -->
   <div id="device-modal" class="modal hidden">
     <div class="modal-backdrop"></div>
@@ -970,6 +1052,6 @@
   <video id="hidden-video" playsinline muted class="hidden"></video>
   <img id="hidden-image" class="hidden" alt="" />
 
-  <script type="module" src="js/app.js?v=21"></script>
+  <script type="module" src="js/app.js?v=22"></script>
 </body>
 </html>

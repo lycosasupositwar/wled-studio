@@ -7,6 +7,7 @@ import { ArcadeManager } from './games.js';
 import { MiniGIFEncoder } from './gif-encoder.js';
 import { renderQRCodeSVG } from './qrcode.js';
 import { I18n } from './i18n.js';
+import { AppearanceManager } from './appearance.js';
 
 class WLEDStudioApp {
   constructor() {
@@ -35,6 +36,7 @@ class WLEDStudioApp {
     this.arcade = new ArcadeManager(this);
     this.sources.arcadeProvider = this.arcade;
     this.playlist = new PlaylistManager(this);
+    this.appearance = new AppearanceManager(this);
 
     this._initNavigation();
     this._initControls();

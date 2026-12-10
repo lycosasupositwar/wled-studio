@@ -1011,7 +1011,7 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, anim := range payload.Animations {
-		_, _ = s.animStore.Upsert(anim)
+		_ = s.animStore.Upsert(anim)
 	}
 	s.dispatcher.ClearAddrCache()
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -1031,7 +1031,7 @@ func (s *Server) handlePomodoroStart(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	target := r.URL.Query().Get("target")
-	s.engines.TargetForStart(target).StartPomodoro(body.WorkMin, body.BreakMin)
+	s.manager.TargetForStart(target).StartPomodoro(body.WorkMin, body.BreakMin)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -1041,7 +1041,7 @@ func (s *Server) handleAQIStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	target := r.URL.Query().Get("target")
-	s.engines.TargetForStart(target).StartAirQuality()
+	s.manager.TargetForStart(target).StartAirQuality()
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -1055,7 +1055,7 @@ func (s *Server) handleSunriseStart(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	target := r.URL.Query().Get("target")
-	s.engines.TargetForStart(target).StartSunrise(body.DurationMin)
+	s.manager.TargetForStart(target).StartSunrise(body.DurationMin)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 

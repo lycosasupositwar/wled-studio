@@ -574,7 +574,9 @@ func (e *Engine) StartCountdown(title string, seconds int, targetDate string, co
 			rem := time.Until(target)
 			var val string
 			if rem <= 0 {
-				val = "00:00"
+				// Auto-launch Fireworks celebration when Countdown hits 00:00!
+				go e.StartFireworks()
+				return
 			} else if rem >= 24*time.Hour {
 				days := int(rem.Hours() / 24)
 				val = fmt.Sprintf("J-%d", days)

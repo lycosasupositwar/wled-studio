@@ -132,10 +132,11 @@ class WLEDStudioApp {
         }
       }
 
-      // Sync Multi-Panel Scenes UI, MQTT, Rooms, Uptime, Events, Macros & Kiosk
+      // Sync Multi-Panel Scenes UI, MQTT, Rooms, Uptime, Events, Macros, Tamadex & Kiosk
       this._renderScenesUI();
       this._renderRoomsUI();
       this._renderMacrosUI();
+      this._renderTamadexUI();
       this._loadMQTTStatus();
       this._loadUptimeStatus();
       this._loadEventsLog();
@@ -613,6 +614,7 @@ class WLEDStudioApp {
         this._updatePetStatus(st);
         this.serverRunning = true;
         this._updateStreamButton();
+        await this.loadConfig();
         this.toast(`🥚 Éclosion : ${st.variant || st.species} (${(st.rarity || 'common').toUpperCase()}) !`, 'ok');
       }
     });
@@ -627,11 +629,73 @@ class WLEDStudioApp {
           const st = await resp.json();
           this._updatePetStatus(st);
           if (b.dataset.petAct === 'revive') {
+            await this.loadConfig();
             this.toast(`🥚 Nouvel œuf éclos : ${st.variant || st.species} [${(st.rarity || 'common').toUpperCase()}] !`, 'ok');
           } else {
             this.toast(`🐾 Compagnon ravi !`, 'ok');
           }
         }
+      });
+    });
+
+    // Zen / Festive 24/7 Modes (Aquarium, Aurora, Fireworks)
+    document.querySelectorAll('[data-zen-mode]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        this.stopStream();
+        const mode = btn.dataset.zenMode;
+        await fetch('api/zen/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode, target: this.targetDevice || 'all' }),
+        });
+        this.serverRunning = true;
+        this._updateStreamButton();
+        this.toast(`✨ Mode "${mode}" lancé sur le serveur !`, 'ok');
+      });
+    });
+
+    // Live Sport Scoreboard
+    this._scoreA = 0;
+    this._scoreB = 0;
+    const pushScore = async () => {
+      document.getElementById('score-val-a').textContent = String(this._scoreA);
+      document.getElementById('score-val-b').textContent = String(this._scoreB);
+      this.stopStream();
+      await fetch('api/scoreboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scoreA: this._scoreA, scoreB: this._scoreB,
+          colorA: document.getElementById('score-col-a')?.value || '#22d3ee',
+          colorB: document.getElementById('score-col-b')?.value || '#ec4899',
+          target: this.targetDevice || 'all',
+        }),
+      });
+      this.serverRunning = true;
+      this._updateStreamButton();
+    };
+    document.querySelectorAll('[data-score-btn]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [team, delta] = btn.dataset.scoreBtn.split(',');
+        if (team === 'a') this._scoreA = Math.max(0, this._scoreA + Number(delta));
+        else this._scoreB = Math.max(0, this._scoreB + Number(delta));
+        pushScore();
+      });
+    });
+    document.getElementById('btn-score-reset')?.addEventListener('click', () => {
+      this._scoreA = 0; this._scoreB = 0; pushScore();
+    });
+
+    // Visual DJ Launchpad Pads
+    document.querySelectorAll('[data-lp]').forEach((btn) => {
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        const [pad, color] = btn.dataset.lp.split(',');
+        fetch('api/launchpad', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pad, color, target: this.targetDevice || 'all' }),
+        });
       });
     });
 
@@ -1584,8 +1648,44 @@ action:
       const flags = [];
       if (st.poop) flags.push('💩 À nettoyer !');
       if (st.sick) flags.push('🤒 Malade !');
-      el.innerHTML = `${badge} <strong>${st.variant || st.species}</strong> • ❤️ ${st.happiness}% • 🍖 ${st.hunger}% • Âge ${st.age || 0}${flags.length ? ' • <strong>' + flags.join(' ') + '</strong>' : ''}`;
+      el.innerHTML = `${badge} <strong>${st.variant || st.species}</strong> (${st.stage || 'Bébé'}) • ❤️ ${st.happiness}% • 🍖 ${st.hunger}% • Âge ${st.age || 0}${flags.length ? ' • <strong>' + flags.join(' ') + '</strong>' : ''}`;
     }
+  }
+
+  _renderTamadexUI() {
+    const dex = this.config?.tamadex || [];
+    const cnt = document.getElementById('tamadex-count');
+    if (cnt) cnt.textContent = String(dex.length);
+    const list = document.getElementById('tamadex-list');
+    if (!list) return;
+    if (dex.length === 0) {
+      list.innerHTML = `<span class="muted-sm">Adoptez votre premier compagnon pour démarrer votre collection !</span>`;
+      return;
+    }
+    const icons = { cat: '🐱', robot: '🤖', alien: '👽', dragon: '🐉', dino: '🦖', ghost: '👻' };
+    list.innerHTML = dex.map((e, i) => `
+      <button type="button" class="btn btn-soft btn-sm" data-dex-idx="${i}" title="Rappeler ${e.variant} (${e.rarity})">
+        ${icons[e.species] || '🐾'} ${e.variant}
+      </button>
+    `).join('');
+    list.querySelectorAll('[data-dex-idx]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const entry = dex[Number(b.dataset.dexIdx)];
+        if (!entry) return;
+        this.stopStream();
+        const resp = await fetch('api/pet/recall', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ species: entry.species, rarity: entry.rarity, variant: entry.variant, target: this.targetDevice || 'all' }),
+        });
+        if (resp.ok) {
+          this._updatePetStatus(await resp.json());
+          this.serverRunning = true;
+          this._updateStreamButton();
+          this.toast(`📖 ${entry.variant} rappelé sur la matrice !`, 'ok');
+        }
+      });
+    });
   }
 
   _startDictation(onResult) {

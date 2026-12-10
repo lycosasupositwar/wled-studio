@@ -577,6 +577,20 @@ const PHRASES = {
   '🎨 Éditeur Pixel Art': ['🎨 Pixel Art Editor', '🎨 Pixel-Art Editor', '🎨 Editor Pixel Art'],
   '🌉 Storyboard Multi-Matrices': ['🌉 Multi-Matrix Storyboard', '🌉 Multi-Matrix Storyboard', '🌉 Storyboard Multi-Matriz'],
   '💬 Bibliothèque & Texte': ['💬 Library & Text', '💬 Bibliothek & Text', '💬 Biblioteca y Texto'],
+
+  // Tamadex, 3 Species, Zen Modes, Scoreboard, Launchpad
+  'Aurores': ['Aurora', 'Polarlicht', 'Auroras'],
+  "Feu d'Artifice": ['Fireworks', 'Feuerwerk', 'Fuegos Artif.'],
+  '🐉 Dragon': ['🐉 Dragon', '🐉 Drache', '🐉 Dragón'],
+  '🦖 Dino': ['🦖 Dino', '🦖 Dino', '🦖 Dino'],
+  '👻 Fantôme': ['👻 Ghost', '👻 Geist', '👻 Fantasma'],
+  'Cliquez pour rappeler un compagnon débloqué': ['Click to recall an unlocked pet', 'Klicken um ein freigeschaltetes Tier zu rufen', 'Haz clic para llamar una mascota desbloqueada'],
+  '🏆 Tableau de Score Sport / Jeux': ['🏆 Live Sport / Game Scoreboard', '🏆 Live-Anzeigetafel', '🏆 Marcador Deportivo / Juegos'],
+  'Affiche le score en direct sur votre matrice LED (baby-foot, ping-pong, fléchettes…).': ['Displays live score on your LED matrix (foosball, ping-pong, darts…).', 'Zeigt Live-Punkte auf der LED-Matrix (Kicker, Tischtennis, Darts…).', 'Muestra el marcador en vivo en tu matriz LED (futbolín, ping-pong…).'],
+  'Équipe A': ['Team A', 'Team A', 'Equipo A'],
+  'Équipe B': ['Team B', 'Team B', 'Equipo B'],
+  '🎹 Mini Launchpad Visuel (Pads DJ)': ['🎹 Visual DJ Launchpad', '🎹 Visuelles DJ-Launchpad', '🎹 Launchpad DJ Visual'],
+  'Tapez sur les pads pour envoyer des ondes, lasers et flashs en direct sur vos LEDs !': ['Tap the pads to fire ripples, lasers and flashes live onto your LEDs!', 'Tippe auf die Pads für Wellen, Laser und Blitze live auf den LEDs!', 'Pulsa los pads para lanzar ondas, láseres y destellos en tus LEDs!'],
 };
 
 const LANG_INDEX = { en: 0, de: 1, es: 2 };

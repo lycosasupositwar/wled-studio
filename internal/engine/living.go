@@ -6,16 +6,19 @@ import (
 	"math/rand"
 	"sync"
 	"time"
+
+	"wledsync/internal/config"
 )
 
 /* ============================================================
-   1. AUTONOMOUS CLASSIC TAMAGOTCHI LED PET (Cat / Robot / Alien)
+   1. AUTONOMOUS CLASSIC TAMAGOTCHI LED PET (6 Species + Rarity + Evolution)
    ============================================================ */
 
 type PetStatus struct {
-	Species   string `json:"species"`
+	Species   string `json:"species"`   // "cat" | "robot" | "alien" | "dragon" | "dino" | "ghost"
 	Rarity    string `json:"rarity"`    // "common" | "rare" | "epic" | "legendary" | "shiny"
 	Variant   string `json:"variant"`   // e.g. "Roux", "Sakura", "Roi Doré", "Chromatique"
+	Stage     string `json:"stage"`     // "Bébé" | "Ado" | "Adulte"
 	Happiness int    `json:"happiness"` // 0 - 100
 	Hunger    int    `json:"hunger"`    // 0 - 100 (100 = full)
 	Poop      bool   `json:"poop"`      // needs cleaning!
@@ -28,10 +31,29 @@ type PetStatus struct {
 var (
 	petMu        sync.Mutex
 	petRng       = rand.New(rand.NewSource(time.Now().UnixNano()))
-	petState     = PetStatus{Species: "cat", Rarity: "common", Variant: "Classique", Happiness: 85, Hunger: 85, Alive: true, Mood: "happy"}
+	petState     = PetStatus{Species: "cat", Rarity: "common", Variant: "Chat Roux", Stage: "Bébé", Happiness: 85, Hunger: 85, Alive: true, Mood: "happy"}
 	petBoostEnd  time.Time
 	petBoostType string
 )
+
+func petStageForAge(age int) string {
+	if age >= 9 {
+		return "Adulte"
+	}
+	if age >= 3 {
+		return "Ado"
+	}
+	return "Bébé"
+}
+
+func normalizeSpecies(s string) string {
+	switch s {
+	case "robot", "alien", "dragon", "dino", "ghost":
+		return s
+	default:
+		return "cat"
+	}
+}
 
 func rollPetRarity(species string) (string, string) {
 	roll := petRng.Intn(100) // 0..99
@@ -44,6 +66,12 @@ func rollPetRarity(species string) (string, string) {
 			return "legendary", "Méca-Roi Doré 👑"
 		case "alien":
 			return "legendary", "Empereur Galactique 👑"
+		case "dragon":
+			return "legendary", "Dragon Solaire 👑"
+		case "dino":
+			return "legendary", "T-Rex Doré 👑"
+		case "ghost":
+			return "legendary", "Roi Boo Doré 👑"
 		default:
 			return "legendary", "Chat Royal Doré 👑"
 		}
@@ -53,6 +81,12 @@ func rollPetRarity(species string) (string, string) {
 			return "epic", "Cyber-Plasma"
 		case "alien":
 			return "epic", "Nébuleuse Néon"
+		case "dragon":
+			return "epic", "Dragon Améthyste"
+		case "dino":
+			return "epic", "Dino Magma"
+		case "ghost":
+			return "epic", "Spectre Néon"
 		default:
 			return "epic", "Sakura Néon"
 		}
@@ -62,6 +96,12 @@ func rollPetRarity(species string) (string, string) {
 			return "rare", "Titane Glacé"
 		case "alien":
 			return "rare", "Cosmique Violet"
+		case "dragon":
+			return "rare", "Dragon de Glace"
+		case "dino":
+			return "rare", "Dino Cobalt"
+		case "ghost":
+			return "rare", "Fantôme Cyan"
 		default:
 			return "rare", "Siamois Minuit"
 		}
@@ -71,6 +111,12 @@ func rollPetRarity(species string) (string, string) {
 			return "common", "Acier Bleu"
 		case "alien":
 			return "common", "Martien Vert"
+		case "dragon":
+			return "common", "Dragon Écarlate"
+		case "dino":
+			return "common", "Dino Émeraude"
+		case "ghost":
+			return "common", "Petit Fantôme"
 		default:
 			return "common", "Chat Roux"
 		}
@@ -93,6 +139,7 @@ func InteractPet(action string) PetStatus {
 		rar, variant := rollPetRarity(petState.Species)
 		petState.Rarity = rar
 		petState.Variant = variant
+		petState.Stage = "Bébé"
 		petState.Alive = true
 		petState.Sick = false
 		petState.Poop = false
@@ -153,18 +200,35 @@ func fillRectSafe(buf []byte, w, h, x, y, rw, rh int, r, g, b byte) {
 	}
 }
 
+// StartPetRecall recalls a previously unlocked Tamadex species+rarity onto the LED matrix!
+func (e *Engine) StartPetRecall(species, rarity, variant string) {
+	species = normalizeSpecies(species)
+	petMu.Lock()
+	petState.Species = species
+	petState.Rarity = rarity
+	petState.Variant = variant
+	petState.Alive = true
+	petState.Sick = false
+	petState.Poop = false
+	petState.Hunger = 85
+	petState.Happiness = 90
+	petState.Stage = petStageForAge(petState.Age)
+	petMu.Unlock()
+	e.StartPet(species)
+}
+
 // StartPet launches the classic autonomous 24/7 LED Tamagotchi companion on the matrix.
 func (e *Engine) StartPet(species string) {
-	if species != "robot" && species != "alien" {
-		species = "cat"
-	}
+	species = normalizeSpecies(species)
 	petMu.Lock()
 	if petState.Species != species || petState.Rarity == "" || !petState.Alive {
 		rar, variant := rollPetRarity(species)
 		petState.Rarity = rar
 		petState.Variant = variant
+		petState.Age = 0
 	}
 	petState.Species = species
+	petState.Stage = petStageForAge(petState.Age)
 	if !petState.Alive {
 		petState.Alive = true
 		petState.Hunger = 85
@@ -172,7 +236,15 @@ func (e *Engine) StartPet(species string) {
 		petState.Sick = false
 		petState.Poop = false
 	}
+	entry := config.TamadexEntry{
+		Key:     petState.Species + ":" + petState.Rarity,
+		Species: petState.Species,
+		Rarity:  petState.Rarity,
+		Variant: petState.Variant,
+		FoundAt: time.Now().Format("02/01 15:04"),
+	}
 	petMu.Unlock()
+	_ = e.store.UnlockTamadex(entry)
 
 	e.Stop()
 	e.mu.Lock()
@@ -213,6 +285,7 @@ func (e *Engine) StartPet(species string) {
 				// Classic Tamagotchi life decay (~every 3.5 min while awake)
 				if alive && !sleeping && tick%1900 == 0 && tick > 0 {
 					petState.Age++
+					petState.Stage = petStageForAge(petState.Age)
 					petState.Hunger = maxInt(0, petState.Hunger-1)
 					petState.Happiness = maxInt(0, petState.Happiness-1)
 					if petState.Poop {
@@ -412,37 +485,51 @@ func (e *Engine) StartPet(species string) {
 				// Body color per species & rarity (turns pale greenish when sick!)
 				var br, bg, bb byte = 249, 115, 22 // cat common orange
 				var er, eg, eb byte = 34, 197, 94   // green eyes
-				if species == "robot" {
+				switch species {
+				case "robot":
 					br, bg, bb = 96, 165, 250
 					er, eg, eb = 250, 204, 21
-				} else if species == "alien" {
+				case "alien":
 					br, bg, bb = 52, 211, 153
 					er, eg, eb = 236, 72, 153
+				case "dragon":
+					br, bg, bb = 220, 38, 38
+					er, eg, eb = 253, 224, 71
+				case "dino":
+					br, bg, bb = 22, 163, 74
+					er, eg, eb = 250, 204, 21
+				case "ghost":
+					br, bg, bb = 226, 232, 240
+					er, eg, eb = 56, 189, 248
 				}
 
 				switch rarity {
 				case "rare":
-					if species == "cat" {
+					switch species {
+					case "cat":
 						br, bg, bb = 99, 102, 241
-						er, eg, eb = 56, 189, 248
-					} else if species == "robot" {
+					case "robot", "ghost":
 						br, bg, bb = 34, 211, 238
-						er, eg, eb = 255, 255, 255
-					} else {
+					case "dragon":
+						br, bg, bb = 56, 189, 248 // ice dragon
+					case "dino":
+						br, bg, bb = 59, 130, 246 // cobalt dino
+					default:
 						br, bg, bb = 168, 85, 247
-						er, eg, eb = 250, 204, 21
 					}
+					er, eg, eb = 250, 204, 21
 				case "epic":
-					if species == "cat" {
+					switch species {
+					case "cat":
 						br, bg, bb = 236, 72, 153
-						er, eg, eb = 254, 240, 138
-					} else if species == "robot" {
+					case "robot", "dragon":
 						br, bg, bb = 192, 38, 211
-						er, eg, eb = 34, 211, 238
-					} else {
+					case "dino":
+						br, bg, bb = 249, 115, 22 // magma dino
+					default:
 						br, bg, bb = 244, 63, 94
-						er, eg, eb = 56, 189, 248
 					}
+					er, eg, eb = 34, 211, 238
 				case "legendary":
 					br, bg, bb = 250, 204, 21
 					er, eg, eb = 56, 189, 248
@@ -538,6 +625,35 @@ func (e *Engine) StartPet(species string) {
 							dp(dx, -1, 15, 23, 42) // dark visor
 						}
 						dp(0, 1, 56, 189, 248) // glowing power core
+					} else if species == "dragon" {
+						// Dragon horns, flapping wings & occasional fire puff!
+						dp(-2, -3, 253, 224, 71)
+						dp(2, -3, 253, 224, 71)
+						wy := -1 - ((tick / 3) % 2)
+						dp(-4, wy, dr, dg, db)
+						dp(4, wy, dr, dg, db)
+						if (tick/5)%4 == 0 && !sleeping {
+							fDir := 4
+							if dir < 0 {
+								fDir = -4
+							}
+							dp(fDir, 0, 249, 115, 22)
+							dp(fDir+(fDir/4), 0, 253, 224, 71)
+						}
+					} else if species == "dino" {
+						// Cute dorsal spikes + tail
+						dp(-1, -3, 250, 204, 21)
+						dp(1, -3, 250, 204, 21)
+						tSide := -4
+						if dir < 0 {
+							tSide = 4
+						}
+						dp(tSide, 1, br, bg, bb)
+					} else if species == "ghost" {
+						// Floating wavy sheet bottom
+						for dx := -2; dx <= 2; dx += 2 {
+							dp(dx, 2, br, bg, bb)
+						}
 					} else {
 						// Alien twin glowing antennae + big saucer face + smile
 						dp(-2, -3, br, bg, bb)

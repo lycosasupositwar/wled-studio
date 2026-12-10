@@ -118,7 +118,11 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/weather-window/start", s.handleWeatherWindowStart)
 	s.mux.HandleFunc("/api/pet/start", s.handlePetStart)
 	s.mux.HandleFunc("/api/pet/interact", s.handlePetInteract)
+	s.mux.HandleFunc("/api/pet/recall", s.handlePetRecall)
 	s.mux.HandleFunc("/api/pet/state", s.handlePetState)
+	s.mux.HandleFunc("/api/zen/start", s.handleZenStart)
+	s.mux.HandleFunc("/api/scoreboard", s.handleScoreboard)
+	s.mux.HandleFunc("/api/launchpad", s.handleLaunchpad)
 	s.mux.HandleFunc("/api/macros", s.handleMacros)
 	s.mux.HandleFunc("/api/macros/", s.handleMacroByID)
 	s.mux.HandleFunc("/api/weather", s.handleWeather)
@@ -1453,7 +1457,105 @@ func (s *Server) handlePetInteract(w http.ResponseWriter, r *http.Request) {
 		Action string `json:"action"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
-	writeJSON(w, http.StatusOK, engine.InteractPet(body.Action))
+	st := engine.InteractPet(body.Action)
+	if body.Action == "revive" && st.Alive {
+		_ = s.store.UnlockTamadex(config.TamadexEntry{
+			Key:     st.Species + ":" + st.Rarity,
+			Species: st.Species,
+			Rarity:  st.Rarity,
+			Variant: st.Variant,
+			FoundAt: time.Now().Format("02/01 15:04"),
+		})
+	}
+	writeJSON(w, http.StatusOK, st)
+}
+
+func (s *Server) handlePetRecall(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		Species string `json:"species"`
+		Rarity  string `json:"rarity"`
+		Variant string `json:"variant"`
+		Target  string `json:"target"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	s.manager.TargetForStart(target).StartPetRecall(body.Species, body.Rarity, body.Variant)
+	writeJSON(w, http.StatusOK, engine.GetPetState())
+}
+
+func (s *Server) handleZenStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		Mode   string `json:"mode"`
+		Target string `json:"target"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	eng := s.manager.TargetForStart(target)
+	switch body.Mode {
+	case "aurora":
+		eng.StartAurora()
+	case "fireworks":
+		eng.StartFireworks()
+	default:
+		eng.StartAquarium()
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleScoreboard(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		NameA  string `json:"nameA"`
+		NameB  string `json:"nameB"`
+		ScoreA int    `json:"scoreA"`
+		ScoreB int    `json:"scoreB"`
+		ColorA string `json:"colorA"`
+		ColorB string `json:"colorB"`
+		Target string `json:"target"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	s.manager.TargetForStart(target).StartScoreboard(body.NameA, body.NameB, body.ScoreA, body.ScoreB, body.ColorA, body.ColorB)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleLaunchpad(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		Pad    string `json:"pad"`
+		Color  string `json:"color"`
+		Target string `json:"target"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	s.manager.TargetForStart(target).TriggerLaunchpad(body.Pad, body.Color)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (s *Server) handlePetState(w http.ResponseWriter, r *http.Request) {

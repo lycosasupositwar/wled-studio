@@ -175,6 +175,15 @@ type QuickMacro struct {
 	Value  string `json:"value"`
 }
 
+// TamadexEntry records one discovered Tamagotchi species+rarity combination.
+type TamadexEntry struct {
+	Key     string `json:"key"` // e.g. "cat:shiny"
+	Species string `json:"species"`
+	Rarity  string `json:"rarity"`
+	Variant string `json:"variant"`
+	FoundAt string `json:"foundAt"`
+}
+
 // AppConfig is the root persistent configuration.
 type AppConfig struct {
 	Matrix         MatrixConfig      `json:"matrix"`
@@ -187,6 +196,7 @@ type AppConfig struct {
 	Rooms          []Room            `json:"rooms"`
 	UptimeChecks   []UptimeCheck     `json:"uptimeChecks"`
 	Macros         []QuickMacro      `json:"macros"`
+	Tamadex        []TamadexEntry    `json:"tamadex"`
 	Weather        WeatherConfig     `json:"weather"`
 	AutoDim        AutoDimConfig     `json:"autoDim"`
 	MQTT           MQTTConfig        `json:"mqtt"`
@@ -599,6 +609,19 @@ func (s *Store) DeleteMacro(id string) error {
 		}
 	}
 	s.cfg.Macros = out
+	return s.saveLocked()
+}
+
+// UnlockTamadex records a discovered Tamagotchi species+rarity in persistent config.json (deduplicated).
+func (s *Store) UnlockTamadex(entry TamadexEntry) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, existing := range s.cfg.Tamadex {
+		if existing.Key == entry.Key {
+			return nil
+		}
+	}
+	s.cfg.Tamadex = append(s.cfg.Tamadex, entry)
 	return s.saveLocked()
 }
 

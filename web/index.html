@@ -386,6 +386,9 @@
                 <button class="fx-tile" data-server-fx="lavalamp"><span>🫧</span><strong>Lampe à Lave</strong></button>
                 <button class="fx-tile" data-server-fx="ocean"><span>🌊</span><strong>Océan</strong></button>
                 <button class="fx-tile" data-server-fx="confetti"><span>🎆</span><strong>Confettis</strong></button>
+                <button class="fx-tile" data-zen-mode="aquarium"><span>🐠</span><strong>Aquarium</strong></button>
+                <button class="fx-tile" data-zen-mode="aurora"><span>🌌</span><strong>Aurores</strong></button>
+                <button class="fx-tile" data-zen-mode="fireworks"><span>🎇</span><strong>Feu d'Artifice</strong></button>
                 <button class="fx-tile" data-server-fx="testgrid"><span>📐</span><strong>Mire Calibration</strong></button>
               </div>
 
@@ -588,6 +591,9 @@
                     <option value="cat">🐱 Chat Pixel</option>
                     <option value="robot">🤖 Robot</option>
                     <option value="alien">👽 Alien</option>
+                    <option value="dragon">🐉 Dragon</option>
+                    <option value="dino">🦖 Dino</option>
+                    <option value="ghost">👻 Fantôme</option>
                   </select>
                   <button id="btn-pet-start" class="btn btn-server btn-sm">▶ Adopter / Lancer</button>
                 </div>
@@ -599,6 +605,13 @@
                 <button class="btn btn-soft btn-sm" data-pet-act="clean">🧹 Nettoyer</button>
                 <button class="btn btn-soft btn-sm" data-pet-act="heal">💊 Soigner</button>
                 <button class="btn btn-soft btn-sm" data-pet-act="revive">🥚 Nouvel Œuf</button>
+              </div>
+              <div class="mt-12" style="padding-top:10px;border-top:1px solid var(--border);">
+                <div class="row-between mb-8">
+                  <span class="label-sm">📖 Mon Tamadex (<span id="tamadex-count">0</span> / 30)</span>
+                  <span class="muted-sm">Cliquez pour rappeler un compagnon débloqué</span>
+                </div>
+                <div id="tamadex-list" class="row-gap" style="flex-wrap:wrap;"></div>
               </div>
             </div>
 
@@ -619,6 +632,62 @@
                   <label class="field inline"><span>Durée (s)</span><input type="number" id="notify-duration" min="2" max="60" value="8" style="width:72px;" /></label>
                   <button id="btn-send-notify" class="btn btn-primary btn-sm">⚡ Envoyer Flash</button>
                 </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sport Scoreboard & Visual DJ Launchpad -->
+          <div class="grid-2 mt-16">
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h3>🏆 Tableau de Score Sport / Jeux</h3>
+                  <p class="muted-sm">Affiche le score en direct sur votre matrice LED (baby-foot, ping-pong, fléchettes…).</p>
+                </div>
+                <button id="btn-score-reset" class="btn btn-soft btn-sm">↺ 0-0</button>
+              </div>
+              <div class="grid-2" style="gap:12px;">
+                <div style="text-align:center;padding:10px;border-radius:12px;background:var(--bg-soft);">
+                  <div class="row-between mb-8">
+                    <strong>Équipe A</strong>
+                    <input type="color" id="score-col-a" value="#22d3ee" style="width:28px;height:24px;border:none;background:none;" />
+                  </div>
+                  <div id="score-val-a" style="font-size:28px;font-weight:800;margin:4px 0;">0</div>
+                  <div class="row-gap" style="justify-content:center;">
+                    <button class="btn btn-soft btn-sm" data-score-btn="a,-1">-1</button>
+                    <button class="btn btn-primary btn-sm" data-score-btn="a,1">+1</button>
+                  </div>
+                </div>
+                <div style="text-align:center;padding:10px;border-radius:12px;background:var(--bg-soft);">
+                  <div class="row-between mb-8">
+                    <strong>Équipe B</strong>
+                    <input type="color" id="score-col-b" value="#ec4899" style="width:28px;height:24px;border:none;background:none;" />
+                  </div>
+                  <div id="score-val-b" style="font-size:28px;font-weight:800;margin:4px 0;">0</div>
+                  <div class="row-gap" style="justify-content:center;">
+                    <button class="btn btn-soft btn-sm" data-score-btn="b,-1">-1</button>
+                    <button class="btn btn-primary btn-sm" data-score-btn="b,1">+1</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h3>🎹 Mini Launchpad Visuel (Pads DJ)</h3>
+                  <p class="muted-sm">Tapez sur les pads pour envoyer des ondes, lasers et flashs en direct sur vos LEDs !</p>
+                </div>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
+                <button class="btn btn-sm" data-lp="ripple,#22d3ee" style="background:#0891b2;color:#fff;padding:14px 4px;">⭕ Onde</button>
+                <button class="btn btn-sm" data-lp="ripple,#ec4899" style="background:#db2777;color:#fff;padding:14px 4px;">💗 Pulse</button>
+                <button class="btn btn-sm" data-lp="ripple,#facc15" style="background:#ca8a04;color:#fff;padding:14px 4px;">🌟 Nova</button>
+                <button class="btn btn-sm" data-lp="ripple,#22c55e" style="background:#16a34a;color:#fff;padding:14px 4px;">🟢 Sonar</button>
+                <button class="btn btn-sm" data-lp="sweep-h,#3b82f6" style="background:#2563eb;color:#fff;padding:14px 4px;">➡ Laser H</button>
+                <button class="btn btn-sm" data-lp="sweep-v,#a855f7" style="background:#9333ea;color:#fff;padding:14px 4px;">⬇ Laser V</button>
+                <button class="btn btn-sm" data-lp="cross,#f97316" style="background:#ea580c;color:#fff;padding:14px 4px;">✚ Croix</button>
+                <button class="btn btn-sm" data-lp="flash,#ffffff" style="background:#475569;color:#fff;padding:14px 4px;">⚡ Strobe</button>
               </div>
             </div>
           </div>
@@ -1518,6 +1587,6 @@
   <video id="hidden-video" playsinline muted class="hidden"></video>
   <img id="hidden-image" class="hidden" alt="" />
 
-  <script type="module" src="js/app.js?v=40"></script>
+  <script type="module" src="js/app.js?v=41"></script>
 </body>
 </html>

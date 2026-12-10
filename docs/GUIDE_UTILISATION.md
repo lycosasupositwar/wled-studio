@@ -125,8 +125,10 @@ Tout ce qui se trouve dans l'onglet **Mode Serveur 24/7** tourne sur le serveur 
 ## 6. Studio d'Animation Pixel Art & Storyboard Multi-Matrices
 
 ### Outils & Raccourcis Clavier
-- **Outils** : Pinceau (1/2/3 px), Gomme, Pot de peinture, Pipette, Ligne, Rectangle & Cercle (**contour ou forme pleine**), **Pelure d'oignon**, **Miroir H / V**, décalage `← ↑ ↓ →`, **Rotation 90° (`↻`)**, **Miroir de frame (`⇄`)**, **Inverser couleurs (`◐`)**, **Import/Export JSON** (`.wledanim.json`), et **Webhooks NFC / Siri (`🔗`)**.
-- **📤 Flasher WLED (Mode 100 % Hors-Ligne)** : envoie une image fixe comme **Preset natif** dans la mémoire flash du contrôleur WLED (`psave`), ou une animation multi-frames en **GIF animé** dans LittleFS (`/upload`) — fonctionne même serveur éteint !
+- **Outils** : Pinceau (1/2/3 px), Gomme, Pot de peinture, Pipette, Ligne, Rectangle & Cercle (**contour ou forme pleine**), **Pelure d'oignon**, **Miroir H / V**, décalage `← ↑ ↓ →`, **Rotation 90° (`↻`)**, **Miroir de frame (`⇄`)**, **Inverser couleurs (`◐`)**, **🖼️ Import GIF/Image** directement dans la timeline, **🎨 Décor → Toutes les frames**, **✨ Fondu (Morphing)**, **Import/Export JSON** (`.wledanim.json`), et **Webhooks NFC / Siri (`🔗`)**.
+- **📤 Flasher WLED Multi-Slots (Mode 100 % Hors-Ligne)** : choisissez un slot (`#100`, `#125`, `#150`, `#175`, `#200`) pour stocker **plusieurs animations autonomes** dans la mémoire flash du contrôleur WLED en **Playlist native** (et nettoyez un slot en 1 clic avec `🧹`). Fonctionne sur tout WLED officiel, même Wi-Fi / serveur éteint !
+- **🧱 Mur Vidéo / Mosaïque 2D & 💾 Backup Complet** : dans l'onglet **Panneaux**, alignez vos matrices en 1 clic (`N×1`, `1×N`, `2×2`) pour diffuser sur 1 seul grand écran synchronisé. Dans **Mobile / À propos**, exportez et restaurez toute votre configuration + vos animations en un seul fichier `.json`.
+- **🍅 Pomodoro, 🍃 Air/UV, 🌅 Aube & 🌙 Jour/Nuit Auto** : disponibles dans l'onglet **Serveur**, tous 100 % autonomes et gratuits (Open-Meteo sans clé API).
 - **🧙‍♂️ Démo Aventurier & Sauvegarde de Storyboards** : cliquez sur **`🧙‍♂️ Démo Aventurier`** pour générer et lancer automatiquement 3 scènes Pixel Art adaptées aux tailles réelles de vos panneaux, puis sauvegardez vos propres Storyboards pour les déclencher depuis la page ou Home Assistant !
 - **Raccourcis clavier** : `Ctrl+Z` (Annuler), `Ctrl+Y` (Rétablir), `Espace` (Lecture/Pause), `← / →` (Frame précédente/suivante), `B` (Pinceau), `E` (Gomme), `G` (Remplir).
 

@@ -29,6 +29,63 @@ export class DeviceManager {
     document.getElementById('btn-probe-host').addEventListener('click', () => this.probeCurrentHost());
     document.getElementById('btn-discover-wled').addEventListener('click', () => this.discoverLAN());
     this.form.addEventListener('submit', (e) => this.saveForm(e));
+
+    // 1-Click 2D Video Wall / Mosaic layouts
+    document.querySelectorAll('[data-mosaic]').forEach((btn) => {
+      btn.addEventListener('click', () => this.applyMosaicLayout(btn.dataset.mosaic));
+    });
+  }
+
+  async applyMosaicLayout(mode) {
+    const devs = (this.app.config?.devices || []).filter((d) => d.enabled);
+    if (devs.length === 0) return this.app.toast('Ajoutez au moins un panneau WLED actif', 'err');
+
+    const positions = [];
+    if (mode === 'reset') {
+      devs.forEach((d) => positions.push({ id: d.id, offsetX: 0, offsetY: 0 }));
+    } else if (mode === 'row') {
+      let curX = 0;
+      devs.forEach((d) => {
+        positions.push({ id: d.id, offsetX: curX, offsetY: 0 });
+        curX += d.width || 16;
+      });
+    } else if (mode === 'col') {
+      let curY = 0;
+      devs.forEach((d) => {
+        positions.push({ id: d.id, offsetX: 0, offsetY: curY });
+        curY += d.height || 16;
+      });
+    } else if (mode === 'grid2x2') {
+      const cols = 2;
+      const colWidths = [0, 0];
+      const rowHeights = [];
+      devs.forEach((d, idx) => {
+        const c = idx % cols;
+        const r = Math.floor(idx / cols);
+        colWidths[c] = Math.max(colWidths[c] || 0, d.width || 16);
+        rowHeights[r] = Math.max(rowHeights[r] || 0, d.height || 16);
+      });
+      devs.forEach((d, idx) => {
+        const c = idx % cols;
+        const r = Math.floor(idx / cols);
+        let ox = 0;
+        for (let i = 0; i < c; i++) ox += colWidths[i];
+        let oy = 0;
+        for (let i = 0; i < r; i++) oy += rowHeights[i];
+        positions.push({ id: d.id, offsetX: ox, offsetY: oy });
+      });
+    }
+
+    const resp = await fetch('api/mosaic', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ positions }),
+    });
+    if (resp.ok) {
+      await this.app.loadConfig();
+      const m = this.app.config.matrix;
+      this.app.toast(`🧱 Mosaïque 2D appliquée — Mur virtuel ${m.width}×${m.height} (${devs.length} panneaux) !`, 'ok');
+    }
   }
 
   render() {

@@ -116,6 +116,21 @@ class WLEDStudioApp {
       this.devices.render();
       this._refreshTargetSelect();
       this.animator.refreshRelaySelectors();
+
+      // Sync Adaptive Day/Night Brightness UI
+      if (this.config.autoDim) {
+        const ad = this.config.autoDim;
+        const en = document.getElementById('autodim-enabled');
+        if (en) en.checked = Boolean(ad.enabled);
+        const dayEl = document.getElementById('autodim-day');
+        if (dayEl) dayEl.value = Math.round((ad.dayBrightness || 1) * 100);
+        const nightEl = document.getElementById('autodim-night');
+        if (nightEl) nightEl.value = Math.round((ad.nightBrightness || 0.2) * 100);
+        const infoEl = document.getElementById('autodim-solar-info');
+        if (infoEl && ad.sunrise && ad.sunset) {
+          infoEl.textContent = `☀️ Lever : ${ad.sunrise} • 🌙 Coucher : ${ad.sunset} (Open-Meteo)`;
+        }
+      }
     } catch {
       this.toast('Connexion au serveur WLED Studio impossible', 'err');
     }
@@ -636,10 +651,73 @@ class WLEDStudioApp {
       this.toast(`Compte à rebours "${title || 'Timer'}" lancé !`, 'ok');
     });
 
-    // Export / Import Config
-    document.getElementById('btn-export-config').addEventListener('click', () => {
-      const blob = new Blob([JSON.stringify(this.config, null, 2)], { type: 'application/json' });
-      downloadBlob(blob, 'wled-studio-config.json');
+    // Pomodoro, Air Quality (AQI/UV), Sunrise Wake-up Lamp & Adaptive Day/Night
+    document.getElementById('btn-start-pomodoro')?.addEventListener('click', async () => {
+      this.stopStream();
+      const workMin = Number(document.getElementById('pomo-work')?.value) || 25;
+      const breakMin = Number(document.getElementById('pomo-break')?.value) || 5;
+      const t = encodeURIComponent(this.targetDevice || 'all');
+      await fetch(`api/pomodoro/start?target=${t}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workMin, breakMin }),
+      });
+      this.serverRunning = true;
+      this._updateStreamButton();
+      this.toast(`🍅 Pomodoro lancé (${workMin}m Focus / ${breakMin}m Pause) !`, 'ok');
+    });
+
+    document.getElementById('btn-start-aqi')?.addEventListener('click', async () => {
+      this.stopStream();
+      const t = encodeURIComponent(this.targetDevice || 'all');
+      await fetch(`api/aqi/start?target=${t}`, { method: 'POST' });
+      this.serverRunning = true;
+      this._updateStreamButton();
+      this.toast('🍃 Widget Qualité de l’Air (AQI) & UV lancé !', 'ok');
+    });
+
+    document.getElementById('btn-start-sunrise')?.addEventListener('click', async () => {
+      this.stopStream();
+      const durationMin = Number(document.getElementById('sunrise-min')?.value) || 15;
+      const t = encodeURIComponent(this.targetDevice || 'all');
+      await fetch(`api/sunrise/start?target=${t}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ durationMin }),
+      });
+      this.serverRunning = true;
+      this._updateStreamButton();
+      this.toast(`🌅 Simulation d’aube progressive lancée (${durationMin} min) !`, 'ok');
+    });
+
+    document.getElementById('btn-save-autodim')?.addEventListener('click', async () => {
+      const payload = {
+        enabled: Boolean(document.getElementById('autodim-enabled')?.checked),
+        dayBrightness: Math.max(5, Math.min(100, Number(document.getElementById('autodim-day')?.value) || 100)) / 100,
+        nightBrightness: Math.max(5, Math.min(100, Number(document.getElementById('autodim-night')?.value) || 20)) / 100,
+      };
+      const resp = await fetch('api/autodim', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (resp.ok) {
+        this.config.autoDim = await resp.json();
+        this.toast(`🌙 Luminosité Jour/Nuit ${payload.enabled ? 'activée' : 'désactivée'} !`, 'ok');
+      }
+    });
+
+    // Full Backup / Restore (Config + Pixel Art Animations)
+    document.getElementById('btn-export-config').addEventListener('click', async () => {
+      try {
+        const resp = await fetch('api/backup');
+        const blob = await resp.blob();
+        downloadBlob(blob, 'wled-studio-backup.json');
+        this.toast('💾 Sauvegarde complète téléchargée (Config + Animations) !', 'ok');
+      } catch {
+        const blob = new Blob([JSON.stringify(this.config, null, 2)], { type: 'application/json' });
+        downloadBlob(blob, 'wled-studio-config.json');
+      }
     });
     document.getElementById('import-config-input').addEventListener('change', async (e) => {
       const file = e.target.files[0];
@@ -647,11 +725,25 @@ class WLEDStudioApp {
       try {
         const text = await file.text();
         const parsed = JSON.parse(text);
-        await fetch('api/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(parsed) });
-        await this.loadConfig();
-        this.toast('Configuration importée avec succès', 'ok');
+        if (parsed.config && Array.isArray(parsed.animations)) {
+          const resp = await fetch('api/restore', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: text,
+          });
+          if (!resp.ok) throw new Error();
+          await this.loadConfig();
+          await this.animator.loadLibrary();
+          this.toast(`📥 Backup restauré (config + ${parsed.animations.length} animation(s)) !`, 'ok');
+        } else {
+          await fetch('api/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(parsed) });
+          await this.loadConfig();
+          this.toast('Configuration importée avec succès', 'ok');
+        }
       } catch {
-        this.toast('Fichier de configuration invalide', 'err');
+        this.toast('Fichier de sauvegarde invalide', 'err');
+      } finally {
+        e.target.value = '';
       }
     });
   }

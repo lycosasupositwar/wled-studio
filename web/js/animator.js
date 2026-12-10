@@ -180,6 +180,14 @@ export class AnimationStudio {
       this.renderEditor(); this.renderTimeline();
     });
     document.getElementById('btn-anim-push-wled')?.addEventListener('click', () => this.pushOfflineToWLED());
+    document.getElementById('btn-anim-clean-slot')?.addEventListener('click', () => this.cleanWLEDSlot());
+    const mediaIn = document.getElementById('anim-import-media');
+    document.getElementById('btn-anim-import-media')?.addEventListener('click', () => mediaIn?.click());
+    mediaIn?.addEventListener('change', (e) => {
+      if (e.target.files[0]) { this.importMediaToFrames(e.target.files[0]); mediaIn.value = ''; }
+    });
+    document.getElementById('btn-anim-apply-bg')?.addEventListener('click', () => this.applyCurrentAsBackground());
+    document.getElementById('btn-anim-morph')?.addEventListener('click', () => this.morphToNextFrame());
 
     // Undo / Redo / Clear / Fill BG
     document.getElementById('btn-anim-undo').addEventListener('click', () => this.undo());
@@ -1389,11 +1397,9 @@ export class AnimationStudio {
     if (!dev || !dev.host) {
       return this.app.toast('Configurez d’abord un contrôleur WLED avec une IP', 'err');
     }
-    const name = (document.getElementById('anim-name').value.trim() || 'wled_art').replace(/[^a-zA-Z0-9_-]/g, '_');
-
-    if (this.frames.length <= 1) {
-      // Push single Pixel Art frame as a native offline WLED Preset (works 100% standalone on ESP32!)
-      const frame = this.frames[0];
+    const slot = Number(document.getElementById('anim-flash-slot')?.value) || 100;
+    const rawName = (document.getElementById('anim-name').value.trim() || 'WLED Studio').slice(0, 24);
+    const frameToHex = (frame) => {
       const pixels = [];
       for (let i = 0; i < frame.length; i += 3) {
         pixels.push(
@@ -1402,36 +1408,183 @@ export class AnimationStudio {
           frame[i + 2].toString(16).padStart(2, '0')
         );
       }
+      return pixels;
+    };
+
+    // Stop live/server stream so WLED exits DDP mode and plays the flashed preset immediately
+    this.app.stopStream();
+    try { await fetch(`api/effect/stop?target=${encodeURIComponent(dev.id)}`, { method: 'POST' }); } catch {}
+
+    if (this.frames.length <= 1) {
+      this.app.toast(`📤 Flash de l’image dans ${dev.name} (Preset #${slot})...`, 'ok');
       const resp = await fetch(`api/wled/preset/save?host=${encodeURIComponent(dev.host)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ slot: 1, name, pixels }),
+        body: JSON.stringify({ slot, name: rawName, pixels: frameToHex(this.frames[0]) }),
       });
       if (resp.ok) {
-        this.app.toast(`📤 Image enregistrée dans la mémoire flash de ${dev.name} (Preset #1 hors-ligne) !`, 'ok');
+        this.app.toast(`📤 Image flashée dans ${dev.name} → onglet Presets (#${slot} "${rawName}") hors-ligne !`, 'ok');
       } else {
         this.app.toast(`Impossible d’écrire dans ${dev.host}`, 'err');
       }
       return;
     }
 
-    // Multi-frame animation -> encode as GIF and upload directly to WLED LittleFS (/upload)
-    const enc = new MiniGIFEncoder(this.width, this.height, Math.round(100 / Math.max(1, this.fps)));
-    const pkt = new Uint8Array(4 + this.width * this.height * 3);
-    for (const f of this.frames) {
-      pkt.set(f, 4);
-      enc.addFrameFromPacket(pkt);
-    }
-    const blob = enc.finish();
-    const resp = await fetch(`api/wled/upload?host=${encodeURIComponent(dev.host)}&filename=${encodeURIComponent(name + '.gif')}`, {
+    // Multi-frame animation -> flash as a native WLED Preset Playlist (works 100% offline on official WLED!)
+    const total = Math.min(this.frames.length, 20);
+    this.app.toast(`📤 Flash de ${total} frames en Playlist native WLED (#${slot}) sur ${dev.name}... (~${Math.ceil(total * 0.25)}s)`, 'ok');
+    const framesHex = this.frames.map((f) => frameToHex(f));
+    const resp = await fetch(`api/wled/preset/save-anim?host=${encodeURIComponent(dev.host)}`, {
       method: 'POST',
-      body: blob,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slot, name: rawName, fps: this.fps, frames: framesHex }),
     });
     if (resp.ok) {
-      this.app.toast(`📤 GIF "${name}.gif" envoyé dans la mémoire flash de ${dev.name} (hors-ligne) !`, 'ok');
+      const res = await resp.json();
+      this.app.toast(`📤 Animation flashée sur ${dev.name} → WLED Presets #${res.playlistSlot} "${rawName}" (${res.savedFrames}f) — lecture autonome lancée !`, 'ok');
     } else {
-      this.app.toast(`Upload GIF refusé par ${dev.host} (vérifiez l'espace flash LittleFS)`, 'err');
+      const err = await resp.json().catch(() => ({}));
+      this.app.toast(`Échec du flash sur ${dev.host} (${err.error || 'vérifiez la connexion WLED'})`, 'err');
     }
+  }
+
+  async cleanWLEDSlot() {
+    const devs = this.app.config?.devices || [];
+    const dev = devs.find((d) => d.id === this.app.targetDevice) || devs.find((d) => d.enabled && d.host) || devs[0];
+    if (!dev || !dev.host) {
+      return this.app.toast('Configurez d’abord un contrôleur WLED avec une IP', 'err');
+    }
+    const slot = Number(document.getElementById('anim-flash-slot')?.value) || 100;
+    this.app.toast(`🧹 Nettoyage des presets #${slot}..#${slot + 20} sur ${dev.name}...`, 'ok');
+    const resp = await fetch(`api/wled/preset/delete?host=${encodeURIComponent(dev.host)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slot, count: 20 }),
+    });
+    if (resp.ok) {
+      this.app.toast(`🧹 Presets #${slot}..#${slot + 20} supprimés de ${dev.name} !`, 'ok');
+    } else {
+      this.app.toast(`Échec du nettoyage sur ${dev.host}`, 'err');
+    }
+  }
+
+  async importMediaToFrames(file) {
+    const tmp = document.createElement('canvas');
+    tmp.width = this.width;
+    tmp.height = this.height;
+    const tctx = tmp.getContext('2d', { willReadFrequently: true });
+
+    const drawToRGB = (srcEl, sw, sh) => {
+      tctx.fillStyle = '#000000';
+      tctx.fillRect(0, 0, this.width, this.height);
+      const scale = Math.min(this.width / Math.max(1, sw), this.height / Math.max(1, sh));
+      const dw = Math.max(1, Math.round(sw * scale));
+      const dh = Math.max(1, Math.round(sh * scale));
+      const dx = Math.floor((this.width - dw) / 2);
+      const dy = Math.floor((this.height - dh) / 2);
+      tctx.imageSmoothingEnabled = true;
+      tctx.drawImage(srcEl, dx, dy, dw, dh);
+      const rgba = tctx.getImageData(0, 0, this.width, this.height).data;
+      const rgb = new Uint8ClampedArray(this.width * this.height * 3);
+      for (let i = 0, p = 0; i < rgba.length; i += 4, p += 3) {
+        const a = rgba[i + 3] / 255;
+        rgb[p] = Math.round(rgba[i] * a);
+        rgb[p + 1] = Math.round(rgba[i + 1] * a);
+        rgb[p + 2] = Math.round(rgba[i + 2] * a);
+      }
+      return rgb;
+    };
+
+    try {
+      const player = new AnimatedImagePlayer();
+      const isAnim = await player.loadFile(file);
+      if (isAnim && player.frames.length > 1) {
+        const maxKeep = 24;
+        const step = Math.max(1, Math.floor(player.frames.length / maxKeep));
+        const imported = [];
+        let avgDur = 0;
+        for (let i = 0; i < player.frames.length && imported.length < maxKeep; i += step) {
+          const fr = player.frames[i];
+          imported.push(drawToRGB(fr.canvas, fr.canvas.width, fr.canvas.height));
+          avgDur += fr.durationMs || 100;
+        }
+        player.clear();
+        this.frames = imported;
+        this.currentFrame = 0;
+        this.currentId = '';
+        this.fps = Math.max(1, Math.min(20, Math.round(1000 / Math.max(50, avgDur / imported.length))));
+        document.getElementById('anim-fps').value = this.fps;
+        document.getElementById('val-anim-fps').textContent = `${this.fps} FPS`;
+        document.getElementById('anim-name').value = file.name.replace(/\.[^.]+$/, '');
+        this.renderEditor();
+        this.renderTimeline();
+        this.app.toast(`🖼️ GIF/WebP importé dans le Studio (${imported.length} frames) — prêt à éditer ou flasher !`, 'ok');
+        return;
+      }
+
+      // Static image fallback (PNG / JPG / WebP)
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        this._pushUndo();
+        this.frames[this.currentFrame] = drawToRGB(img, img.naturalWidth || img.width, img.naturalHeight || img.height);
+        URL.revokeObjectURL(url);
+        this.renderEditor();
+        this.renderTimeline();
+        this.app.toast(`🖼️ Image "${file.name}" importée dans la frame #${this.currentFrame + 1} !`, 'ok');
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        this.app.toast('Impossible de lire ce fichier image/GIF', 'err');
+      };
+      img.src = url;
+    } catch {
+      this.app.toast('Erreur lors de l’import média', 'err');
+    }
+  }
+
+  applyCurrentAsBackground() {
+    if (this.frames.length <= 1) {
+      return this.app.toast('Ajoutez plusieurs frames avant d’appliquer le décor', 'err');
+    }
+    const bg = this.frames[this.currentFrame];
+    for (let f = 0; f < this.frames.length; f++) {
+      if (f === this.currentFrame) continue;
+      const dst = this.frames[f];
+      for (let i = 0; i < dst.length; i += 3) {
+        if (dst[i] === 0 && dst[i + 1] === 0 && dst[i + 2] === 0) {
+          dst[i] = bg[i];
+          dst[i + 1] = bg[i + 1];
+          dst[i + 2] = bg[i + 2];
+        }
+      }
+    }
+    this.renderEditor();
+    this.renderTimeline();
+    this.app.toast(`🎨 Décor de la frame #${this.currentFrame + 1} appliqué derrière les ${this.frames.length} frames !`, 'ok');
+  }
+
+  morphToNextFrame() {
+    if (this.frames.length < 2) {
+      return this.app.toast('Il faut au moins 2 frames pour générer un fondu', 'err');
+    }
+    const a = this.frames[this.currentFrame];
+    const nextIdx = (this.currentFrame + 1) % this.frames.length;
+    const b = this.frames[nextIdx];
+    const steps = 3;
+    const inserted = [];
+    for (let s = 1; s <= steps; s++) {
+      const t = s / (steps + 1);
+      const mid = new Uint8ClampedArray(a.length);
+      for (let i = 0; i < a.length; i++) {
+        mid[i] = Math.round(a[i] * (1 - t) + b[i] * t);
+      }
+      inserted.push(mid);
+    }
+    this.frames.splice(this.currentFrame + 1, 0, ...inserted);
+    this.renderEditor();
+    this.renderTimeline();
+    this.app.toast(`✨ ${steps} frames de transition fluide insérées après #${this.currentFrame + 1} !`, 'ok');
   }
 
   exportGIF() {

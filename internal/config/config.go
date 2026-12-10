@@ -118,6 +118,15 @@ type SavedStoryboard struct {
 	Steps       []StoryboardStep `json:"steps"`
 }
 
+// AutoDimConfig controls adaptive day/night brightness using Open-Meteo sunrise/sunset.
+type AutoDimConfig struct {
+	Enabled         bool    `json:"enabled"`
+	DayBrightness   float64 `json:"dayBrightness"`   // 0.05 - 1.0 (default 1.0)
+	NightBrightness float64 `json:"nightBrightness"` // 0.05 - 1.0 (default 0.2)
+	Sunrise         string  `json:"sunrise,omitempty"`
+	Sunset          string  `json:"sunset,omitempty"`
+}
+
 // AppConfig is the root persistent configuration.
 type AppConfig struct {
 	Matrix         MatrixConfig      `json:"matrix"`
@@ -127,6 +136,7 @@ type AppConfig struct {
 	ServerPlaylist []PlaylistItem    `json:"serverPlaylist"`
 	Storyboards    []SavedStoryboard `json:"storyboards"`
 	Weather        WeatherConfig     `json:"weather"`
+	AutoDim        AutoDimConfig     `json:"autoDim"`
 }
 
 // Store manages thread-safe access and JSON persistence for AppConfig.
@@ -398,6 +408,72 @@ func (s *Store) UpdateMatrix(m MatrixConfig) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.cfg.Matrix = m
+	s.cfg = normalizeConfig(s.cfg)
+	return s.saveLocked()
+}
+
+// UpdateAutoDim saves adaptive day/night brightness settings.
+func (s *Store) UpdateAutoDim(a AutoDimConfig) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if a.DayBrightness <= 0 || a.DayBrightness > 1 {
+		a.DayBrightness = 1.0
+	}
+	if a.NightBrightness <= 0 || a.NightBrightness > 1 {
+		a.NightBrightness = 0.2
+	}
+	s.cfg.AutoDim = a
+	return s.saveLocked()
+}
+
+// ReplaceAll replaces the entire AppConfig (used by full backup restore).
+func (s *Store) ReplaceAll(cfg AppConfig) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cfg = normalizeConfig(cfg)
+	return s.saveLocked()
+}
+
+// MosaicPosition defines the (OffsetX, OffsetY) placement of one panel in a 2D Video Wall.
+type MosaicPosition struct {
+	ID      string `json:"id"`
+	OffsetX int    `json:"offsetX"`
+	OffsetY int    `json:"offsetY"`
+}
+
+// ApplyMosaic updates panel offsets and auto-sizes the virtual matrix canvas for a 2D Video Wall.
+func (s *Store) ApplyMosaic(positions []MosaicPosition) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	posMap := make(map[string]MosaicPosition, len(positions))
+	for _, p := range positions {
+		posMap[p.ID] = p
+	}
+	maxW, maxH := 0, 0
+	for i := range s.cfg.Devices {
+		if p, ok := posMap[s.cfg.Devices[i].ID]; ok {
+			if p.OffsetX < 0 {
+				p.OffsetX = 0
+			}
+			if p.OffsetY < 0 {
+				p.OffsetY = 0
+			}
+			s.cfg.Devices[i].OffsetX = p.OffsetX
+			s.cfg.Devices[i].OffsetY = p.OffsetY
+		}
+		if s.cfg.Devices[i].Enabled {
+			if ex := s.cfg.Devices[i].OffsetX + s.cfg.Devices[i].Width; ex > maxW {
+				maxW = ex
+			}
+			if ey := s.cfg.Devices[i].OffsetY + s.cfg.Devices[i].Height; ey > maxH {
+				maxH = ey
+			}
+		}
+	}
+	if maxW > 0 && maxH > 0 {
+		s.cfg.Matrix.Width = maxW
+		s.cfg.Matrix.Height = maxH
+	}
 	s.cfg = normalizeConfig(s.cfg)
 	return s.saveLocked()
 }

@@ -82,6 +82,10 @@ func (s *Server) registerRoutes() {
 	// Configuration API
 	s.mux.HandleFunc("/api/config", s.handleConfig)
 	s.mux.HandleFunc("/api/matrix", s.handleMatrix)
+	s.mux.HandleFunc("/api/mosaic", s.handleMosaic)
+	s.mux.HandleFunc("/api/autodim", s.handleAutoDim)
+	s.mux.HandleFunc("/api/backup", s.handleBackup)
+	s.mux.HandleFunc("/api/restore", s.handleRestore)
 	s.mux.HandleFunc("/api/devices", s.handleDevices)
 	s.mux.HandleFunc("/api/devices/", s.handleDeviceByID)
 	s.mux.HandleFunc("/api/presets", s.handlePresets)
@@ -102,6 +106,9 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/notify", s.handleNotify)
 	s.mux.HandleFunc("/api/widget", s.handleWidget)
 	s.mux.HandleFunc("/api/countdown", s.handleCountdown)
+	s.mux.HandleFunc("/api/pomodoro/start", s.handlePomodoroStart)
+	s.mux.HandleFunc("/api/aqi/start", s.handleAQIStart)
+	s.mux.HandleFunc("/api/sunrise/start", s.handleSunriseStart)
 	s.mux.HandleFunc("/api/playlist", s.handlePlaylist)
 	s.mux.HandleFunc("/api/playlist/start", s.handlePlaylistStart)
 	s.mux.HandleFunc("/api/playlist/stop", s.handlePlaylistStop)
@@ -121,6 +128,8 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/wled/presets", s.handleWLEDPresets)
 	s.mux.HandleFunc("/api/wled/preset/activate", s.handleWLEDPresetActivate)
 	s.mux.HandleFunc("/api/wled/preset/save", s.handleWLEDPresetSave)
+	s.mux.HandleFunc("/api/wled/preset/save-anim", s.handleWLEDPresetSaveAnim)
+	s.mux.HandleFunc("/api/wled/preset/delete", s.handleWLEDPresetDelete)
 	s.mux.HandleFunc("/api/wled/upload", s.handleWLEDUpload)
 
 	// Dynamic PWA PNG icons (zero binary bloat in repo)
@@ -870,6 +879,183 @@ func (s *Server) handleWLEDPresetSave(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
 	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleWLEDPresetSaveAnim(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	host := r.URL.Query().Get("host")
+	var body struct {
+		Slot   int        `json:"slot"`
+		Name   string     `json:"name"`
+		FPS    int        `json:"fps"`
+		Frames [][]string `json:"frames"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || host == "" || len(body.Frames) == 0 {
+		writeError(w, http.StatusBadRequest, "invalid animation preset payload")
+		return
+	}
+	if body.Slot < 1 || body.Slot > 220 {
+		body.Slot = 100
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
+	defer cancel()
+	saved, err := s.wledClient.SaveAnimationPlaylist(ctx, host, body.Slot, body.Name, body.FPS, body.Frames)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":           true,
+		"playlistSlot": body.Slot,
+		"savedFrames":  saved,
+	})
+}
+
+func (s *Server) handleWLEDPresetDelete(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	host := r.URL.Query().Get("host")
+	var body struct {
+		Slot  int `json:"slot"`
+		Count int `json:"count"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || host == "" || body.Slot < 1 {
+		writeError(w, http.StatusBadRequest, "invalid delete payload")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	if err := s.wledClient.DeletePresetsRange(ctx, host, body.Slot, body.Count); err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleMosaic(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		Positions []config.MosaicPosition `json:"positions"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := s.store.ApplyMosaic(body.Positions); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, s.store.Get())
+}
+
+func (s *Server) handleAutoDim(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		writeJSON(w, http.StatusOK, s.store.Get().AutoDim)
+	case http.MethodPut, http.MethodPost:
+		var ad config.AutoDimConfig
+		if err := json.NewDecoder(r.Body).Decode(&ad); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if err := s.store.UpdateAutoDim(ad); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, s.store.Get().AutoDim)
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
+}
+
+func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	payload := map[string]any{
+		"version":    1,
+		"exportedAt": time.Now().Format(time.RFC3339),
+		"config":     s.store.Get(),
+		"animations": s.animStore.List(),
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="wled-studio-backup.json"`)
+	_ = json.NewEncoder(w).Encode(payload)
+}
+
+func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var payload struct {
+		Config     config.AppConfig   `json:"config"`
+		Animations []config.Animation `json:"animations"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 20*1024*1024)).Decode(&payload); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid backup file: "+err.Error())
+		return
+	}
+	if err := s.store.ReplaceAll(payload.Config); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	for _, anim := range payload.Animations {
+		_, _ = s.animStore.Upsert(anim)
+	}
+	s.dispatcher.ClearAddrCache()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":         true,
+		"animations": len(payload.Animations),
+	})
+}
+
+func (s *Server) handlePomodoroStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		WorkMin  int `json:"workMin"`
+		BreakMin int `json:"breakMin"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	target := r.URL.Query().Get("target")
+	s.engines.TargetForStart(target).StartPomodoro(body.WorkMin, body.BreakMin)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleAQIStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	target := r.URL.Query().Get("target")
+	s.engines.TargetForStart(target).StartAirQuality()
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleSunriseStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		DurationMin int `json:"durationMin"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	target := r.URL.Query().Get("target")
+	s.engines.TargetForStart(target).StartSunrise(body.DurationMin)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 

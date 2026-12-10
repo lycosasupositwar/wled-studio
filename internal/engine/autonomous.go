@@ -15,6 +15,15 @@ import (
 type weatherSnapshot struct {
 	TempC     float64
 	WMOCode   int
+	Sunrise   string // "HH:MM"
+	Sunset    string // "HH:MM"
+	FetchedAt time.Time
+	Valid     bool
+}
+
+type aqiSnapshot struct {
+	AQI       int
+	UV        float64
 	FetchedAt time.Time
 	Valid     bool
 }
@@ -22,8 +31,17 @@ type weatherSnapshot struct {
 var (
 	weatherMu   sync.Mutex
 	weatherData weatherSnapshot
+	aqiData     aqiSnapshot
 	weatherHTTP = &http.Client{Timeout: 4 * time.Second}
 )
+
+func extractHHMM(iso string) string {
+	// Open-Meteo returns "2026-12-10T08:15"
+	if len(iso) >= 16 {
+		return iso[11:16]
+	}
+	return ""
+}
 
 func fetchWeatherIfNeeded(wc config.WeatherConfig) weatherSnapshot {
 	weatherMu.Lock()
@@ -35,7 +53,7 @@ func fetchWeatherIfNeeded(wc config.WeatherConfig) weatherSnapshot {
 	weatherMu.Unlock()
 
 	url := fmt.Sprintf(
-		"https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&current=temperature_2m,weather_code&timezone=auto",
+		"https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&current=temperature_2m,weather_code&daily=sunrise,sunset&timezone=auto&forecast_days=1",
 		wc.Lat, wc.Lon,
 	)
 	resp, err := weatherHTTP.Get(url)
@@ -52,12 +70,29 @@ func fetchWeatherIfNeeded(wc config.WeatherConfig) weatherSnapshot {
 			Temp float64 `json:"temperature_2m"`
 			Code int     `json:"weather_code"`
 		} `json:"current"`
+		Daily struct {
+			Sunrise []string `json:"sunrise"`
+			Sunset  []string `json:"sunset"`
+		} `json:"daily"`
 	}
 	if json.NewDecoder(resp.Body).Decode(&payload) == nil {
+		sr, ss := "07:00", "20:30"
+		if len(payload.Daily.Sunrise) > 0 {
+			if s := extractHHMM(payload.Daily.Sunrise[0]); s != "" {
+				sr = s
+			}
+		}
+		if len(payload.Daily.Sunset) > 0 {
+			if s := extractHHMM(payload.Daily.Sunset[0]); s != "" {
+				ss = s
+			}
+		}
 		weatherMu.Lock()
 		weatherData = weatherSnapshot{
 			TempC:     payload.Current.Temp,
 			WMOCode:   payload.Current.Code,
+			Sunrise:   sr,
+			Sunset:    ss,
 			FetchedAt: time.Now(),
 			Valid:     true,
 		}
@@ -67,6 +102,52 @@ func fetchWeatherIfNeeded(wc config.WeatherConfig) weatherSnapshot {
 	}
 	weatherMu.Lock()
 	snap := weatherData
+	weatherMu.Unlock()
+	return snap
+}
+
+func fetchAQIIfNeeded(wc config.WeatherConfig) aqiSnapshot {
+	weatherMu.Lock()
+	if aqiData.Valid && time.Since(aqiData.FetchedAt) < 15*time.Minute {
+		snap := aqiData
+		weatherMu.Unlock()
+		return snap
+	}
+	weatherMu.Unlock()
+
+	url := fmt.Sprintf(
+		"https://air-quality-api.open-meteo.com/v1/air-quality?latitude=%.4f&longitude=%.4f&current=european_aqi,uv_index&timezone=auto",
+		wc.Lat, wc.Lon,
+	)
+	resp, err := weatherHTTP.Get(url)
+	if err != nil {
+		weatherMu.Lock()
+		snap := aqiData
+		weatherMu.Unlock()
+		return snap
+	}
+	defer resp.Body.Close()
+
+	var payload struct {
+		Current struct {
+			AQI int     `json:"european_aqi"`
+			UV  float64 `json:"uv_index"`
+		} `json:"current"`
+	}
+	if json.NewDecoder(resp.Body).Decode(&payload) == nil {
+		weatherMu.Lock()
+		aqiData = aqiSnapshot{
+			AQI:       payload.Current.AQI,
+			UV:        payload.Current.UV,
+			FetchedAt: time.Now(),
+			Valid:     true,
+		}
+		snap := aqiData
+		weatherMu.Unlock()
+		return snap
+	}
+	weatherMu.Lock()
+	snap := aqiData
 	weatherMu.Unlock()
 	return snap
 }
@@ -530,7 +611,238 @@ func (e *Engine) StartCountdown(title string, seconds int, targetDate string, co
 	}()
 }
 
-// StartScheduler runs a lightweight background loop checking daily HH:MM schedule rules.
+// StartPomodoro runs an autonomous visual Pomodoro timer (work/break cycles) with a live LED progress bar.
+func (e *Engine) StartPomodoro(workMin, breakMin int) {
+	if workMin <= 0 || workMin > 120 {
+		workMin = 25
+	}
+	if breakMin <= 0 || breakMin > 60 {
+		breakMin = 5
+	}
+	e.Stop()
+	e.mu.Lock()
+	e.running = true
+	e.effect = "pomodoro"
+	e.params = map[string]any{"workMin": workMin, "breakMin": breakMin}
+	stopCh := make(chan struct{})
+	e.stopCh = stopCh
+	e.mu.Unlock()
+
+	go func() {
+		isBreak := false
+		phaseTotal := time.Duration(workMin) * time.Minute
+		phaseStart := time.Now()
+		for {
+			select {
+			case <-stopCh:
+				return
+			default:
+			}
+			elapsed := time.Since(phaseStart)
+			if elapsed >= phaseTotal {
+				isBreak = !isBreak
+				if isBreak {
+					phaseTotal = time.Duration(breakMin) * time.Minute
+				} else {
+					phaseTotal = time.Duration(workMin) * time.Minute
+				}
+				phaseStart = time.Now()
+				elapsed = 0
+			}
+			rem := phaseTotal - elapsed
+			if rem < 0 {
+				rem = 0
+			}
+			mins := int(rem.Minutes())
+			secs := int(rem.Seconds()) % 60
+			timeStr := fmt.Sprintf("%02d:%02d", mins, secs)
+			progress := float64(elapsed) / float64(phaseTotal)
+			if progress < 0 {
+				progress = 0
+			}
+			if progress > 1 {
+				progress = 1
+			}
+
+			var r, g, b byte = 249, 115, 22 // Focus orange-red
+			label := "FOCUS"
+			if isBreak {
+				r, g, b = 34, 197, 94 // Break green
+				label = "PAUSE"
+			}
+
+			cfg := e.store.Get()
+			w, h := e.targetDimensions(cfg)
+			if w > 0 && h > 0 {
+				buf := make([]byte, w*h*3)
+				if h >= 14 {
+					lw := measureText(label)
+					drawBitmapText(buf, w, h, label, (w-lw)/2, 1, r, g, b)
+					tw := measureText(timeStr)
+					drawBitmapText(buf, w, h, timeStr, (w-tw)/2, maxInt(7, h/2-2), 240, 244, 255)
+				} else {
+					tw := measureText(timeStr)
+					drawBitmapText(buf, w, h, timeStr, (w-tw)/2, maxInt(0, (h-6)/2), r, g, b)
+				}
+				// Bottom progress bar (2 rows high if h >= 12)
+				barH := 1
+				if h >= 12 {
+					barH = 2
+				}
+				filled := int(math.Round(progress * float64(w)))
+				for y := h - barH; y < h; y++ {
+					for x := 0; x < w; x++ {
+						o := (y*w + x) * 3
+						if x < filled {
+							buf[o], buf[o+1], buf[o+2] = r, g, b
+						} else {
+							buf[o], buf[o+1], buf[o+2] = 25, 28, 38
+						}
+					}
+				}
+				e.send(buf, w, h, "pomodoro", cfg)
+			}
+			select {
+			case <-stopCh:
+				return
+			case <-time.After(250 * time.Millisecond):
+			}
+		}
+	}()
+}
+
+// StartAirQuality displays live European AQI and UV Index from Open-Meteo (free, no API key).
+func (e *Engine) StartAirQuality() {
+	e.Stop()
+	e.mu.Lock()
+	e.running = true
+	e.effect = "aqi"
+	e.params = map[string]any{}
+	stopCh := make(chan struct{})
+	e.stopCh = stopCh
+	e.mu.Unlock()
+
+	go func() {
+		frame := 0
+		for {
+			select {
+			case <-stopCh:
+				return
+			default:
+			}
+			cfg := e.store.Get()
+			w, h := e.targetDimensions(cfg)
+			snap := fetchAQIIfNeeded(cfg.Weather)
+			if w > 0 && h > 0 {
+				buf := make([]byte, w*h*3)
+				var r, g, b byte = 34, 197, 94
+				if snap.AQI > 80 {
+					r, g, b = 239, 68, 68
+				} else if snap.AQI > 60 {
+					r, g, b = 249, 115, 22
+				} else if snap.AQI > 40 {
+					r, g, b = 250, 204, 21
+				} else if snap.AQI > 20 {
+					r, g, b = 132, 204, 22
+				}
+
+				aqiStr := fmt.Sprintf("AQ %d", snap.AQI)
+				uvStr := fmt.Sprintf("UV %.1f", snap.UV)
+				if !snap.Valid {
+					aqiStr = "AQ --"
+					uvStr = "UV --"
+				}
+				if h >= 14 {
+					aw := measureText(aqiStr)
+					drawBitmapText(buf, w, h, aqiStr, (w-aw)/2, maxInt(1, h/2-6), r, g, b)
+					uw := measureText(uvStr)
+					drawBitmapText(buf, w, h, uvStr, (w-uw)/2, minInt(h-6, h/2+2), 250, 204, 21)
+				} else {
+					if (frame/12)%2 == 0 {
+						aw := measureText(aqiStr)
+						drawBitmapText(buf, w, h, aqiStr, (w-aw)/2, maxInt(0, (h-5)/2), r, g, b)
+					} else {
+						uw := measureText(uvStr)
+						drawBitmapText(buf, w, h, uvStr, (w-uw)/2, maxInt(0, (h-5)/2), 250, 204, 21)
+					}
+				}
+				e.send(buf, w, h, "aqi", cfg)
+			}
+			frame++
+			select {
+			case <-stopCh:
+				return
+			case <-time.After(350 * time.Millisecond):
+			}
+		}
+	}()
+}
+
+// StartSunrise runs a smooth progressive sunrise / wake-up lamp simulation over durationMin minutes.
+func (e *Engine) StartSunrise(durationMin int) {
+	if durationMin <= 0 || durationMin > 90 {
+		durationMin = 15
+	}
+	e.Stop()
+	e.mu.Lock()
+	e.running = true
+	e.effect = "sunrise"
+	e.params = map[string]any{"durationMin": durationMin}
+	stopCh := make(chan struct{})
+	e.stopCh = stopCh
+	e.mu.Unlock()
+
+	go func() {
+		start := time.Now()
+		total := time.Duration(durationMin) * time.Minute
+		for {
+			select {
+			case <-stopCh:
+				return
+			default:
+			}
+			p := float64(time.Since(start)) / float64(total)
+			if p > 1 {
+				p = 1
+			}
+			cfg := e.store.Get()
+			w, h := e.targetDimensions(cfg)
+			if w > 0 && h > 0 {
+				buf := make([]byte, w*h*3)
+				sunX := float64(w-1) * 0.5
+				// Sun rises from below bottom edge to upper-middle
+				sunY := float64(h) * (1.15 - p*0.75)
+				maxR := math.Hypot(float64(w), float64(h)) * (0.25 + p*0.95)
+				for y := 0; y < h; y++ {
+					ny := float64(y) / float64(maxInt(1, h-1))
+					for x := 0; x < w; x++ {
+						d := math.Hypot(float64(x)-sunX, float64(y)-sunY)
+						glow := math.Max(0, 1.0-d/maxR)
+						// Horizon warm wash + rising sun core
+						horizon := ny * p
+						intensity := math.Min(1, glow*0.85+horizon*0.55) * (0.12 + 0.88*p)
+						r := math.Min(255, intensity*255)
+						g := math.Min(255, math.Pow(intensity, 1.45)*230*math.Min(1, p*1.35))
+						b := math.Min(255, math.Pow(intensity, 2.2)*190*math.Max(0, (p-0.35)/0.65))
+						o := (y*w + x) * 3
+						buf[o] = byte(r)
+						buf[o+1] = byte(g)
+						buf[o+2] = byte(b)
+					}
+				}
+				e.send(buf, w, h, "sunrise", cfg)
+			}
+			select {
+			case <-stopCh:
+				return
+			case <-time.After(120 * time.Millisecond):
+			}
+		}
+	}()
+}
+
+// StartScheduler runs a lightweight background loop checking daily HH:MM schedule rules
+// and applying adaptive Day/Night brightness based on Open-Meteo sunrise/sunset.
 func (e *Engine) StartScheduler(animStore *config.AnimationStore) {
 	go func() {
 		lastMin := ""
@@ -540,6 +852,39 @@ func (e *Engine) StartScheduler(animStore *config.AnimationStore) {
 			if hm != lastMin {
 				lastMin = hm
 				cfg := e.store.Get()
+
+				// Adaptive Day/Night brightness check
+				if cfg.AutoDim.Enabled {
+					snap := fetchWeatherIfNeeded(cfg.Weather)
+					sr := snap.Sunrise
+					ss := snap.Sunset
+					if sr == "" {
+						sr = "07:00"
+					}
+					if ss == "" {
+						ss = "20:30"
+					}
+					isDay := hm >= sr && hm < ss
+					targetBri := cfg.AutoDim.NightBrightness
+					if isDay {
+						targetBri = cfg.AutoDim.DayBrightness
+					}
+					if targetBri <= 0 || targetBri > 1 {
+						targetBri = 0.5
+					}
+					if math.Abs(cfg.Matrix.Brightness-targetBri) > 0.01 {
+						m := cfg.Matrix
+						m.Brightness = targetBri
+						_ = e.store.UpdateMatrix(m)
+					}
+					if cfg.AutoDim.Sunrise != sr || cfg.AutoDim.Sunset != ss {
+						ad := cfg.AutoDim
+						ad.Sunrise = sr
+						ad.Sunset = ss
+						_ = e.store.UpdateAutoDim(ad)
+					}
+				}
+
 				for _, rule := range cfg.Schedules {
 					if !rule.Enabled || rule.Time != hm {
 						continue
@@ -550,6 +895,8 @@ func (e *Engine) StartScheduler(animStore *config.AnimationStore) {
 						e.dispatcher.Blackout(cfg)
 					case "clock":
 						e.StartClockWeather("#22d3ee")
+					case "sunrise":
+						e.StartSunrise(15)
 					case "playlist":
 						e.StartServerPlaylist(cfg.ServerPlaylist, animStore)
 					case "animation":

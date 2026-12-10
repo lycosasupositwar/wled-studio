@@ -62,6 +62,34 @@ html[data-theme="light"] .dpad-btn {
   color: #0f172a;
   background: rgba(15, 23, 42, 0.08);
 }
+html[data-theme="light"] .toast {
+  background: #ffffff;
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.16);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+}
+html[data-theme="light"] .toast.ok {
+  background: #ecfdf5;
+  color: #065f46;
+  border-color: rgba(16, 185, 129, 0.55);
+}
+html[data-theme="light"] .toast.err {
+  background: #fef2f2;
+  color: #991b1b;
+  border-color: rgba(239, 68, 68, 0.55);
+}
+html[data-theme="light"] .btn-soft,
+html[data-theme="light"] .btn-ghost {
+  color: #1e293b;
+}
+html[data-theme="light"] .btn-danger {
+  color: #b91c1c;
+  background: rgba(239, 68, 68, 0.12);
+}
+html[data-theme="light"] .mnav-item.active,
+html[data-theme="light"] .tool-btn.active {
+  color: #0f172a;
+}
 
 /* Theme 3: Pure OLED Black */
 html[data-theme="oled"] {
@@ -365,6 +393,166 @@ html[data-layout="remote"] .mnav-item.active { color: var(--accent-2); }
 html[data-layout="remote"] .content {
   padding-bottom: calc(var(--mnav-h) + 28px);
 }
+
+/* ==========================================================================
+ * RADICALLY DISTINCT SECTION & COMPONENT REDESIGNS PER LAYOUT (Desktop + Mobile)
+ * ========================================================================== */
+
+/* --- 2. DOCK (Apple / VisionOS Glass): Pill buttons, super-rounded 24px cards, horizontal swipe carousels! --- */
+html[data-layout="dock"] {
+  --radius: 24px;
+  --radius-sm: 999px;
+}
+html[data-layout="dock"] .btn {
+  border-radius: 999px;
+}
+html[data-layout="dock"] .source-grid,
+html[data-layout="dock"] .fx-grid {
+  display: flex;
+  overflow-x: auto;
+  gap: 10px;
+  padding-bottom: 6px;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+}
+html[data-layout="dock"] .source-card,
+html[data-layout="dock"] .fx-tile {
+  min-width: 132px;
+  flex-shrink: 0;
+  scroll-snap-align: start;
+  border-radius: 20px;
+}
+
+/* --- 3. TOPBAR-TABS (Material / Home Assistant List): Clean horizontal rows instead of square tiles! --- */
+html[data-layout="topbar-tabs"] .source-grid,
+html[data-layout="topbar-tabs"] .fx-grid,
+html[data-layout="topbar-tabs"] .quick-server-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+html[data-layout="topbar-tabs"] .source-card,
+html[data-layout="topbar-tabs"] .fx-tile,
+html[data-layout="topbar-tabs"] .quick-srv-btn {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  text-align: left;
+}
+html[data-layout="topbar-tabs"] .source-icon {
+  margin-bottom: 0;
+  flex-shrink: 0;
+}
+html[data-layout="topbar-tabs"] .source-desc {
+  margin-left: auto;
+  text-align: right;
+}
+
+/* --- 4. COMPACT PRO (MIDI Launchpad / xLights Console): Sharp 4px corners, mono font, dense pad grids! --- */
+html[data-layout="compact"] {
+  --radius: 4px;
+  --radius-sm: 3px;
+  font-family: var(--mono);
+}
+html[data-layout="compact"] .source-grid,
+html[data-layout="compact"] .fx-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+html[data-layout="compact"] .source-card,
+html[data-layout="compact"] .fx-tile,
+html[data-layout="compact"] .quick-srv-btn {
+  padding: 8px 4px;
+  border-radius: 4px;
+  align-items: center;
+  text-align: center;
+}
+html[data-layout="compact"] .source-icon {
+  margin: 0 auto 4px;
+  width: 26px;
+  height: 26px;
+  font-size: 14px;
+  border-radius: 4px;
+}
+html[data-layout="compact"] .source-desc { display: none; }
+html[data-layout="compact"] .source-title,
+html[data-layout="compact"] .fx-tile strong {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+/* --- 5. CINEMA / STAGE (Media Player): Edge-to-edge giant player + sleek pill strip below! --- */
+html[data-layout="stage"] .quick-server-grid,
+html[data-layout="stage"] .source-grid {
+  display: flex;
+  overflow-x: auto;
+  gap: 8px;
+  padding-bottom: 4px;
+  -webkit-overflow-scrolling: touch;
+}
+html[data-layout="stage"] .quick-srv-btn,
+html[data-layout="stage"] .source-card {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+html[data-layout="stage"] .source-icon {
+  margin-bottom: 0;
+  width: 28px;
+  height: 28px;
+  font-size: 14px;
+  border-radius: 50%;
+}
+html[data-layout="stage"] .source-desc { display: none; }
+
+/* --- 6. TELECOMMANDE / STREAM DECK: Giant colorful tactile pads, hidden technical clutter! --- */
+html[data-layout="remote"] .stage-column .card:not(.stage-card),
+html[data-layout="remote"] .controls-column .card:last-child,
+html[data-layout="remote"] .dropzone,
+html[data-layout="remote"] .telemetry-chips {
+  display: none;
+}
+html[data-layout="remote"] .quick-server-grid,
+html[data-layout="remote"] .source-grid,
+html[data-layout="remote"] .fx-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+html[data-layout="remote"] .quick-srv-btn,
+html[data-layout="remote"] .source-card,
+html[data-layout="remote"] .fx-tile {
+  min-height: 104px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  border-radius: 20px;
+  border-width: 2px;
+  background: linear-gradient(145deg, rgba(139, 92, 246, 0.16), rgba(6, 182, 212, 0.10));
+}
+html[data-layout="remote"] .source-icon {
+  width: 46px;
+  height: 46px;
+  font-size: 24px;
+  border-radius: 14px;
+}
+html[data-layout="remote"] .source-title,
+html[data-layout="remote"] .quick-srv-btn strong,
+html[data-layout="remote"] .fx-tile strong {
+  font-size: 15px;
+  font-weight: 700;
+}
+html[data-layout="remote"] .source-desc { display: none; }
 
 /* Mobile PWA specific styling: ALL 6 layouts offer a RADICALLY different mobile experience! */
 @media (max-width: 900px) {

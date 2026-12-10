@@ -2,6 +2,7 @@
 import { MiniGIFEncoder } from './gif-encoder.js';
 import { AnimatedImagePlayer } from './gif-decoder.js';
 import { generateTemplate } from './templates.js';
+import { buildAdventurerStoryboard } from './storyboard-demo.js';
 
 export class AnimationStudio {
   constructor(app) {
@@ -1081,6 +1082,7 @@ export class AnimationStudio {
       this.relaySteps.push({ deviceId, animationId, startFrame, endFrame, direction, gap, keepLastFrame });
       this.renderRelaySteps();
     });
+    document.getElementById('btn-relay-demo')?.addEventListener('click', () => this.createAndRunAdventurerDemo());
     document.getElementById('btn-relay-run')?.addEventListener('click', async () => {
       const animId = document.getElementById('relay-anim-select').value;
       if (!animId) return this.app.toast('Sauvegardez d’abord une animation dans la bibliothèque', 'err');
@@ -1172,6 +1174,61 @@ export class AnimationStudio {
       this.relaySteps.splice(Number(b.dataset.rstepDel), 1);
       this.renderRelaySteps();
     }));
+  }
+
+  async createAndRunAdventurerDemo() {
+    const devs = (this.app.config?.devices || []).filter((d) => d.enabled !== false);
+    const { scenes } = buildAdventurerStoryboard(devs, this.width, this.height);
+    const steps = [];
+    let firstAnimId = '';
+
+    this.app.toast('🧙‍♂️ Création des 3 scènes de l’Aventurier...', 'ok');
+    for (const sc of scenes) {
+      const payload = {
+        id: `demo-adv-${sc.anim.name.charAt(0)}`,
+        name: sc.anim.name,
+        width: sc.anim.width,
+        height: sc.anim.height,
+        fps: sc.anim.fps,
+        frames: sc.anim.frames.map((f) => uint8ToBase64(f)),
+      };
+      const resp = await fetch('api/animations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (resp.ok) {
+        const saved = await resp.json();
+        if (!firstAnimId) firstAnimId = saved.id;
+        steps.push({
+          deviceId: sc.device.id,
+          animationId: saved.id,
+          startFrame: 1,
+          endFrame: sc.anim.frames.length,
+          direction: 'play',
+          gap: 0,
+          keepLastFrame: true,
+        });
+      }
+    }
+
+    await this.loadLibrary();
+    this.relaySteps = steps;
+    this.renderRelaySteps();
+
+    if (firstAnimId && steps.length > 0) {
+      this.app.stopStream();
+      const resp = await fetch(`api/animation/relay/${encodeURIComponent(firstAnimId)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ speed: 1.0, steps }),
+      });
+      if (resp.ok) {
+        this.app.serverRunning = true;
+        this.app._updateStreamButton();
+        this.app.toast('🧙‍♂️ Storyboard "L’Aventurier" lancé sur vos panneaux !', 'ok');
+      }
+    }
   }
 
   exportGIF() {

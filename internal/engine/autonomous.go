@@ -236,6 +236,7 @@ func (e *Engine) Notify(text, colorHex string, durationSec int) {
 	if text == "" {
 		return
 	}
+	LogEvent("notify", "Flash: "+text)
 	if colorHex == "" {
 		colorHex = "#facc15"
 	}

@@ -202,6 +202,38 @@ export class SourceManager {
       return;
     }
 
+    if (this.audioMode === '3band') {
+      let bass = 0, mid = 0, high = 0;
+      for (let i = 0; i < 8; i++) bass += this.freqData[i];
+      for (let i = 8; i < 24; i++) mid += this.freqData[i];
+      for (let i = 24; i < 48; i++) high += this.freqData[i];
+      const vals = [
+        Math.min(1, (bass / (8 * 255)) * this.audioGain),
+        Math.min(1, (mid / (16 * 255)) * this.audioGain),
+        Math.min(1, (high / (24 * 255)) * this.audioGain),
+      ];
+      const cols = ['#ef4444', '#22c55e', '#3b82f6'];
+      const colW = Math.max(1, Math.floor(w / 3));
+      vals.forEach((v, i) => {
+        const bh = Math.round(v * h);
+        ctx.fillStyle = cols[i];
+        ctx.fillRect(i * colW, h - bh, i === 2 ? w - i * colW : colW, bh);
+      });
+      return;
+    }
+
+    if (this.audioMode === 'kick') {
+      let bass = 0;
+      for (let i = 0; i < 6; i++) bass += this.freqData[i];
+      const lvl = Math.min(1, (bass / (6 * 255)) * this.audioGain);
+      if (lvl > 0.52) {
+        const hue = Math.round(lvl * 320);
+        ctx.fillStyle = `hsla(${hue}, 90%, 55%, ${(lvl - 0.4) / 0.6})`;
+        ctx.fillRect(0, 0, w, h);
+      }
+      return;
+    }
+
     if (this.audioMode === 'vu') {
       let bass = 0, mid = 0, high = 0;
       for (let i = 0; i < 8; i++) bass += this.freqData[i];

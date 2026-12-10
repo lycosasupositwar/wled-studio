@@ -11,8 +11,8 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>WLED Studio — LED Matrix Live &amp; Animation Controller</title>
-  <link rel="stylesheet" href="css/style.css?v=34" />
-  <link rel="stylesheet" href="css/themes.css?v=34" />
+  <link rel="stylesheet" href="css/style.css?v=38" />
+  <link rel="stylesheet" href="css/themes.css?v=38" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -235,6 +235,30 @@
                   </button>
                 </div>
 
+                <!-- Mini Stream Deck: Custom 1-Tap Quick Macros -->
+                <div class="mt-16" style="padding-top:12px;border-top:1px solid var(--border);">
+                  <div class="row-between mb-8">
+                    <span class="label-sm">🎛️ Boutons Rapides (Mini Stream Deck)</span>
+                    <button id="btn-macro-toggle-add" class="btn btn-soft btn-sm">+ Ajouter</button>
+                  </div>
+                  <div id="macros-grid" class="row-gap" style="flex-wrap:wrap;"></div>
+                  <div id="macro-add-form" class="form-grid-3 mt-12 hidden">
+                    <input type="text" id="macro-label" placeholder="Ex: 🔴 EN RÉUNION" />
+                    <select id="macro-action" class="select-sm">
+                      <option value="notify">⚡ Notification Flash</option>
+                      <option value="effect">✨ Effet Serveur</option>
+                      <option value="weather-window">🪟 Fenêtre Météo</option>
+                      <option value="pet">🐾 Compagnon LED</option>
+                      <option value="blackout">🌑 Blackout</option>
+                    </select>
+                    <div class="input-with-btn">
+                      <input type="text" id="macro-value" placeholder="Message ou effet..." />
+                      <input type="color" id="macro-color" value="#ef4444" style="width:36px;height:34px;border:none;background:none;" />
+                      <button id="btn-macro-save" class="btn btn-primary btn-sm">OK</button>
+                    </div>
+                  </div>
+                </div>
+
                 <!-- Hidden file input + Dropzone -->
                 <input type="file" id="media-file-input" accept="video/*,image/*" class="hidden" />
                 <div id="media-dropzone" class="dropzone">
@@ -313,6 +337,18 @@
             <span class="mode-badge server">SERVEUR 24/7</span>
             <span data-i18n="srv.banner">Tout ce que vous lancez ici tourne directement sur votre serveur (Docker / Linux / Home Assistant). Vous pouvez fermer cette page, vos LEDs continuent !</span>
           </div>
+
+          <!-- Clean Category Sub-Tabs for Server Mode -->
+          <div class="subtabs-bar" data-subtabs="srv">
+            <button type="button" class="subtab-btn active" data-subtab="srv-fx">✨ Effets &amp; Audio</button>
+            <button type="button" class="subtab-btn" data-subtab="srv-widgets">🕒 Widgets &amp; Infos</button>
+            <button type="button" class="subtab-btn" data-subtab="srv-fun">🐾 Fun &amp; Alertes</button>
+            <button type="button" class="subtab-btn" data-subtab="srv-auto">🔁 Scènes &amp; Auto</button>
+            <button type="button" class="subtab-btn" data-subtab="srv-sys">📡 Domotique &amp; Système</button>
+          </div>
+
+          <!-- SUBTAB 1: EFFETS & AUDIO -->
+          <div class="subpanel active" data-subpanel="srv-fx">
           <div class="grid-2">
             <div class="card">
               <div class="card-header">
@@ -321,6 +357,22 @@
                   <p class="muted">Tournent directement sur le serveur Go : vous pouvez fermer votre navigateur ou téléphone !</p>
                 </div>
                 <button id="btn-stop-server-fx" class="btn btn-soft btn-sm">Arrêter</button>
+              </div>
+              <div class="row-between mb-8" style="gap:8px;flex-wrap:wrap;">
+                <div class="row-gap">
+                  <button id="btn-start-autovj" class="btn btn-server btn-sm" title="Alterne automatiquement les effets et palettes en soirée">🎲 Auto-VJ (Soirée)</button>
+                  <select id="autovj-interval" class="select-sm" title="Intervalle de changement">
+                    <option value="10">10s</option>
+                    <option value="20" selected>20s</option>
+                    <option value="45">45s</option>
+                    <option value="90">90s</option>
+                  </select>
+                </div>
+                <div class="row-gap">
+                  <input type="file" id="palette-photo-input" accept="image/*" class="hidden" />
+                  <button id="btn-extract-palette" class="btn btn-soft btn-sm" title="Extraire 5 couleurs dominantes d'une photo">🎨 Palette depuis Photo</button>
+                  <div id="extracted-swatches" class="row-gap"></div>
+                </div>
               </div>
               <div class="fx-grid" id="server-fx-grid">
                 <button class="fx-tile" data-server-fx="plasma"><span>🌈</span><strong>Plasma Néon</strong></button>
@@ -373,6 +425,8 @@
                 <button class="fx-tile" data-audio-mode="mirror"><span>🪞</span><strong>Spectre Miroir</strong></button>
                 <button class="fx-tile" data-audio-mode="radial"><span>⭕</span><strong>Onde Radiale</strong></button>
                 <button class="fx-tile" data-audio-mode="vu"><span>🎚️</span><strong>VU-Mètre Plasma</strong></button>
+                <button class="fx-tile" data-audio-mode="3band"><span>🎛️</span><strong>3 Bandes B/M/A</strong></button>
+                <button class="fx-tile" data-audio-mode="kick"><span>💥</span><strong>Kick Basses</strong></button>
               </div>
               <div class="tuning-list mt-16">
                 <div class="slider-row">
@@ -383,9 +437,11 @@
               </div>
             </div>
           </div>
+          </div><!-- /srv-fx -->
 
-          <!-- Autonomous Clock & Weather + Flash Notification -->
-          <div class="grid-2 mt-16">
+          <!-- SUBTAB 2: WIDGETS & INFOS -->
+          <div class="subpanel" data-subpanel="srv-widgets">
+          <div class="grid-2">
             <div class="card">
               <div class="card-header compact">
                 <div>
@@ -393,6 +449,15 @@
                   <p class="muted-sm">Affiche l'heure + météo Open-Meteo (gratuit, sans clé API) même navigateur fermé.</p>
                 </div>
                 <button id="btn-start-clock" class="btn btn-primary btn-sm">▶ Lancer</button>
+              </div>
+              <div class="row-gap mb-8">
+                <select id="clock-style" class="select-sm" style="flex:1;">
+                  <option value="digital">🕒 Numérique + Météo</option>
+                  <option value="analog">🕰️ Horloge Analogique</option>
+                  <option value="binary">💻 Horloge Binaire (Geek)</option>
+                  <option value="big">🔢 Gros Chiffres Plein Écran</option>
+                </select>
+                <button id="btn-start-weather-win" class="btn btn-soft btn-sm" title="Scène plein écran synchronisée sur la vraie météo">🪟 Fenêtre Météo</button>
               </div>
               <div class="form-grid-3">
                 <label class="field"><span>Ville</span><input type="text" id="weather-city" value="Paris" /></label>
@@ -408,24 +473,23 @@
             <div class="card">
               <div class="card-header compact">
                 <div>
-                  <h3>🔔 Notification Flash (API / HA)</h3>
-                  <p class="muted-sm">Interrompt brièvement la matrice pour afficher une alerte puis reprend automatiquement.</p>
+                  <h3>🍅 Pomodoro, 🍃 Qualité Air/UV &amp; 🌅 Aube</h3>
+                  <p class="muted-sm">Modes bien-être &amp; environnement 100 % autonomes sur le serveur (Open-Meteo gratuit).</p>
                 </div>
               </div>
-              <div class="form-stack">
-                <div class="input-with-btn">
-                  <input type="text" id="notify-text" placeholder="Ex: SONNETTE ! ou LIVRAISON" value="HELLO WLED !" />
-                  <input type="color" id="notify-color" value="#facc15" style="width:44px;height:36px;border-radius:8px;border:1px solid var(--border);background:transparent;" />
-                </div>
-                <div class="row-between">
-                  <label class="field inline"><span>Durée (s)</span><input type="number" id="notify-duration" min="2" max="60" value="8" style="width:72px;" /></label>
-                  <button id="btn-send-notify" class="btn btn-primary btn-sm">⚡ Envoyer Flash</button>
-                </div>
+              <div class="form-grid-3 mb-8">
+                <label class="field"><span>Focus (min)</span><input type="number" id="pomo-work" min="1" max="120" value="25" /></label>
+                <label class="field"><span>Pause (min)</span><input type="number" id="pomo-break" min="1" max="60" value="5" /></label>
+                <label class="field"><span>Aube (min)</span><input type="number" id="sunrise-min" min="1" max="90" value="15" /></label>
+              </div>
+              <div class="row-gap">
+                <button id="btn-start-pomodoro" class="btn btn-primary btn-sm">🍅 Pomodoro</button>
+                <button id="btn-start-aqi" class="btn btn-soft btn-sm">🍃 Air (AQI) &amp; UV</button>
+                <button id="btn-start-sunrise" class="btn btn-soft btn-sm">🌅 Simulation Aube</button>
               </div>
             </div>
           </div>
 
-          <!-- Live Domotics Widget & Countdown -->
           <div class="grid-2 mt-16">
             <div class="card">
               <div class="card-header compact">
@@ -458,47 +522,6 @@
             </div>
           </div>
 
-          <!-- Pomodoro / Air Quality / Sunrise + Adaptive Day/Night Brightness -->
-          <div class="grid-2 mt-16">
-            <div class="card">
-              <div class="card-header compact">
-                <div>
-                  <h3>🍅 Pomodoro, 🍃 Qualité Air/UV &amp; 🌅 Aube</h3>
-                  <p class="muted-sm">Modes bien-être &amp; environnement 100 % autonomes sur le serveur (Open-Meteo gratuit).</p>
-                </div>
-              </div>
-              <div class="form-grid-3 mb-8">
-                <label class="field"><span>Focus (min)</span><input type="number" id="pomo-work" min="1" max="120" value="25" /></label>
-                <label class="field"><span>Pause (min)</span><input type="number" id="pomo-break" min="1" max="60" value="5" /></label>
-                <label class="field"><span>Aube (min)</span><input type="number" id="sunrise-min" min="1" max="90" value="15" /></label>
-              </div>
-              <div class="row-gap">
-                <button id="btn-start-pomodoro" class="btn btn-primary btn-sm">🍅 Pomodoro</button>
-                <button id="btn-start-aqi" class="btn btn-soft btn-sm">🍃 Air (AQI) &amp; UV</button>
-                <button id="btn-start-sunrise" class="btn btn-soft btn-sm">🌅 Simulation Aube</button>
-              </div>
-            </div>
-
-            <div class="card">
-              <div class="card-header compact">
-                <div>
-                  <h3>🌙 Luminosité Adaptative Jour / Nuit</h3>
-                  <p class="muted-sm" id="autodim-solar-info">Adapte la luminosité au lever/coucher du soleil (Open-Meteo).</p>
-                </div>
-                <label class="toggle-inline"><input type="checkbox" id="autodim-enabled" /><span>Actif</span></label>
-              </div>
-              <div class="form-grid-2">
-                <label class="field"><span>Luminosité Jour (%)</span><input type="number" id="autodim-day" min="5" max="100" value="100" /></label>
-                <label class="field"><span>Luminosité Nuit (%)</span><input type="number" id="autodim-night" min="5" max="100" value="20" /></label>
-              </div>
-              <div class="row-between mt-12">
-                <span class="muted-sm">Basé sur votre ville météo ci-dessus</span>
-                <button id="btn-save-autodim" class="btn btn-primary btn-sm">Enregistrer Jour/Nuit</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Sparkline Chart & Now Playing -->
           <div class="grid-2 mt-16">
             <div class="card">
               <div class="card-header compact">
@@ -531,8 +554,79 @@
             </div>
           </div>
 
-          <!-- Multi-Panel Scenes & Native MQTT Bridge -->
-          <div class="grid-2 mt-16">
+          <div class="card mt-16">
+            <div class="card-header compact">
+              <div>
+                <h3>📰 Bandeau Infos (RSS) &amp; Ticker Crypto</h3>
+                <p class="muted-sm">Fait défiler en autonomie vos actualités RSS ou les cours Crypto gratuits (sans clé API).</p>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="input-with-btn">
+                <input type="url" id="rss-url" value="https://www.francetvinfo.fr/titres.rss" placeholder="URL flux RSS..." />
+                <button id="btn-start-rss" class="btn btn-primary btn-sm">📰 RSS</button>
+              </div>
+              <div class="input-with-btn">
+                <input type="text" id="crypto-coins" value="bitcoin,ethereum,solana" placeholder="bitcoin,ethereum,solana" />
+                <button id="btn-start-crypto" class="btn btn-soft btn-sm">₿ Crypto</button>
+              </div>
+            </div>
+          </div>
+          </div><!-- /srv-widgets -->
+
+          <!-- SUBTAB 3: FUN & ALERTES -->
+          <div class="subpanel" data-subpanel="srv-fun">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h3>🐾 Compagnon LED / Tamagotchi (Autonome 24/7)</h3>
+                  <p class="muted-sm" id="pet-status-line">Un compagnon pixel art qui vit sur votre matrice, dort la nuit et réagit à vos soins !</p>
+                </div>
+                <div class="row-gap">
+                  <select id="pet-species" class="select-sm">
+                    <option value="cat">🐱 Chat Pixel</option>
+                    <option value="robot">🤖 Robot</option>
+                    <option value="alien">👽 Alien</option>
+                  </select>
+                  <button id="btn-pet-start" class="btn btn-server btn-sm">▶ Adopter / Lancer</button>
+                </div>
+              </div>
+              <div class="row-gap" style="flex-wrap:wrap;">
+                <button class="btn btn-soft btn-sm" data-pet-act="feed">🍖 Nourrir</button>
+                <button class="btn btn-soft btn-sm" data-pet-act="pet">❤️ Caresser</button>
+                <button class="btn btn-soft btn-sm" data-pet-act="play">🎾 Jouer</button>
+                <button class="btn btn-soft btn-sm" data-pet-act="clean">🧹 Nettoyer</button>
+                <button class="btn btn-soft btn-sm" data-pet-act="heal">💊 Soigner</button>
+                <button class="btn btn-soft btn-sm" data-pet-act="revive">🥚 Nouvel Œuf</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h3>🔔 Notification Flash (API / HA)</h3>
+                  <p class="muted-sm">Interrompt brièvement la matrice pour afficher une alerte puis reprend automatiquement.</p>
+                </div>
+              </div>
+              <div class="form-stack">
+                <div class="input-with-btn">
+                  <input type="text" id="notify-text" placeholder="Ex: SONNETTE ! ou LIVRAISON" value="HELLO WLED !" />
+                  <button id="btn-dictate-notify" class="btn btn-soft btn-sm" title="Dicter le message à la voix">🎙️</button>
+                  <input type="color" id="notify-color" value="#facc15" style="width:44px;height:36px;border-radius:8px;border:1px solid var(--border);background:transparent;" />
+                </div>
+                <div class="row-between">
+                  <label class="field inline"><span>Durée (s)</span><input type="number" id="notify-duration" min="2" max="60" value="8" style="width:72px;" /></label>
+                  <button id="btn-send-notify" class="btn btn-primary btn-sm">⚡ Envoyer Flash</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          </div><!-- /srv-fun -->
+
+          <!-- SUBTAB 4: SCENES & AUTOMATISATION -->
+          <div class="subpanel" data-subpanel="srv-auto">
+          <div class="grid-2">
             <div class="card">
               <div class="card-header compact">
                 <div>
@@ -569,60 +663,22 @@
             <div class="card">
               <div class="card-header compact">
                 <div>
-                  <h3>📡 Pont MQTT Natif (Domotique)</h3>
-                  <p class="muted-sm" id="mqtt-status-line">Connectez Mosquitto / Zigbee2MQTT / Node-RED (topics : notify, effect, scene, widget, sparkline, nowplaying, brightness, blackout).</p>
+                  <h3>🌙 Luminosité Adaptative Jour / Nuit</h3>
+                  <p class="muted-sm" id="autodim-solar-info">Adapte la luminosité au lever/coucher du soleil (Open-Meteo).</p>
                 </div>
-                <label class="toggle-inline"><input type="checkbox" id="mqtt-enabled" /><span>Actif</span></label>
+                <label class="toggle-inline"><input type="checkbox" id="autodim-enabled" /><span>Actif</span></label>
               </div>
               <div class="form-grid-2">
-                <label class="field"><span>Broker (IP:Port)</span><input type="text" id="mqtt-broker" placeholder="192.168.1.10:1883" /></label>
-                <label class="field"><span>Préfixe Topic</span><input type="text" id="mqtt-prefix" value="wled-studio" /></label>
-                <label class="field"><span>Utilisateur (optionnel)</span><input type="text" id="mqtt-user" /></label>
-                <label class="field"><span>Mot de passe</span><input type="password" id="mqtt-pass" placeholder="••••••" /></label>
+                <label class="field"><span>Luminosité Jour (%)</span><input type="number" id="autodim-day" min="5" max="100" value="100" /></label>
+                <label class="field"><span>Luminosité Nuit (%)</span><input type="number" id="autodim-night" min="5" max="100" value="20" /></label>
               </div>
               <div class="row-between mt-12">
-                <span class="muted-sm">Ex: <code>wled-studio/notify</code></span>
-                <button id="btn-save-mqtt" class="btn btn-primary btn-sm">Enregistrer MQTT</button>
+                <span class="muted-sm">Basé sur votre ville météo (onglet Widgets)</span>
+                <button id="btn-save-autodim" class="btn btn-primary btn-sm">Enregistrer Jour/Nuit</button>
               </div>
             </div>
           </div>
 
-          <!-- RSS / Crypto Ticker & Uptime Monitor -->
-          <div class="grid-2 mt-16">
-            <div class="card">
-              <div class="card-header compact">
-                <div>
-                  <h3>📰 Bandeau Infos (RSS) &amp; Ticker Crypto</h3>
-                  <p class="muted-sm">Fait défiler en autonomie vos actualités RSS ou les cours Crypto gratuits (sans clé API).</p>
-                </div>
-              </div>
-              <div class="input-with-btn mb-8">
-                <input type="url" id="rss-url" value="https://www.francetvinfo.fr/titres.rss" placeholder="URL flux RSS..." />
-                <button id="btn-start-rss" class="btn btn-primary btn-sm">📰 RSS</button>
-              </div>
-              <div class="input-with-btn">
-                <input type="text" id="crypto-coins" value="bitcoin,ethereum,solana" placeholder="bitcoin,ethereum,solana" />
-                <button id="btn-start-crypto" class="btn btn-soft btn-sm">₿ Crypto</button>
-              </div>
-            </div>
-
-            <div class="card">
-              <div class="card-header compact">
-                <div>
-                  <h3>🩺 Moniteur Uptime / Ping (Alerte Down)</h3>
-                  <p class="muted-sm">Vérifie vos services toutes les 60s et flashe une alerte rouge si un service tombe.</p>
-                </div>
-              </div>
-              <div class="form-grid-3 mb-8">
-                <input type="text" id="up-name" placeholder="Nom (ex: NAS)" />
-                <input type="text" id="up-url" placeholder="http://192.168.1.50 ou IP:Port" />
-                <button id="btn-up-add" class="btn btn-primary btn-sm">+ Surveiller</button>
-              </div>
-              <div id="uptime-list" class="pl-list"></div>
-            </div>
-          </div>
-
-          <!-- Playlist 24/7 Server & Daily Scheduler -->
           <div class="grid-2 mt-16">
             <div class="card">
               <div class="card-header compact">
@@ -670,10 +726,82 @@
               <div id="schedules-list" class="pl-list"></div>
             </div>
           </div>
+          </div><!-- /srv-auto -->
+
+          <!-- SUBTAB 5: DOMOTIQUE & SYSTEME -->
+          <div class="subpanel" data-subpanel="srv-sys">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h3>📡 Pont MQTT Natif (Domotique)</h3>
+                  <p class="muted-sm" id="mqtt-status-line">Connectez Mosquitto / Zigbee2MQTT / Node-RED (topics : notify, effect, scene, widget, sparkline, nowplaying, brightness, blackout).</p>
+                </div>
+                <label class="toggle-inline"><input type="checkbox" id="mqtt-enabled" /><span>Actif</span></label>
+              </div>
+              <div class="form-grid-2">
+                <label class="field"><span>Broker (IP:Port)</span><input type="text" id="mqtt-broker" placeholder="192.168.1.10:1883" /></label>
+                <label class="field"><span>Préfixe Topic</span><input type="text" id="mqtt-prefix" value="wled-studio" /></label>
+                <label class="field"><span>Utilisateur (optionnel)</span><input type="text" id="mqtt-user" /></label>
+                <label class="field"><span>Mot de passe</span><input type="password" id="mqtt-pass" placeholder="••••••" /></label>
+              </div>
+              <div class="row-between mt-12">
+                <span class="muted-sm">Ex: <code>wled-studio/notify</code></span>
+                <button id="btn-save-mqtt" class="btn btn-primary btn-sm">Enregistrer MQTT</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h3>🩺 Moniteur Uptime / Ping (Alerte Down)</h3>
+                  <p class="muted-sm">Vérifie vos services toutes les 60s et flashe une alerte rouge si un service tombe.</p>
+                </div>
+              </div>
+              <div class="form-grid-3 mb-8">
+                <input type="text" id="up-name" placeholder="Nom (ex: NAS)" />
+                <input type="text" id="up-url" placeholder="http://192.168.1.50 ou IP:Port" />
+                <button id="btn-up-add" class="btn btn-primary btn-sm">+ Surveiller</button>
+              </div>
+              <div id="uptime-list" class="pl-list"></div>
+            </div>
+          </div>
+
+          <div class="grid-2 mt-16">
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h3>📜 Journal d'Événements Live</h3>
+                  <p class="muted-sm">Historique temps réel (MQTT, alertes Uptime, Auto-VJ, notifications).</p>
+                </div>
+                <button id="btn-refresh-events" class="btn btn-soft btn-sm">🔄 Actualiser</button>
+              </div>
+              <div id="events-log-list" class="pl-list" style="max-height:170px;overflow-y:auto;"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h3>🏠 Générateur YAML Home Assistant</h3>
+                  <p class="muted-sm">Copiez en 1 clic une automatisation prête à coller dans Home Assistant.</p>
+                </div>
+                <button id="btn-copy-ha-yaml" class="btn btn-primary btn-sm">📋 Copier YAML</button>
+              </div>
+              <pre id="ha-yaml-preview" style="margin:0;padding:10px;border-radius:10px;background:var(--bg-soft);font-size:11px;overflow-x:auto;white-space:pre-wrap;"></pre>
+            </div>
+          </div>
+          </div><!-- /srv-sys -->
         </section>
 
         <!-- ================= VIEW 3: STUDIO ANIMATION & TEXTE ================= -->
         <section id="view-create" class="view">
+          <div class="subtabs-bar" data-subtabs="create">
+            <button type="button" class="subtab-btn active" data-subtab="cr-editor">🎨 Éditeur Pixel Art</button>
+            <button type="button" class="subtab-btn" data-subtab="cr-story">🌉 Storyboard Multi-Matrices</button>
+            <button type="button" class="subtab-btn" data-subtab="cr-lib">💬 Bibliothèque &amp; Texte</button>
+          </div>
+
+          <div class="subpanel active" data-subpanel="cr-editor">
           <div class="card">
             <div class="card-header">
               <div>
@@ -777,7 +905,10 @@
                   <div class="row-gap mt-12">
                     <input type="file" id="anim-import-json" accept="application/json" class="hidden" />
                     <input type="file" id="anim-import-media" accept="image/gif,image/png,image/jpeg,image/webp" class="hidden" />
+                    <input type="file" id="anim-import-sheet" accept="image/png,image/webp" class="hidden" />
                     <button class="btn btn-soft btn-sm" id="btn-anim-import-media" title="Importer un GIF animé ou une image dans la timeline pour éditer ou flasher">🖼️ Import GIF/Img</button>
+                    <button class="btn btn-soft btn-sm" id="btn-anim-export-sheet" title="Exporter toute l'animation en Sprite Sheet PNG">🎞️ Export Sheet</button>
+                    <button class="btn btn-soft btn-sm" id="btn-anim-import-sheet" title="Découper un Sprite Sheet PNG en frames">📥 Import Sheet</button>
                     <button class="btn btn-soft btn-sm" id="btn-anim-apply-bg" title="Appliquer la frame actuelle comme décor de fond sur toutes les autres frames">🎨 Décor → Toutes</button>
                     <button class="btn btn-soft btn-sm" id="btn-anim-morph" title="Générer un fondu fluide de 3 frames vers la frame suivante">✨ Fondu (Morph)</button>
                     <button class="btn btn-soft btn-sm" id="btn-anim-export-json" title="Exporter en JSON pour partager">📤 JSON</button>
@@ -877,9 +1008,11 @@
               </div>
             </div>
           </div>
+          </div><!-- /cr-editor -->
 
           <!-- Customizable Multi-Matrix Choreography / Storyboard Builder -->
-          <div class="card mt-16">
+          <div class="subpanel" data-subpanel="cr-story">
+          <div class="card">
             <div class="card-header compact">
               <div>
                 <h3>🌉 Storyboard &amp; Parcours Multi-Matrices</h3>
@@ -950,8 +1083,10 @@
             </div>
             <div id="saved-storyboards-list" class="pl-list mt-12"></div>
           </div>
+          </div><!-- /cr-story -->
 
-          <div class="grid-2 mt-16">
+          <div class="subpanel" data-subpanel="cr-lib">
+          <div class="grid-2">
             <!-- Saved Animations Library -->
             <div class="card">
               <div class="card-header compact">
@@ -978,7 +1113,7 @@
                   <input type="checkbox" id="overlay-enabled" />
                 </label>
                 <label class="field">
-                  <span>Message (jetons : {TIME}, {DATE} • retour à la ligne pour multi-lignes)</span>
+                  <div class="row-between"><span>Message (jetons : {TIME}, {DATE} • retour à la ligne pour multi-lignes)</span><button type="button" id="btn-dictate-overlay" class="btn btn-soft btn-sm">🎙️ Dicter</button></div>
                   <textarea id="overlay-text" rows="2">WLED STUDIO • {TIME}</textarea>
                 </label>
                 <div class="form-grid-3">
@@ -1014,6 +1149,7 @@
               </div>
             </div>
           </div>
+          </div><!-- /cr-lib -->
         </section>
 
         <!-- ================= VIEW 6: ARCADE LED GAMES ================= -->
@@ -1072,6 +1208,7 @@
                 <p class="muted">DDP (4048), Art-Net (6454) et E1.31 / sACN (5568) — combinez plusieurs matrices en un seul écran virtuel.</p>
               </div>
               <div class="row-gap">
+                <span id="devices-total-power" class="badge">⚡ 0.0 W</span>
                 <button id="btn-discover-wled" class="btn btn-soft">🔍 Scanner le réseau</button>
                 <button id="btn-add-device" class="btn btn-primary">+ Ajouter</button>
               </div>
@@ -1152,6 +1289,16 @@
                   📥 Restaurer Backup
                   <input type="file" id="import-config-input" accept="application/json" class="hidden" />
                 </label>
+              </div>
+              <div class="row-between mt-16" style="padding-top:12px;border-top:1px solid var(--border);flex-wrap:wrap;gap:8px;">
+                <div>
+                  <strong>🔒 Mode Kiosque / PIN Enfant</strong>
+                  <div class="muted-sm" id="kiosk-status-lbl">Verrouille les réglages Panneaux &amp; Backup (tablette murale).</div>
+                </div>
+                <div class="row-gap">
+                  <input type="password" id="kiosk-pin-input" maxlength="4" placeholder="PIN (4 chiffres)" style="width:120px;" />
+                  <button id="btn-kiosk-toggle" class="btn btn-soft btn-sm">🔒 Verrouiller</button>
+                </div>
               </div>
             </div>
           </div>
@@ -1371,6 +1518,6 @@
   <video id="hidden-video" playsinline muted class="hidden"></video>
   <img id="hidden-image" class="hidden" alt="" />
 
-  <script type="module" src="js/app.js?v=35"></script>
+  <script type="module" src="js/app.js?v=40"></script>
 </body>
 </html>

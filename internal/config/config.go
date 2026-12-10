@@ -166,6 +166,15 @@ type UptimeCheck struct {
 	Enabled bool   `json:"enabled"`
 }
 
+// QuickMacro defines a customizable 1-tap Stream Deck shortcut button on the home dashboard.
+type QuickMacro struct {
+	ID     string `json:"id"`
+	Label  string `json:"label"`
+	Color  string `json:"color"`
+	Action string `json:"action"` // "notify" | "effect" | "scene" | "clock" | "weather-window" | "pet" | "blackout"
+	Value  string `json:"value"`
+}
+
 // AppConfig is the root persistent configuration.
 type AppConfig struct {
 	Matrix         MatrixConfig      `json:"matrix"`
@@ -177,6 +186,7 @@ type AppConfig struct {
 	Scenes         []Scene           `json:"scenes"`
 	Rooms          []Room            `json:"rooms"`
 	UptimeChecks   []UptimeCheck     `json:"uptimeChecks"`
+	Macros         []QuickMacro      `json:"macros"`
 	Weather        WeatherConfig     `json:"weather"`
 	AutoDim        AutoDimConfig     `json:"autoDim"`
 	MQTT           MQTTConfig        `json:"mqtt"`
@@ -561,6 +571,34 @@ func (s *Store) DeleteUptimeCheck(id string) error {
 		}
 	}
 	s.cfg.UptimeChecks = out
+	return s.saveLocked()
+}
+
+// UpsertMacro adds or updates a QuickMacro shortcut button.
+func (s *Store) UpsertMacro(m QuickMacro) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.cfg.Macros {
+		if s.cfg.Macros[i].ID == m.ID {
+			s.cfg.Macros[i] = m
+			return s.saveLocked()
+		}
+	}
+	s.cfg.Macros = append(s.cfg.Macros, m)
+	return s.saveLocked()
+}
+
+// DeleteMacro removes a QuickMacro by ID.
+func (s *Store) DeleteMacro(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]QuickMacro, 0, len(s.cfg.Macros))
+	for _, m := range s.cfg.Macros {
+		if m.ID != id {
+			out = append(out, m)
+		}
+	}
+	s.cfg.Macros = out
 	return s.saveLocked()
 }
 

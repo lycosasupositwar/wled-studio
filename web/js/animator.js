@@ -190,6 +190,12 @@ export class AnimationStudio {
     document.getElementById('btn-anim-morph')?.addEventListener('click', () => this.morphToNextFrame());
     document.getElementById('btn-anim-capture-fx')?.addEventListener('click', () => this.captureServerEffectToFrames());
     document.getElementById('btn-anim-compose')?.addEventListener('click', () => this.composeScene());
+    document.getElementById('btn-anim-export-sheet')?.addEventListener('click', () => this.exportSpriteSheet());
+    const sheetIn = document.getElementById('anim-import-sheet');
+    document.getElementById('btn-anim-import-sheet')?.addEventListener('click', () => sheetIn?.click());
+    sheetIn?.addEventListener('change', (e) => {
+      if (e.target.files[0]) { this.importSpriteSheet(e.target.files[0]); sheetIn.value = ''; }
+    });
 
     // Undo / Redo / Clear / Fill BG
     document.getElementById('btn-anim-undo').addEventListener('click', () => this.undo());
@@ -1082,6 +1088,7 @@ export class AnimationStudio {
       this.currentFrame = 0;
       this.renderEditor();
       this.renderTimeline();
+      document.querySelector('[data-subtab="cr-editor"]')?.click();
       this.app.toast(`Animation "${anim.name}" chargée dans l’éditeur`, 'ok');
     } else if (libAct === 'delete') {
       await fetch(`api/animations/${encodeURIComponent(id)}`, { method: 'DELETE' });
@@ -1736,6 +1743,75 @@ export class AnimationStudio {
     this.renderEditor();
     this.renderTimeline();
     this.app.toast(`🧩 Scène Pixel Art générée (${count} frames) — prête à éditer ou flasher !`, 'ok');
+  }
+
+  exportSpriteSheet() {
+    const n = this.frames.length;
+    const c = document.createElement('canvas');
+    c.width = this.width * n;
+    c.height = this.height;
+    const ctx = c.getContext('2d');
+    this.frames.forEach((f, idx) => {
+      const img = ctx.createImageData(this.width, this.height);
+      for (let i = 0, p = 0; i < f.length; i += 3, p += 4) {
+        img.data[p] = f[i]; img.data[p + 1] = f[i + 1]; img.data[p + 2] = f[i + 2]; img.data[p + 3] = 255;
+      }
+      ctx.putImageData(img, idx * this.width, 0);
+    });
+    c.toBlob((blob) => {
+      if (!blob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      const name = (document.getElementById('anim-name')?.value.trim() || 'spritesheet').replace(/\s+/g, '_');
+      a.download = `${name}_${this.width}x${this.height}_${n}f.png`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      this.app.toast(`🎞️ Sprite Sheet PNG exporté (${n} frames) !`, 'ok');
+    }, 'image/png');
+  }
+
+  importSpriteSheet(file) {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const iw = img.naturalWidth || img.width;
+      const ih = img.naturalHeight || img.height;
+      // Auto-detect horizontal frame count (square frames by height, or width/this.width)
+      const count = Math.max(1, Math.min(32, Math.floor(iw / Math.max(1, ih))));
+      const sliceW = Math.floor(iw / count);
+      const c = document.createElement('canvas');
+      c.width = this.width;
+      c.height = this.height;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      const frames = [];
+      for (let k = 0; k < count; k++) {
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, this.width, this.height);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, k * sliceW, 0, sliceW, ih, 0, 0, this.width, this.height);
+        const rgba = ctx.getImageData(0, 0, this.width, this.height).data;
+        const rgb = new Uint8ClampedArray(this.width * this.height * 3);
+        for (let i = 0, p = 0; i < rgba.length; i += 4, p += 3) {
+          const a = rgba[i + 3] / 255;
+          rgb[p] = Math.round(rgba[i] * a);
+          rgb[p + 1] = Math.round(rgba[i + 1] * a);
+          rgb[p + 2] = Math.round(rgba[i + 2] * a);
+        }
+        frames.push(rgb);
+      }
+      URL.revokeObjectURL(url);
+      this.frames = frames;
+      this.currentFrame = 0;
+      this.currentId = '';
+      this.renderEditor();
+      this.renderTimeline();
+      this.app.toast(`🎞️ Sprite Sheet découpé en ${frames.length} frames !`, 'ok');
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      this.app.toast('Sprite Sheet PNG invalide', 'err');
+    };
+    img.src = url;
   }
 
   exportGIF() {

@@ -532,6 +532,59 @@ func (e *Engine) renderAudioSync(buf []byte, w, h int, mode string, params map[s
 			}
 		}
 
+	case "3band":
+		var bass, mid, high float64
+		for i := 0; i < 4; i++ {
+			bass += float64(data.FFT[i])
+		}
+		for i := 4; i < 10; i++ {
+			mid += float64(data.FFT[i])
+		}
+		for i := 10; i < 16; i++ {
+			high += float64(data.FFT[i])
+		}
+		vals := [3]float64{
+			math.Min(1.0, (bass/(4.0*255.0))*gain),
+			math.Min(1.0, (mid/(6.0*255.0))*gain),
+			math.Min(1.0, (high/(6.0*255.0))*gain),
+		}
+		cols := [3][3]byte{{239, 68, 68}, {34, 197, 94}, {59, 130, 246}}
+		colW := maxInt(1, w/3)
+		for b := 0; b < 3; b++ {
+			barH := int(math.Round(vals[b] * float64(h)))
+			x0 := b * colW
+			x1 := minInt(w, x0+colW)
+			if b == 2 {
+				x1 = w
+			}
+			for y := h - barH; y < h; y++ {
+				if y < 0 {
+					continue
+				}
+				for x := x0; x < x1; x++ {
+					off := (y*w + x) * 3
+					buf[off], buf[off+1], buf[off+2] = cols[b][0], cols[b][1], cols[b][2]
+				}
+			}
+		}
+
+	case "kick":
+		var bass float64
+		for i := 0; i < 3; i++ {
+			bass += float64(data.FFT[i])
+		}
+		lvl := math.Min(1.0, (bass/(3.0*255.0))*gain)
+		if lvl > 0.52 {
+			intensity := (lvl - 0.4) / 0.6
+			if intensity > 1 {
+				intensity = 1
+			}
+			r, g, b := hsvToRGB(math.Mod(lvl*0.9, 1.0), 0.85, intensity)
+			for i := 0; i < len(buf); i += 3 {
+				buf[i], buf[i+1], buf[i+2] = r, g, b
+			}
+		}
+
 	case "vu":
 		var bass, mid, high float64
 		for i := 0; i < 4; i++ {

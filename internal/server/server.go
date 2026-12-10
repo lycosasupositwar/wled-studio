@@ -111,7 +111,16 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/effect/start", s.handleEffectStart)
 	s.mux.HandleFunc("/api/effect/stop", s.handleEffectStop)
 	s.mux.HandleFunc("/api/effect/capture", s.handleEffectCapture)
+	s.mux.HandleFunc("/api/autovj/start", s.handleAutoVJStart)
+	s.mux.HandleFunc("/api/events", s.handleEvents)
 	s.mux.HandleFunc("/api/clock/start", s.handleClockStart)
+	s.mux.HandleFunc("/api/clock/style", s.handleClockStyle)
+	s.mux.HandleFunc("/api/weather-window/start", s.handleWeatherWindowStart)
+	s.mux.HandleFunc("/api/pet/start", s.handlePetStart)
+	s.mux.HandleFunc("/api/pet/interact", s.handlePetInteract)
+	s.mux.HandleFunc("/api/pet/state", s.handlePetState)
+	s.mux.HandleFunc("/api/macros", s.handleMacros)
+	s.mux.HandleFunc("/api/macros/", s.handleMacroByID)
 	s.mux.HandleFunc("/api/weather", s.handleWeather)
 	s.mux.HandleFunc("/api/notify", s.handleNotify)
 	s.mux.HandleFunc("/api/widget", s.handleWidget)
@@ -1360,6 +1369,130 @@ func (s *Server) handleUptimeByID(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimPrefix(r.URL.Path, "/api/uptime/")
 	if r.Method == http.MethodDelete && id != "" {
 		_ = s.store.DeleteUptimeCheck(id)
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+		return
+	}
+	writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+}
+
+func (s *Server) handleAutoVJStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		IntervalSec int    `json:"intervalSec"`
+		Target      string `json:"target"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	s.manager.TargetForStart(target).StartAutoVJ(body.IntervalSec, s.animStore)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, engine.GetEvents())
+}
+
+func (s *Server) handleClockStyle(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		Style  string `json:"style"`
+		Color  string `json:"color"`
+		Target string `json:"target"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	s.manager.TargetForStart(target).StartClockStyle(body.Style, body.Color)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleWeatherWindowStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	target := r.URL.Query().Get("target")
+	s.manager.TargetForStart(target).StartWeatherWindow()
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handlePetStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		Species string `json:"species"`
+		Target  string `json:"target"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	s.manager.TargetForStart(target).StartPet(body.Species)
+	writeJSON(w, http.StatusOK, engine.GetPetState())
+}
+
+func (s *Server) handlePetInteract(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		Action string `json:"action"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	writeJSON(w, http.StatusOK, engine.InteractPet(body.Action))
+}
+
+func (s *Server) handlePetState(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, engine.GetPetState())
+}
+
+func (s *Server) handleMacros(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		writeJSON(w, http.StatusOK, s.store.Get().Macros)
+	case http.MethodPost:
+		var m config.QuickMacro
+		if err := json.NewDecoder(r.Body).Decode(&m); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if m.ID == "" {
+			m.ID = fmt.Sprintf("mac-%d", time.Now().UnixMilli())
+		}
+		if m.Label == "" {
+			m.Label = "Bouton"
+		}
+		if m.Color == "" {
+			m.Color = "#8b5cf6"
+		}
+		if err := s.store.UpsertMacro(m); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, m)
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
+}
+
+func (s *Server) handleMacroByID(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimPrefix(r.URL.Path, "/api/macros/")
+	if r.Method == http.MethodDelete && id != "" {
+		_ = s.store.DeleteMacro(id)
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 		return
 	}

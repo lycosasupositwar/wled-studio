@@ -329,6 +329,7 @@ func (m *Manager) StartUptimeMonitor() {
 				prevUp[chk.ID] = up
 				if (!seen || wasUp) && !up {
 					// Service just went DOWN -> flash red alert!
+					LogEvent("uptime", "DOWN: "+chk.Name+" ("+chk.URL+")")
 					m.TargetForStart("all").Notify("DOWN: "+chk.Name, "#ef4444", 10)
 				}
 			}

@@ -132,11 +132,15 @@ class WLEDStudioApp {
         }
       }
 
-      // Sync Multi-Panel Scenes UI, MQTT, Rooms & Uptime
+      // Sync Multi-Panel Scenes UI, MQTT, Rooms, Uptime, Events, Macros & Kiosk
       this._renderScenesUI();
       this._renderRoomsUI();
+      this._renderMacrosUI();
       this._loadMQTTStatus();
       this._loadUptimeStatus();
+      this._loadEventsLog();
+      this._refreshHAYaml();
+      this._applyKioskState();
     } catch {
       this.toast('Connexion au serveur WLED Studio impossible', 'err');
     }
@@ -575,12 +579,100 @@ class WLEDStudioApp {
     document.getElementById('btn-start-clock').addEventListener('click', async () => {
       this.stopStream();
       const color = document.getElementById('clock-color').value;
-      await fetch('api/clock/start', {
+      const style = document.getElementById('clock-style')?.value || 'digital';
+      await fetch('api/clock/style', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ color, target: this.targetDevice || 'all' }),
+        body: JSON.stringify({ style, color, target: this.targetDevice || 'all' }),
       });
-      this.toast('Horloge & Météo autonome démarrée !', 'ok');
+      this.serverRunning = true;
+      this._updateStreamButton();
+      this.toast(`🕒 Horloge (${style}) démarrée sur le serveur !`, 'ok');
+    });
+
+    document.getElementById('btn-start-weather-win')?.addEventListener('click', async () => {
+      this.stopStream();
+      const t = encodeURIComponent(this.targetDevice || 'all');
+      await fetch(`api/weather-window/start?target=${t}`, { method: 'POST' });
+      this.serverRunning = true;
+      this._updateStreamButton();
+      this.toast('🪟 Fenêtre Météo Vivante lancée !', 'ok');
+    });
+
+    // LED Pet / Tamagotchi
+    document.getElementById('btn-pet-start')?.addEventListener('click', async () => {
+      this.stopStream();
+      const species = document.getElementById('pet-species')?.value || 'cat';
+      const resp = await fetch('api/pet/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ species, target: this.targetDevice || 'all' }),
+      });
+      if (resp.ok) {
+        const st = await resp.json();
+        this._updatePetStatus(st);
+        this.serverRunning = true;
+        this._updateStreamButton();
+        this.toast(`🥚 Éclosion : ${st.variant || st.species} (${(st.rarity || 'common').toUpperCase()}) !`, 'ok');
+      }
+    });
+    document.querySelectorAll('[data-pet-act]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const resp = await fetch('api/pet/interact', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: b.dataset.petAct }),
+        });
+        if (resp.ok) {
+          const st = await resp.json();
+          this._updatePetStatus(st);
+          if (b.dataset.petAct === 'revive') {
+            this.toast(`🥚 Nouvel œuf éclos : ${st.variant || st.species} [${(st.rarity || 'common').toUpperCase()}] !`, 'ok');
+          } else {
+            this.toast(`🐾 Compagnon ravi !`, 'ok');
+          }
+        }
+      });
+    });
+
+    // Voice Dictation (Web Speech API) for Notify & Scrolling Text
+    document.getElementById('btn-dictate-notify')?.addEventListener('click', () => {
+      this._startDictation((txt) => {
+        const inp = document.getElementById('notify-text');
+        if (inp) inp.value = txt.toUpperCase();
+        document.getElementById('btn-send-notify')?.click();
+      });
+    });
+    document.getElementById('btn-dictate-overlay')?.addEventListener('click', () => {
+      this._startDictation((txt) => {
+        const inp = document.getElementById('overlay-text');
+        if (inp) {
+          inp.value = txt;
+          this.pipeline.overlay.text = txt;
+        }
+      });
+    });
+
+    // Mini Stream Deck Quick Macros
+    document.getElementById('btn-macro-toggle-add')?.addEventListener('click', () => {
+      document.getElementById('macro-add-form')?.classList.toggle('hidden');
+    });
+    document.getElementById('btn-macro-save')?.addEventListener('click', async () => {
+      const label = document.getElementById('macro-label')?.value.trim();
+      const action = document.getElementById('macro-action')?.value || 'notify';
+      const value = document.getElementById('macro-value')?.value.trim() || label || 'HELLO';
+      const color = document.getElementById('macro-color')?.value || '#8b5cf6';
+      if (!label) return this.toast('Donnez un nom à votre bouton rapide', 'err');
+      await fetch('api/macros', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ label, action, value, color }),
+      });
+      document.getElementById('macro-label').value = '';
+      document.getElementById('macro-value').value = '';
+      document.getElementById('macro-add-form')?.classList.add('hidden');
+      await this.loadConfig();
+      this.toast(`🎛️ Bouton "${label}" ajouté au Stream Deck !`, 'ok');
     });
     document.getElementById('btn-save-weather').addEventListener('click', async () => {
       const wc = {
@@ -888,6 +980,58 @@ class WLEDStudioApp {
       const url = `${location.origin}${base}draw`;
       navigator.clipboard?.writeText(url).catch(() => {});
       this.toast(`🖌️ Lien Tableau Blanc copié : ${url}`, 'ok');
+    });
+
+    // Auto-VJ Party Mode
+    document.getElementById('btn-start-autovj')?.addEventListener('click', async () => {
+      this.stopStream();
+      const intervalSec = Number(document.getElementById('autovj-interval')?.value) || 20;
+      await fetch('api/autovj/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ intervalSec, target: this.targetDevice || 'all' }),
+      });
+      this.serverRunning = true;
+      this._updateStreamButton();
+      this.toast(`🎲 Auto-VJ lancé (changement toutes les ${intervalSec}s) !`, 'ok');
+      setTimeout(() => this._loadEventsLog(), 500);
+    });
+
+    // Photo Palette Extractor (5 vibrant dominant colors)
+    const palIn = document.getElementById('palette-photo-input');
+    document.getElementById('btn-extract-palette')?.addEventListener('click', () => palIn?.click());
+    palIn?.addEventListener('change', (e) => {
+      if (e.target.files[0]) { this._extractPaletteFromPhoto(e.target.files[0]); palIn.value = ''; }
+    });
+
+    // Live Event Log & HA YAML Copy
+    document.getElementById('btn-refresh-events')?.addEventListener('click', () => this._loadEventsLog());
+    document.getElementById('btn-copy-ha-yaml')?.addEventListener('click', () => {
+      const txt = document.getElementById('ha-yaml-preview')?.textContent || '';
+      navigator.clipboard?.writeText(txt).catch(() => {});
+      this.toast('📋 Automation YAML Home Assistant copiée !', 'ok');
+    });
+
+    // Kiosk / Child PIN Lock
+    document.getElementById('btn-kiosk-toggle')?.addEventListener('click', () => this._toggleKioskLock());
+
+    // Category Sub-Tabs inside Server Mode (5 tabs) & Animation Studio (3 tabs)
+    document.querySelectorAll('.subtabs-bar').forEach((bar) => {
+      const group = bar.dataset.subtabs;
+      const section = bar.closest('section');
+      const buttons = bar.querySelectorAll('.subtab-btn');
+      const activate = (targetId) => {
+        buttons.forEach((b) => b.classList.toggle('active', b.dataset.subtab === targetId));
+        section?.querySelectorAll(':scope > .subpanel').forEach((p) => {
+          p.classList.toggle('active', p.dataset.subpanel === targetId);
+        });
+        localStorage.setItem(`wledStudio.subtab.${group}`, targetId);
+      };
+      buttons.forEach((btn) => btn.addEventListener('click', () => activate(btn.dataset.subtab)));
+      const saved = localStorage.getItem(`wledStudio.subtab.${group}`);
+      if (saved && Array.from(buttons).some((b) => b.dataset.subtab === saved)) {
+        activate(saved);
+      }
     });
 
     // Full Backup / Restore (Config + Pixel Art Animations)
@@ -1307,6 +1451,203 @@ class WLEDStudioApp {
           : `<span style="color:#f59e0b;">● Déconnecté</span> ${st.lastError ? `(${st.lastError})` : ''}`;
       }
     } catch {}
+  }
+
+  async _loadEventsLog() {
+    const el = document.getElementById('events-log-list');
+    if (!el) return;
+    try {
+      const resp = await fetch('api/events');
+      if (!resp.ok) return;
+      const list = await resp.json();
+      if (!Array.isArray(list) || list.length === 0) {
+        el.innerHTML = `<div class="muted-sm">Aucun événement enregistré pour l’instant.</div>`;
+        return;
+      }
+      el.innerHTML = list.slice(0, 25).map((ev) => `
+        <div class="pl-row" style="padding:5px 8px;">
+          <div><span class="mono-sm muted">${ev.time}</span> <span class="badge">${ev.kind}</span> <span>${ev.message}</span></div>
+        </div>
+      `).join('');
+    } catch {}
+  }
+
+  _refreshHAYaml() {
+    const el = document.getElementById('ha-yaml-preview');
+    if (!el) return;
+    el.textContent = `alias: "WLED Studio — Alerte Sonnette"
+trigger:
+  - platform: state
+    entity_id: binary_sensor.sonnette
+    to: "on"
+action:
+  - service: wled_studio.notify
+    data:
+      text: "SONNETTE !"
+      color: "#facc15"
+      duration: 10`;
+  }
+
+  _extractPaletteFromPhoto(file) {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = 32; c.height = 32;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0, 32, 32);
+      const data = ctx.getImageData(0, 0, 32, 32).data;
+      URL.revokeObjectURL(url);
+
+      // Quantize pixels into 32-step buckets and pick 5 most frequent distinct vibrant colors
+      const buckets = new Map();
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        if (r + g + b < 45) continue; // skip near-black
+        const qr = (r >> 5) << 5, qg = (g >> 5) << 5, qb = (b >> 5) << 5;
+        const key = `${qr},${qg},${qb}`;
+        const cur = buckets.get(key) || { r: 0, g: 0, b: 0, n: 0 };
+        cur.r += r; cur.g += g; cur.b += b; cur.n++;
+        buckets.set(key, cur);
+      }
+      const sorted = Array.from(buckets.values()).sort((a, b) => b.n - a.n);
+      const picked = [];
+      for (const b of sorted) {
+        const cr = Math.round(b.r / b.n), cg = Math.round(b.g / b.n), cb = Math.round(b.b / b.n);
+        const tooClose = picked.some((p) => Math.hypot(p[0] - cr, p[1] - cg, p[2] - cb) < 55);
+        if (!tooClose) picked.push([cr, cg, cb]);
+        if (picked.length >= 5) break;
+      }
+      if (picked.length === 0) return this.toast('Impossible d’extraire une palette', 'err');
+      const hexes = picked.map(([r, g, b]) => '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join(''));
+      const c1 = document.getElementById('fx-color1');
+      const c2 = document.getElementById('fx-color2');
+      if (c1 && hexes[0]) c1.value = hexes[0];
+      if (c2 && hexes[1]) c2.value = hexes[1];
+      const sw = document.getElementById('extracted-swatches');
+      if (sw) {
+        sw.innerHTML = hexes.map((h) => `<button type="button" class="swatch" style="background:${h};width:20px;height:20px;" title="${h}"></button>`).join('');
+      }
+      this.toast(`🎨 Palette extraite (${hexes.length} couleurs) et appliquée aux effets !`, 'ok');
+    };
+    img.src = url;
+  }
+
+  _toggleKioskLock() {
+    const inp = document.getElementById('kiosk-pin-input');
+    const pin = (inp?.value || '').trim();
+    const saved = localStorage.getItem('wledStudio.kioskPin') || '';
+    if (!saved) {
+      if (!/^\d{4}$/.test(pin)) return this.toast('Entrez un code PIN de 4 chiffres', 'err');
+      localStorage.setItem('wledStudio.kioskPin', pin);
+      if (inp) inp.value = '';
+      this._applyKioskState();
+      this.toast('🔒 Mode Kiosque activé (onglet Panneaux & Backup verrouillés)', 'ok');
+    } else {
+      if (pin !== saved) return this.toast('Code PIN incorrect', 'err');
+      localStorage.removeItem('wledStudio.kioskPin');
+      if (inp) inp.value = '';
+      this._applyKioskState();
+      this.toast('🔓 Mode Kiosque déverrouillé !', 'ok');
+    }
+  }
+
+  _applyKioskState() {
+    const locked = Boolean(localStorage.getItem('wledStudio.kioskPin'));
+    const btn = document.getElementById('btn-kiosk-toggle');
+    const lbl = document.getElementById('kiosk-status-lbl');
+    if (btn) btn.textContent = locked ? '🔓 Déverrouiller' : '🔒 Verrouiller';
+    if (lbl) lbl.textContent = locked
+      ? '🔒 Verrouillé : entrez le PIN pour réactiver Panneaux & Backup.'
+      : 'Verrouille les réglages Panneaux & Backup (tablette murale).';
+    document.querySelectorAll('[data-view="devices"]').forEach((el) => el.classList.toggle('hidden', locked));
+    const expBtn = document.getElementById('btn-export-config');
+    if (expBtn) expBtn.disabled = locked;
+  }
+
+  _updatePetStatus(st) {
+    const el = document.getElementById('pet-status-line');
+    if (el && st) {
+      if (st.alive === false) {
+        el.innerHTML = `<span style="color:#f59e0b;">👼 Parti au paradis des pixels...</span> Cliquez sur <strong>🥚 Nouvel Œuf</strong> pour recommencer !`;
+        return;
+      }
+      const rarStyles = {
+        common:    { lbl: '⚪ Commun', bg: 'rgba(148,163,184,0.2)', col: '#94a3b8' },
+        rare:      { lbl: '🔵 Rare', bg: 'rgba(59,130,246,0.22)', col: '#3b82f6' },
+        epic:      { lbl: '🟣 Épique', bg: 'rgba(168,85,247,0.25)', col: '#c084fc' },
+        legendary: { lbl: '🟡 Légendaire 👑', bg: 'rgba(250,204,21,0.25)', col: '#eab308' },
+        shiny:     { lbl: '✨ SHINY (1%)', bg: 'linear-gradient(90deg,#ec4899,#eab308,#22d3ee)', col: '#ffffff' },
+      };
+      const rs = rarStyles[st.rarity] || rarStyles.common;
+      const badge = `<span class="badge" style="background:${rs.bg};color:${rs.col};font-weight:700;">${rs.lbl}</span>`;
+      const flags = [];
+      if (st.poop) flags.push('💩 À nettoyer !');
+      if (st.sick) flags.push('🤒 Malade !');
+      el.innerHTML = `${badge} <strong>${st.variant || st.species}</strong> • ❤️ ${st.happiness}% • 🍖 ${st.hunger}% • Âge ${st.age || 0}${flags.length ? ' • <strong>' + flags.join(' ') + '</strong>' : ''}`;
+    }
+  }
+
+  _startDictation(onResult) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return this.toast('Dictée vocale non supportée sur ce navigateur (utilisez Chrome / Safari HTTPS)', 'err');
+    const rec = new SR();
+    const langMap = { fr: 'fr-FR', en: 'en-US', de: 'de-DE', es: 'es-ES' };
+    rec.lang = langMap[this.i18n.lang] || 'fr-FR';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    this.toast('🎙️ Parlez maintenant...', 'ok');
+    rec.onresult = (e) => {
+      const txt = e.results?.[0]?.[0]?.transcript || '';
+      if (txt) onResult(txt);
+    };
+    rec.onerror = () => this.toast('Micro vocal interrompu ou refusé', 'err');
+    rec.start();
+  }
+
+  _renderMacrosUI() {
+    const grid = document.getElementById('macros-grid');
+    if (!grid) return;
+    const saved = this.config?.macros || [];
+    const list = saved.length > 0 ? saved : [
+      { id: 'def-1', label: '🔴 EN RÉUNION', color: '#ef4444', action: 'notify', value: 'EN REUNION !', builtin: true },
+      { id: 'def-2', label: '🍕 À TABLE !', color: '#f97316', action: 'notify', value: 'A TABLE !', builtin: true },
+      { id: 'def-3', label: '🪟 MÉTÉO LIVE', color: '#0ea5e9', action: 'weather-window', value: '', builtin: true },
+      { id: 'def-4', label: '🐾 CHAT LED', color: '#22c55e', action: 'pet', value: 'cat', builtin: true },
+    ];
+    grid.innerHTML = list.map((m) => `
+      <div class="row-gap" style="gap:3px;">
+        <button class="btn btn-sm" data-macro-run="${m.id}" style="background:${m.color};color:#fff;border:none;">${m.label}</button>
+        ${m.builtin ? '' : `<button class="btn btn-ghost btn-sm" data-macro-del="${m.id}" style="padding:4px 6px;">✕</button>`}
+      </div>
+    `).join('');
+
+    grid.querySelectorAll('[data-macro-run]').forEach((b) => b.addEventListener('click', async () => {
+      const m = list.find((x) => x.id === b.dataset.macroRun);
+      if (!m) return;
+      const t = this.targetDevice || 'all';
+      if (m.action === 'notify') {
+        await fetch('api/notify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: m.value || m.label, color: m.color, duration: 10, target: t }) });
+        this.toast(`⚡ Flash "${m.value || m.label}" envoyé !`, 'ok');
+      } else if (m.action === 'weather-window') {
+        this.stopStream();
+        await fetch(`api/weather-window/start?target=${encodeURIComponent(t)}`, { method: 'POST' });
+        this.serverRunning = true; this._updateStreamButton();
+      } else if (m.action === 'pet') {
+        this.stopStream();
+        await fetch('api/pet/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ species: m.value || 'cat', target: t }) });
+        this.serverRunning = true; this._updateStreamButton();
+      } else if (m.action === 'blackout') {
+        this.blackout();
+      } else {
+        this.startServerEffect(m.value || 'plasma');
+      }
+    }));
+
+    grid.querySelectorAll('[data-macro-del]').forEach((b) => b.addEventListener('click', async () => {
+      await fetch(`api/macros/${encodeURIComponent(b.dataset.macroDel)}`, { method: 'DELETE' });
+      await this.loadConfig();
+    }));
   }
 
   toast(msg, kind = '') {

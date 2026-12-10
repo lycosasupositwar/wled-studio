@@ -60,6 +60,20 @@ html[data-theme="light"] .card-server {
   background: linear-gradient(160deg, rgba(16, 185, 129, 0.08), rgba(255, 255, 255, 0.96));
   border-color: rgba(5, 150, 105, 0.3);
 }
+html[data-theme="light"] .subtabs-bar {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(15, 23, 42, 0.12);
+}
+html[data-theme="light"] .subtab-btn {
+  color: #475569;
+}
+html[data-theme="light"] .subtab-btn:hover {
+  color: #0f172a;
+  background: rgba(15, 23, 42, 0.06);
+}
+html[data-theme="light"] .subtab-btn.active {
+  color: #ffffff;
+}
 html[data-theme="light"] .quick-srv-btn,
 html[data-theme="light"] .tool-btn {
   background: rgba(15, 23, 42, 0.04);

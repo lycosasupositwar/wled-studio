@@ -114,6 +114,7 @@ export class DeviceManager {
             <div class="device-meta" data-health-host="${escapeHTML(d.host)}" style="margin-top:3px;opacity:.85;">🩺 …</div>
           </div>
           <div class="device-actions">
+            <button class="btn btn-soft btn-sm" data-act="sync" data-id="${escapeHTML(d.id)}" data-host="${escapeHTML(d.host)}" title="Synchroniser automatiquement la résolution 2D et tester la connexion WLED">🔄 Sync</button>
             <button class="btn btn-soft btn-sm" data-act="presets" data-host="${escapeHTML(d.host)}" title="Charger les presets internes stockés dans cet ESP32">📋 Presets</button>
             <button class="btn btn-soft btn-sm" data-act="power-on" data-host="${escapeHTML(d.host)}" title="Allumer WLED">ON</button>
             <button class="btn btn-soft btn-sm" data-act="power-off" data-host="${escapeHTML(d.host)}" title="Éteindre WLED">OFF</button>
@@ -134,6 +135,17 @@ export class DeviceManager {
   }
 
   refreshHealth(devices) {
+    let totalMA = 0;
+    let onlineCount = 0;
+    const updateTotal = () => {
+      const pEl = document.getElementById('devices-total-power');
+      if (!pEl) return;
+      const watts = (totalMA * 5) / 1000;
+      const eurDay = (watts / 1000) * 24 * 0.25;
+      pEl.textContent = `⚡ ${watts.toFixed(1)} W (${totalMA} mA • ~${eurDay.toFixed(2)} €/j • ${onlineCount}/${devices.length} en ligne)`;
+    };
+    updateTotal();
+
     devices.forEach(async (d) => {
       if (!d.host) return;
       const el = this.listEl.querySelector(`[data-health-host="${CSS.escape(d.host)}"]`);
@@ -142,6 +154,9 @@ export class DeviceManager {
         const resp = await fetch(`api/wled/info?host=${encodeURIComponent(d.host)}`);
         if (!resp.ok) throw new Error();
         const info = await resp.json();
+        onlineCount++;
+        totalMA += Number(info.powerMa) || 0;
+        updateTotal();
         const kb = info.freeHeap ? `${Math.round(info.freeHeap / 1024)} Ko` : '?';
         const pwr = info.powerMa ? `${info.powerMa} mA` : '0 mA';
         const rssi = info.rssi ? `${info.rssi} dBm` : '?';
@@ -154,6 +169,34 @@ export class DeviceManager {
 
   async _handleDeviceAction({ act, id, host }) {
     const dev = this.app.config.devices.find((d) => d.id === id);
+    if (act === 'sync' && dev) {
+      try {
+        const resp = await fetch(`api/wled/info?host=${encodeURIComponent(dev.host)}`);
+        if (!resp.ok) throw new Error();
+        const info = await resp.json();
+        const updated = { ...dev };
+        let changed = false;
+        if (info.matrixW > 0 && info.matrixH > 0 && (info.matrixW !== dev.width || info.matrixH !== dev.height)) {
+          updated.width = info.matrixW;
+          updated.height = info.matrixH;
+          changed = true;
+        }
+        if (changed) {
+          await fetch('api/devices', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(updated),
+          });
+          await this.app.loadConfig();
+          this.app.toast(`🔄 ${dev.name} synchronisé : ${updated.width}×${updated.height} (WLED v${info.ver}) !`, 'ok');
+        } else {
+          this.app.toast(`✅ ${dev.name} OK — WLED v${info.ver}, ${info.ledCount} LEDs, Wi-Fi ${info.rssi} dBm`, 'ok');
+        }
+      } catch {
+        this.app.toast(`❌ Impossible de joindre ${dev.host}`, 'err');
+      }
+      return;
+    }
     if (act === 'edit' && dev) {
       this.openModal(dev);
     } else if (act === 'toggle' && dev) {

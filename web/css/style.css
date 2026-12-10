@@ -1023,3 +1023,42 @@ html, body {
   .quick-server-grid { grid-template-columns: repeat(2, 1fr); }
   .led-bezel { min-height: 210px; padding: 10px; }
 }
+
+/* ---- Clean Category Sub-Tabs (Server Mode & Studio) ---- */
+.subtabs-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 6px;
+  margin-bottom: 16px;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  scrollbar-width: none;
+}
+.subtabs-bar::-webkit-scrollbar { display: none; }
+.subtab-btn {
+  flex: 0 0 auto;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.16s ease;
+}
+.subtab-btn:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+}
+.subtab-btn.active {
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: 0 4px 14px rgba(139, 92, 246, 0.3);
+}
+.subpanel { display: none; }
+.subpanel.active { display: block; animation: fadeIn 0.18s ease; }

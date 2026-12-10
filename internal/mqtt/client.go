@@ -217,6 +217,7 @@ func (c *Client) handleMessage(prefix, topic, payload string) {
 	sub := strings.TrimPrefix(topic, prefix+"/")
 	sub = strings.TrimSpace(sub)
 	payload = strings.TrimSpace(payload)
+	engine.LogEvent("mqtt", sub+" → "+payload)
 
 	switch sub {
 	case "notify":

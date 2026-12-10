@@ -26,9 +26,10 @@ COPY --from=builder /out/wledsync /wledsync
 COPY --from=builder --chown=65532:65532 /out/data /data
 
 ENV PORT=8090 \
+    HTTPS_PORT=8443 \
     DATA_DIR=/data
 
-EXPOSE 8090
+EXPOSE 8090 8443
 
 USER 65532:65532
 ENTRYPOINT ["/wledsync"]

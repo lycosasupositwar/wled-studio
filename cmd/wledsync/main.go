@@ -49,7 +49,20 @@ func main() {
 		}
 	}
 
+	defaultTLSAddr := ":8443"
+	if tp := os.Getenv("HTTPS_PORT"); tp != "" {
+		if tp == "0" || strings.EqualFold(tp, "off") {
+			defaultTLSAddr = ""
+		} else {
+			if !strings.HasPrefix(tp, ":") {
+				tp = ":" + tp
+			}
+			defaultTLSAddr = tp
+		}
+	}
+
 	addr := flag.String("addr", defaultAddr, "HTTP listen address (e.g. :8090)")
+	tlsAddr := flag.String("tls-addr", defaultTLSAddr, "Optional HTTPS listen address for LAN camera/mic (e.g. :8443, empty to disable)")
 	dataDir := flag.String("data", defaultData, "Directory for persistent config.json")
 	showVer := flag.Bool("version", false, "Print version and exit")
 	flag.Parse()
@@ -88,18 +101,46 @@ func main() {
 	if err != nil || port == "" {
 		port = "8090"
 	}
+	httpsPort := ""
+	if *tlsAddr != "" {
+		if _, hp, err := net.SplitHostPort(*tlsAddr); err == nil && hp != "" {
+			httpsPort = hp
+		}
+	}
 
-	srv := server.New(store, animStore, dispatcher, mgr, wledClient, audioSync, web.Assets, port, appVersion)
+	srv := server.New(store, animStore, dispatcher, mgr, wledClient, audioSync, web.Assets, port, httpsPort, appVersion)
 	httpServer := &http.Server{
 		Addr:              *addr,
 		Handler:           srv.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
+	var httpsServer *http.Server
+	if *tlsAddr != "" {
+		if certFile, keyFile, err := server.EnsureSelfSignedCert(*dataDir); err == nil {
+			httpsServer = &http.Server{
+				Addr:              *tlsAddr,
+				Handler:           srv.Handler(),
+				ReadHeaderTimeout: 10 * time.Second,
+			}
+			go func() {
+				log.Printf("WLED Studio HTTPS (Caméra/Micro LAN) sur https://0.0.0.0:%s", httpsPort)
+				if err := httpsServer.ListenAndServeTLS(certFile, keyFile); err != nil && err != http.ErrServerClosed {
+					log.Printf("HTTPS server warning: %v", err)
+				}
+			}()
+		} else {
+			log.Printf("HTTPS auto-cert ignoré: %v", err)
+		}
+	}
+
 	go func() {
 		log.Printf("WLED Studio v%s démarré sur http://0.0.0.0:%s", appVersion, port)
 		for _, ip := range wled.LocalIPs() {
 			log.Printf("  → Accès réseau / Mobile PWA : http://%s:%s", ip, port)
+			if httpsPort != "" {
+				log.Printf("  → Accès HTTPS (Caméra/Micro): https://%s:%s", ip, httpsPort)
+			}
 		}
 		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("HTTP server error: %v", err)
@@ -115,4 +156,7 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	_ = httpServer.Shutdown(ctx)
+	if httpsServer != nil {
+		_ = httpsServer.Shutdown(ctx)
+	}
 }

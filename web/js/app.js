@@ -755,11 +755,20 @@ class WLEDStudioApp {
       const resp = await fetch('api/network');
       const net = await resp.json();
       const ips = net.ips && net.ips.length ? net.ips : [location.hostname];
-      const primaryUrl = `${location.protocol}//${ips[0]}:${net.port || location.port || 8090}`;
+      const httpPort = net.port || location.port || 8090;
+      const httpsPort = net.httpsPort || '';
+      const primaryUrl = httpsPort
+        ? `https://${ips[0]}:${httpsPort}`
+        : `${location.protocol}//${ips[0]}:${httpPort}`;
       document.getElementById('qr-container').innerHTML = renderQRCodeSVG(primaryUrl);
-      document.getElementById('lan-urls').innerHTML = ips
-        .map((ip) => `<div class="lan-url-pill">${location.protocol}//${ip}:${net.port || 8090}</div>`)
-        .join('');
+      const pills = [];
+      for (const ip of ips) {
+        if (httpsPort) {
+          pills.push(`<a class="lan-url-pill" href="https://${ip}:${httpsPort}" style="text-decoration:none;">🔒 https://${ip}:${httpsPort} (Caméra &amp; Micro LAN)</a>`);
+        }
+        pills.push(`<a class="lan-url-pill" href="http://${ip}:${httpPort}" style="text-decoration:none;color:var(--muted);">🌐 http://${ip}:${httpPort} (HTTP)</a>`);
+      }
+      document.getElementById('lan-urls').innerHTML = pills.join('');
     } catch {}
   }
 

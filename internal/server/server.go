@@ -25,6 +25,7 @@ type Server struct {
 	audioSync  *wled.AudioSyncReceiver
 	webFS      fs.FS
 	port       string
+	httpsPort  string
 	version    string
 	mux        *http.ServeMux
 }
@@ -39,6 +40,7 @@ func New(
 	audioSync *wled.AudioSyncReceiver,
 	webFS fs.FS,
 	port string,
+	httpsPort string,
 	version string,
 ) *Server {
 	s := &Server{
@@ -50,6 +52,7 @@ func New(
 		audioSync:  audioSync,
 		webFS:      webFS,
 		port:       port,
+		httpsPort:  httpsPort,
 		version:    version,
 		mux:        http.NewServeMux(),
 	}
@@ -346,8 +349,9 @@ func (s *Server) handleAudioSync(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleNetwork(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ips":  wled.LocalIPs(),
-		"port": s.port,
+		"ips":       wled.LocalIPs(),
+		"port":      s.port,
+		"httpsPort": s.httpsPort,
 	})
 }
 

@@ -226,6 +226,7 @@ export class LEDPipeline {
 
     const r = Math.min(cellW, cellH) * 0.38;
     const twoPi = Math.PI * 2;
+    const glowOn = this.ledStyle === 'glow';
 
     for (let y = 0; y < h; y++) {
       const cy = (y + 0.5) * cellH;
@@ -239,6 +240,12 @@ export class LEDPipeline {
         if (R + G + B < 12) {
           pCtx.fillStyle = '#121622';
         } else {
+          if (glowOn) {
+            pCtx.fillStyle = `rgba(${R},${G},${B},0.28)`;
+            pCtx.beginPath();
+            pCtx.arc(cx, cy, r * 1.55, 0, twoPi);
+            pCtx.fill();
+          }
           pCtx.fillStyle = `rgb(${R},${G},${B})`;
         }
         pCtx.beginPath();

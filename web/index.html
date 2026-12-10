@@ -11,8 +11,8 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>WLED Studio — LED Matrix Live &amp; Animation Controller</title>
-  <link rel="stylesheet" href="css/style.css?v=24" />
-  <link rel="stylesheet" href="css/themes.css?v=24" />
+  <link rel="stylesheet" href="css/style.css?v=26" />
+  <link rel="stylesheet" href="css/themes.css?v=26" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -603,7 +603,10 @@
                 <h3>🌉 Storyboard &amp; Parcours Multi-Matrices</h3>
                 <p class="muted-sm">Attribuez une animation ou une plage de frames précise à chaque panneau (ex: Panneau 1 frames #1–12 grimpe la liane → Panneau 2 frames #13–28 court sur le pont → Panneau 3 frames #29–40 !), ou faites glisser librement dans n'importe quelle direction.</p>
               </div>
-              <button id="btn-relay-run" class="btn btn-primary btn-sm">🚀 Lancer l'Histoire</button>
+              <div class="row-gap">
+                <button id="btn-relay-demo" class="btn btn-soft btn-sm" title="Crée automatiquement 3 scènes de l'Aventurier adaptées aux tailles de vos panneaux !">🧙‍♂️ Démo Aventurier</button>
+                <button id="btn-relay-run" class="btn btn-primary btn-sm">🚀 Lancer l'Histoire</button>
+              </div>
             </div>
             <div class="form-grid-3 mb-8">
               <label class="field">
@@ -1052,6 +1055,6 @@
   <video id="hidden-video" playsinline muted class="hidden"></video>
   <img id="hidden-image" class="hidden" alt="" />
 
-  <script type="module" src="js/app.js?v=22"></script>
+  <script type="module" src="js/app.js?v=25"></script>
 </body>
 </html>

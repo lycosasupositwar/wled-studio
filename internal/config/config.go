@@ -151,6 +151,21 @@ type MQTTConfig struct {
 	TopicPrefix string `json:"topicPrefix"` // default "wled-studio"
 }
 
+// Room groups multiple WLED panels under a named room (e.g. Living Room, Office).
+type Room struct {
+	ID        string   `json:"id"`
+	Name      string   `json:"name"`
+	DeviceIDs []string `json:"deviceIds"`
+}
+
+// UptimeCheck monitors an HTTP/HTTPS URL or host:port and flashes an alert if it goes down.
+type UptimeCheck struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	URL     string `json:"url"`
+	Enabled bool   `json:"enabled"`
+}
+
 // AppConfig is the root persistent configuration.
 type AppConfig struct {
 	Matrix         MatrixConfig      `json:"matrix"`
@@ -160,6 +175,8 @@ type AppConfig struct {
 	ServerPlaylist []PlaylistItem    `json:"serverPlaylist"`
 	Storyboards    []SavedStoryboard `json:"storyboards"`
 	Scenes         []Scene           `json:"scenes"`
+	Rooms          []Room            `json:"rooms"`
+	UptimeChecks   []UptimeCheck     `json:"uptimeChecks"`
 	Weather        WeatherConfig     `json:"weather"`
 	AutoDim        AutoDimConfig     `json:"autoDim"`
 	MQTT           MQTTConfig        `json:"mqtt"`
@@ -488,6 +505,62 @@ func (s *Store) DeleteScene(id string) error {
 		}
 	}
 	s.cfg.Scenes = out
+	return s.saveLocked()
+}
+
+// UpsertRoom adds or updates a Room group.
+func (s *Store) UpsertRoom(r Room) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.cfg.Rooms {
+		if s.cfg.Rooms[i].ID == r.ID {
+			s.cfg.Rooms[i] = r
+			return s.saveLocked()
+		}
+	}
+	s.cfg.Rooms = append(s.cfg.Rooms, r)
+	return s.saveLocked()
+}
+
+// DeleteRoom removes a Room group by ID.
+func (s *Store) DeleteRoom(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]Room, 0, len(s.cfg.Rooms))
+	for _, r := range s.cfg.Rooms {
+		if r.ID != id {
+			out = append(out, r)
+		}
+	}
+	s.cfg.Rooms = out
+	return s.saveLocked()
+}
+
+// UpsertUptimeCheck adds or updates an Uptime monitor target.
+func (s *Store) UpsertUptimeCheck(u UptimeCheck) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.cfg.UptimeChecks {
+		if s.cfg.UptimeChecks[i].ID == u.ID {
+			s.cfg.UptimeChecks[i] = u
+			return s.saveLocked()
+		}
+	}
+	s.cfg.UptimeChecks = append(s.cfg.UptimeChecks, u)
+	return s.saveLocked()
+}
+
+// DeleteUptimeCheck removes an Uptime monitor target by ID.
+func (s *Store) DeleteUptimeCheck(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]UptimeCheck, 0, len(s.cfg.UptimeChecks))
+	for _, u := range s.cfg.UptimeChecks {
+		if u.ID != id {
+			out = append(out, u)
+		}
+	}
+	s.cfg.UptimeChecks = out
 	return s.saveLocked()
 }
 

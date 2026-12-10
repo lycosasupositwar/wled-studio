@@ -95,6 +95,7 @@ func main() {
 	mgr := engine.NewManager(store, dispatcher, audioSync)
 	defer mgr.StopAll()
 	mgr.StartScheduler(animStore)
+	mgr.StartUptimeMonitor()
 
 	mqttClient := mqtt.NewClient(store, animStore, mgr, dispatcher)
 	mqttClient.Start()

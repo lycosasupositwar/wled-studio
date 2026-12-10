@@ -68,11 +68,35 @@ export class ArcadeManager {
       btn.addEventListener('pointerdown', trigger);
     });
 
+    // Touch click directly on preview canvas (Tic-Tac-Toe cells or Pong 2P left/right touch!)
+    this.previewCanvas.addEventListener('pointerdown', (e) => {
+      if (!this.running) return;
+      const rect = this.previewCanvas.getBoundingClientRect();
+      const nx = (e.clientX - rect.left) / rect.width;
+      const ny = (e.clientY - rect.top) / rect.height;
+      if (this.game === 'tictactoe' && this.ttt) {
+        if (this.gameOver) return this.startGame('tictactoe');
+        const col = Math.min(2, Math.max(0, Math.floor(nx * 3)));
+        const row = Math.min(2, Math.max(0, Math.floor(ny * 3)));
+        this._tttPlace(col, row);
+      } else if (this.game === 'pong2p' && this.pong2p) {
+        const py = Math.max(0, Math.min(this.h - this.pong2p.padH, Math.floor(ny * this.h - this.pong2p.padH / 2)));
+        if (nx < 0.5) this.pong2p.p1 = py;
+        else this.pong2p.p2 = py;
+      }
+    });
+
     // Keyboard controls when Arcade view is active
     window.addEventListener('keydown', (e) => {
       const view = document.getElementById('view-arcade');
       if (!view || !view.classList.contains('active')) return;
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+      if (this.game === 'pong2p' && this.pong2p) {
+        if (e.code === 'KeyW') { e.preventDefault(); this.pong2p.p1 = Math.max(0, this.pong2p.p1 - 1); return; }
+        if (e.code === 'KeyS') { e.preventDefault(); this.pong2p.p1 = Math.min(this.h - this.pong2p.padH, this.pong2p.p1 + 1); return; }
+        if (e.code === 'ArrowUp') { e.preventDefault(); this.pong2p.p2 = Math.max(0, this.pong2p.p2 - 1); return; }
+        if (e.code === 'ArrowDown') { e.preventDefault(); this.pong2p.p2 = Math.min(this.h - this.pong2p.padH, this.pong2p.p2 + 1); return; }
+      }
       const map = {
         ArrowUp: 'up', KeyW: 'up',
         ArrowDown: 'down', KeyS: 'down',
@@ -98,6 +122,8 @@ export class ArcadeManager {
     if (name === 'snake') this._initSnake();
     else if (name === 'tetris') this._initTetris();
     else if (name === 'pong') this._initPong();
+    else if (name === 'pong2p') this._initPong2P();
+    else if (name === 'tictactoe') this._initTicTacToe();
     else if (name === 'breakout') this._initBreakout();
     else this._initInvaders();
 
@@ -128,6 +154,17 @@ export class ArcadeManager {
     } else if (this.game === 'pong' && this.pong) {
       if (dir === 'up' || dir === 'left') this.pong.p1 = Math.max(0, this.pong.p1 - 1);
       else if (dir === 'down' || dir === 'right') this.pong.p1 = Math.min(this.h - this.pong.padH, this.pong.p1 + 1);
+    } else if (this.game === 'pong2p' && this.pong2p) {
+      if (dir === 'up') this.pong2p.p1 = Math.max(0, this.pong2p.p1 - 1);
+      else if (dir === 'down') this.pong2p.p1 = Math.min(this.h - this.pong2p.padH, this.pong2p.p1 + 1);
+      else if (dir === 'left') this.pong2p.p2 = Math.max(0, this.pong2p.p2 - 1);
+      else if (dir === 'right') this.pong2p.p2 = Math.min(this.h - this.pong2p.padH, this.pong2p.p2 + 1);
+    } else if (this.game === 'tictactoe' && this.ttt) {
+      if (dir === 'left') this.ttt.cx = (this.ttt.cx + 2) % 3;
+      else if (dir === 'right') this.ttt.cx = (this.ttt.cx + 1) % 3;
+      else if (dir === 'up') this.ttt.cy = (this.ttt.cy + 2) % 3;
+      else if (dir === 'down') this.ttt.cy = (this.ttt.cy + 1) % 3;
+      else if (dir === 'action') this._tttPlace(this.ttt.cx, this.ttt.cy);
     } else if (this.game === 'breakout' && this.breakout) {
       if (dir === 'left') this.breakout.padX = Math.max(0, this.breakout.padX - 2);
       else if (dir === 'right') this.breakout.padX = Math.min(this.w - this.breakout.padW, this.breakout.padX + 2);
@@ -162,6 +199,11 @@ export class ArcadeManager {
         if (now - this.lastTick >= 85) {
           this.lastTick = now;
           this._tickPong();
+        }
+      } else if (this.game === 'pong2p') {
+        if (now - this.lastTick >= 85) {
+          this.lastTick = now;
+          this._tickPong2P();
         }
       } else if (this.game === 'breakout') {
         if (now - this.lastTick >= 90) {
@@ -538,6 +580,17 @@ export class ArcadeManager {
       ctx.fillRect(this.w - 1, p.ai, 1, p.padH);
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(p.bx, p.by, 1, 1);
+    } else if (this.game === 'pong2p' && this.pong2p) {
+      if (dir === 'up') this.pong2p.p1 = Math.max(0, this.pong2p.p1 - 1);
+      else if (dir === 'down') this.pong2p.p1 = Math.min(this.h - this.pong2p.padH, this.pong2p.p1 + 1);
+      else if (dir === 'left') this.pong2p.p2 = Math.max(0, this.pong2p.p2 - 1);
+      else if (dir === 'right') this.pong2p.p2 = Math.min(this.h - this.pong2p.padH, this.pong2p.p2 + 1);
+    } else if (this.game === 'tictactoe' && this.ttt) {
+      if (dir === 'left') this.ttt.cx = (this.ttt.cx + 2) % 3;
+      else if (dir === 'right') this.ttt.cx = (this.ttt.cx + 1) % 3;
+      else if (dir === 'up') this.ttt.cy = (this.ttt.cy + 2) % 3;
+      else if (dir === 'down') this.ttt.cy = (this.ttt.cy + 1) % 3;
+      else if (dir === 'action') this._tttPlace(this.ttt.cx, this.ttt.cy);
     } else if (this.game === 'breakout' && this.breakout) {
       const b = this.breakout;
       b.bricks.forEach((br) => { ctx.fillStyle = br.color; ctx.fillRect(br.x, br.y, 1, 1); });
@@ -545,6 +598,46 @@ export class ArcadeManager {
       ctx.fillRect(b.padX, this.h - 1, b.padW, 1);
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(b.bx, b.by, 1, 1);
+    } else if (this.game === 'pong2p' && this.pong2p) {
+      const p = this.pong2p;
+      ctx.fillStyle = '#1e293b';
+      for (let y = 0; y < this.h; y += 2) ctx.fillRect(Math.floor(this.w / 2), y, 1, 1);
+      ctx.fillStyle = '#22d3ee';
+      ctx.fillRect(0, p.p1, 1, p.padH);
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(this.w - 1, p.p2, 1, p.padH);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(p.bx, p.by, 1, 1);
+    } else if (this.game === 'tictactoe' && this.ttt) {
+      const cw = Math.floor(this.w / 3), ch = Math.floor(this.h / 3);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(cw, 0, 1, this.h);
+      ctx.fillRect(cw * 2, 0, 1, this.h);
+      ctx.fillRect(0, ch, this.w, 1);
+      ctx.fillRect(0, ch * 2, this.w, 1);
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+          const val = this.ttt.grid[r * 3 + c];
+          const x0 = c * cw + 1, y0 = r * ch + 1;
+          const sz = Math.max(2, Math.min(cw, ch) - 1);
+          if (val === 1) {
+            ctx.fillStyle = '#22d3ee';
+            for (let k = 0; k < sz; k++) {
+              ctx.fillRect(x0 + k, y0 + k, 1, 1);
+              ctx.fillRect(x0 + sz - 1 - k, y0 + k, 1, 1);
+            }
+          } else if (val === 2) {
+            ctx.fillStyle = '#ec4899';
+            ctx.fillRect(x0, y0, sz, 1);
+            ctx.fillRect(x0, y0 + sz - 1, sz, 1);
+            ctx.fillRect(x0, y0, 1, sz);
+            ctx.fillRect(x0 + sz - 1, y0, 1, sz);
+          } else if (c === this.ttt.cx && r === this.ttt.cy && !this.gameOver) {
+            ctx.fillStyle = this.ttt.turn === 1 ? 'rgba(34,211,238,0.4)' : 'rgba(236,72,153,0.4)';
+            ctx.fillRect(x0, y0, sz, sz);
+          }
+        }
+      }
     } else if (this.game === 'invaders' && this.invaders) {
       const inv = this.invaders;
       inv.enemies.forEach((e) => {
@@ -566,5 +659,57 @@ export class ArcadeManager {
       ctx.fillStyle = 'rgba(239, 68, 68, 0.35)';
       ctx.fillRect(0, 0, this.w, this.h);
     }
+  }
+
+  _initPong2P() {
+    const padH = Math.max(3, Math.floor(this.h / 4));
+    this.pong2p = {
+      padH, p1: Math.floor((this.h - padH) / 2), p2: Math.floor((this.h - padH) / 2),
+      bx: Math.floor(this.w / 2), by: Math.floor(this.h / 2),
+      vx: 1, vy: 1, s1: 0, s2: 0,
+    };
+    document.getElementById('game-score').textContent = 'J1 0 - 0 J2';
+  }
+
+  _tickPong2P() {
+    const p = this.pong2p;
+    p.bx += p.vx; p.by += p.vy;
+    if (p.by <= 0 || p.by >= this.h - 1) p.vy = -p.vy;
+    if (p.bx === 1 && p.by >= p.p1 && p.by < p.p1 + p.padH) p.vx = 1;
+    else if (p.bx === this.w - 2 && p.by >= p.p2 && p.by < p.p2 + p.padH) p.vx = -1;
+    else if (p.bx < 0) {
+      p.s2++; p.bx = Math.floor(this.w / 2); p.by = Math.floor(this.h / 2); p.vx = 1;
+      document.getElementById('game-score').textContent = `J1 ${p.s1} - ${p.s2} J2`;
+    } else if (p.bx >= this.w) {
+      p.s1++; p.bx = Math.floor(this.w / 2); p.by = Math.floor(this.h / 2); p.vx = -1;
+      document.getElementById('game-score').textContent = `J1 ${p.s1} - ${p.s2} J2`;
+    }
+  }
+
+  _initTicTacToe() {
+    this.ttt = { grid: new Array(9).fill(0), turn: 1, cx: 1, cy: 1 };
+    document.getElementById('game-score').textContent = 'Tour : J1 (X)';
+  }
+
+  _tttPlace(c, r) {
+    const idx = r * 3 + c;
+    if (this.ttt.grid[idx] !== 0) return;
+    this.ttt.grid[idx] = this.ttt.turn;
+    const g = this.ttt.grid;
+    const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+    for (const [a, b, d] of lines) {
+      if (g[a] && g[a] === g[b] && g[a] === g[d]) {
+        this.gameOver = true;
+        document.getElementById('game-score').textContent = `🏆 J${g[a]} GAGNE !`;
+        return;
+      }
+    }
+    if (!g.includes(0)) {
+      this.gameOver = true;
+      document.getElementById('game-score').textContent = 'Égalité !';
+      return;
+    }
+    this.ttt.turn = this.ttt.turn === 1 ? 2 : 1;
+    document.getElementById('game-score').textContent = `Tour : J${this.ttt.turn} (${this.ttt.turn === 1 ? 'X' : 'O'})`;
   }
 }

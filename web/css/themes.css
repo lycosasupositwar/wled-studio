@@ -46,6 +46,20 @@ html[data-theme="light"] .info-banner {
   background: rgba(16, 185, 129, 0.12);
   color: #065f46;
 }
+html[data-theme="light"] .mode-badge.server {
+  background: #d1fae5;
+  color: #065f46;
+  border-color: rgba(5, 150, 105, 0.45);
+}
+html[data-theme="light"] .mode-badge.live {
+  background: #ede9fe;
+  color: #5b21b6;
+  border-color: rgba(109, 40, 217, 0.4);
+}
+html[data-theme="light"] .card-server {
+  background: linear-gradient(160deg, rgba(16, 185, 129, 0.08), rgba(255, 255, 255, 0.96));
+  border-color: rgba(5, 150, 105, 0.3);
+}
 html[data-theme="light"] .quick-srv-btn,
 html[data-theme="light"] .tool-btn {
   background: rgba(15, 23, 42, 0.04);

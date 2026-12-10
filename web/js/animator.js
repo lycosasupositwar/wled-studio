@@ -189,6 +189,7 @@ export class AnimationStudio {
     document.getElementById('btn-anim-apply-bg')?.addEventListener('click', () => this.applyCurrentAsBackground());
     document.getElementById('btn-anim-morph')?.addEventListener('click', () => this.morphToNextFrame());
     document.getElementById('btn-anim-capture-fx')?.addEventListener('click', () => this.captureServerEffectToFrames());
+    document.getElementById('btn-anim-compose')?.addEventListener('click', () => this.composeScene());
 
     // Undo / Redo / Clear / Fill BG
     document.getElementById('btn-anim-undo').addEventListener('click', () => this.undo());
@@ -1611,6 +1612,130 @@ export class AnimationStudio {
     this.renderEditor();
     this.renderTimeline();
     this.app.toast(`🧪 ${this.frames.length} frames de "${fx}" capturées — modifiez ou flashez hors-ligne dans WLED !`, 'ok');
+  }
+
+  composeScene() {
+    const bg = document.getElementById('comp-bg')?.value || 'stars';
+    const weather = document.getElementById('comp-weather')?.value || 'none';
+    const subject = document.getElementById('comp-subject')?.value || 'rocket';
+    const w = this.width, h = this.height;
+    const count = 12;
+    const frames = [];
+
+    const setPx = (buf, x, y, r, g, b) => {
+      x = Math.round(x); y = Math.round(y);
+      if (x < 0 || x >= w || y < 0 || y >= h) return;
+      const o = (y * w + x) * 3;
+      buf[o] = r; buf[o + 1] = g; buf[o + 2] = b;
+    };
+
+    for (let f = 0; f < count; f++) {
+      const buf = new Uint8ClampedArray(w * h * 3);
+      // 1. Background layer
+      if (bg === 'stars') {
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) setPx(buf, x, y, 6, 8, 22);
+        for (let i = 0; i < Math.max(6, Math.floor((w * h) / 24)); i++) {
+          const sx = (i * 17 + 3) % w, sy = (i * 11 + 2) % h;
+          const tw = ((f + i) % 4 === 0) ? 255 : 130;
+          setPx(buf, sx, sy, tw, tw, 255);
+        }
+      } else if (bg === 'city') {
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) setPx(buf, x, y, 10, 12, 34);
+        for (let x = 0; x < w; x++) {
+          const bh = Math.floor(h * (0.28 + ((Math.floor(x / 3) * 7) % 5) * 0.08));
+          for (let y = h - bh; y < h; y++) {
+            const win = (x % 2 === 1 && y % 2 === 1 && ((x + y + f) % 5 !== 0));
+            setPx(buf, x, y, win ? 250 : 28, win ? 210 : 32, win ? 70 : 52);
+          }
+        }
+      } else if (bg === 'sea') {
+        const hor = Math.floor(h * 0.55);
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            if (y < hor) setPx(buf, x, y, 22, 48, 110);
+            else {
+              const wave = Math.sin(x * 0.6 + f * 0.6 + y * 0.4) > 0.4;
+              setPx(buf, x, y, wave ? 90 : 12, wave ? 190 : 75, wave ? 245 : 165);
+            }
+          }
+        }
+      } else if (bg === 'forest') {
+        const gr = Math.floor(h * 0.72);
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            if (y < gr) setPx(buf, x, y, 12, 22, 45);
+            else setPx(buf, x, y, 22, 85, 36);
+          }
+        }
+        for (let tx = 2; tx < w - 1; tx += Math.max(4, Math.floor(w / 4))) {
+          setPx(buf, tx, gr - 1, 110, 65, 35);
+          for (let k = 0; k < 3; k++) {
+            for (let dx = -k; dx <= k; dx++) setPx(buf, tx + dx, gr - 4 + k, 20, 150, 55);
+          }
+        }
+      }
+
+      // 2. Subject layer
+      const cx = Math.floor(w / 2);
+      const bob = Math.round(Math.sin((f / count) * Math.PI * 2));
+      if (subject === 'rocket') {
+        const ry = h - 2 - Math.floor((f / count) * (h + 2));
+        setPx(buf, cx, ry - 2, 239, 68, 68);
+        setPx(buf, cx, ry - 1, 240, 244, 255);
+        setPx(buf, cx, ry, 240, 244, 255);
+        setPx(buf, cx - 1, ry, 239, 68, 68);
+        setPx(buf, cx + 1, ry, 239, 68, 68);
+        setPx(buf, cx, ry + 1, 250, 204, 21);
+        setPx(buf, cx, ry + 2, 249, 115, 22);
+      } else if (subject === 'ghost') {
+        const gx = Math.floor(((f / count) * w)) % w;
+        const gy = Math.floor(h * 0.45) + bob;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) setPx(buf, gx + dx, gy + dy, 235, 245, 255);
+        setPx(buf, gx - 1, gy, 30, 41, 59);
+        setPx(buf, gx + 1, gy, 30, 41, 59);
+      } else if (subject === 'sun') {
+        const sx = Math.max(2, Math.floor(w * 0.25)), sy = Math.max(2, Math.floor(h * 0.25));
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) setPx(buf, sx + dx, sy + dy, 250, 204, 21);
+        if (f % 2 === 0) {
+          setPx(buf, sx - 2, sy, 249, 115, 22); setPx(buf, sx + 2, sy, 249, 115, 22);
+          setPx(buf, sx, sy - 2, 249, 115, 22); setPx(buf, sx, sy + 2, 249, 115, 22);
+        }
+      } else if (subject === 'cat') {
+        const gy = Math.floor(h * 0.72);
+        setPx(buf, cx - 1, gy - 2, 249, 115, 22); setPx(buf, cx + 1, gy - 2, 249, 115, 22);
+        for (let dx = -1; dx <= 1; dx++) { setPx(buf, cx + dx, gy - 1, 251, 146, 60); setPx(buf, cx + dx, gy, 251, 146, 60); }
+        setPx(buf, cx - 1, gy - 1, 34, 197, 94); setPx(buf, cx + 1, gy - 1, 34, 197, 94);
+        setPx(buf, cx + 2, gy - (f % 2), 249, 115, 22);
+      }
+
+      // 3. Weather layer
+      if (weather === 'rain') {
+        for (let i = 0; i < Math.max(4, Math.floor(w * 0.6)); i++) {
+          const rx = (i * 5 + f) % w, ry = (i * 3 + f * 2) % h;
+          setPx(buf, rx, ry, 56, 189, 248);
+        }
+      } else if (weather === 'snow') {
+        for (let i = 0; i < Math.max(5, Math.floor(w * 0.7)); i++) {
+          const sx = (i * 7 + Math.round(Math.sin(f + i))) % w, sy = (i * 5 + f) % h;
+          setPx(buf, (sx + w) % w, sy, 245, 250, 255);
+        }
+      } else if (weather === 'lightning' && (f === 3 || f === 9)) {
+        for (let y = 0; y < h; y++) setPx(buf, cx + ((y % 2) ? 1 : -1), y, 254, 249, 195);
+      }
+
+      frames.push(buf);
+    }
+
+    this.frames = frames;
+    this.currentFrame = 0;
+    this.currentId = '';
+    this.fps = 8;
+    document.getElementById('anim-fps').value = 8;
+    document.getElementById('val-anim-fps').textContent = '8 FPS';
+    document.getElementById('anim-name').value = `Scene_${bg}_${subject}`;
+    this.renderEditor();
+    this.renderTimeline();
+    this.app.toast(`🧩 Scène Pixel Art générée (${count} frames) — prête à éditer ou flasher !`, 'ok');
   }
 
   exportGIF() {

@@ -178,6 +178,39 @@ export class LEDPipeline {
       }
     }
 
+    // Live Artistic Filters (GameBoy, Thermal FLIR, Cyberpunk Neon, Bayer Retro Dither)
+    const art = this.tuning.artFilter || 'none';
+    if (art !== 'none') {
+      const gb = [[15, 56, 15], [48, 98, 48], [139, 172, 15], [155, 188, 15]];
+      const bayer = [[0, 128, 32, 160], [192, 64, 224, 96], [48, 176, 16, 144], [240, 112, 208, 80]];
+      for (let i = 0; i < pixelCount; i++) {
+        const p4 = i * 4, p3 = 4 + i * 3;
+        let r = out[p3], g = out[p3 + 1], b = out[p3 + 2];
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        if (art === 'gameboy') {
+          const c = gb[Math.min(3, Math.floor((lum / 256) * 4))];
+          r = c[0]; g = c[1]; b = c[2];
+        } else if (art === 'thermal') {
+          const t = lum / 255;
+          if (t < 0.25) { r = 0; g = 0; b = Math.round(t * 4 * 200 + 30); }
+          else if (t < 0.5) { r = Math.round((t - 0.25) * 4 * 220); g = 0; b = Math.round(230 - (t - 0.25) * 4 * 120); }
+          else if (t < 0.75) { r = 240; g = Math.round((t - 0.5) * 4 * 220); b = 0; }
+          else { r = 255; g = 255; b = Math.round((t - 0.75) * 4 * 255); }
+        } else if (art === 'cyberpunk') {
+          const t = lum / 255;
+          r = Math.round(Math.min(255, t < 0.5 ? t * 2 * 236 : 236 - (t - 0.5) * 2 * 180));
+          g = Math.round(Math.min(255, t > 0.45 ? (t - 0.45) * 1.8 * 240 : 12));
+          b = Math.round(Math.min(255, 110 + t * 145));
+        } else if (art === 'dither') {
+          const x = i % w, y = Math.floor(i / w);
+          const v = lum > bayer[y & 3][x & 3] ? 255 : 0;
+          r = v; g = v; b = v;
+        }
+        out[p3] = r; out[p3 + 1] = g; out[p3 + 2] = b;
+        imgData[p4] = r; imgData[p4 + 1] = g; imgData[p4 + 2] = b;
+      }
+    }
+
     // Temporal EMA smoothing (anti-flicker for Ambilight & video)
     const smooth = Math.max(0, Math.min(0.92, (this.tuning.smoothing || 0) / 100));
     if (smooth > 0.01) {

@@ -132,9 +132,11 @@ class WLEDStudioApp {
         }
       }
 
-      // Sync Multi-Panel Scenes UI & MQTT status
+      // Sync Multi-Panel Scenes UI, MQTT, Rooms & Uptime
       this._renderScenesUI();
+      this._renderRoomsUI();
       this._loadMQTTStatus();
+      this._loadUptimeStatus();
     } catch {
       this.toast('Connexion au serveur WLED Studio impossible', 'err');
     }
@@ -817,6 +819,77 @@ class WLEDStudioApp {
       }
     });
 
+    // Live Artistic Filter (GameBoy, Thermal, Cyberpunk, Dither)
+    document.getElementById('tune-art-filter')?.addEventListener('change', (e) => {
+      this.pipeline.tuning.artFilter = e.target.value || 'none';
+    });
+
+    // RSS & Crypto Tickers
+    document.getElementById('btn-start-rss')?.addEventListener('click', async () => {
+      this.stopStream();
+      const url = document.getElementById('rss-url')?.value.trim() || '';
+      await fetch('api/rss/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url, target: this.targetDevice || 'all' }),
+      });
+      this.serverRunning = true;
+      this._updateStreamButton();
+      this.toast('📰 Bandeau RSS lancé sur le serveur !', 'ok');
+    });
+
+    document.getElementById('btn-start-crypto')?.addEventListener('click', async () => {
+      this.stopStream();
+      const coins = document.getElementById('crypto-coins')?.value.trim() || 'bitcoin,ethereum,solana';
+      await fetch('api/crypto/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ coins, target: this.targetDevice || 'all' }),
+      });
+      this.serverRunning = true;
+      this._updateStreamButton();
+      this.toast('₿ Ticker Crypto lancé sur le serveur !', 'ok');
+    });
+
+    // Uptime Monitor
+    document.getElementById('btn-up-add')?.addEventListener('click', async () => {
+      const name = document.getElementById('up-name')?.value.trim() || 'Service';
+      const url = document.getElementById('up-url')?.value.trim();
+      if (!url) return this.toast('Entrez une URL ou IP:Port', 'err');
+      await fetch('api/uptime', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, url, enabled: true }),
+      });
+      document.getElementById('up-name').value = '';
+      document.getElementById('up-url').value = '';
+      await this.loadConfig();
+      this.toast(`🩺 Surveillance ajoutée pour "${name}"`, 'ok');
+    });
+
+    // Room Groups
+    document.getElementById('btn-room-save')?.addEventListener('click', async () => {
+      const name = document.getElementById('room-name')?.value.trim();
+      const deviceIds = Array.from(document.querySelectorAll('#room-dev-checks input:checked')).map((el) => el.value);
+      if (!name || deviceIds.length === 0) return this.toast('Nommez la pièce et cochez au moins 1 panneau', 'err');
+      await fetch('api/rooms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, deviceIds }),
+      });
+      document.getElementById('room-name').value = '';
+      await this.loadConfig();
+      this.toast(`🏠 Pièce "${name}" créée (${deviceIds.length} panneau(x)) !`, 'ok');
+    });
+
+    // Copy Collaborative /draw link
+    document.getElementById('btn-copy-draw')?.addEventListener('click', () => {
+      const base = location.pathname.endsWith('/') ? location.pathname : location.pathname.replace(/[^/]*$/, '');
+      const url = `${location.origin}${base}draw`;
+      navigator.clipboard?.writeText(url).catch(() => {});
+      this.toast(`🖌️ Lien Tableau Blanc copié : ${url}`, 'ok');
+    });
+
     // Full Backup / Restore (Config + Pixel Art Animations)
     document.getElementById('btn-export-config').addEventListener('click', async () => {
       try {
@@ -1028,9 +1101,12 @@ class WLEDStudioApp {
     if (!sel) return;
     const saved = localStorage.getItem('wledStudio.targetDevice') || this.targetDevice || 'all';
     const devs = this.config?.devices || [];
+    const rooms = this.config?.rooms || [];
     sel.innerHTML = `<option value="all">${this.i18n.t('top.all_wall', '🧩 Toutes (Mur)')}</option>` +
+      rooms.map((r) => `<option value="room:${r.id}">🏠 ${r.name} (${(r.deviceIds || []).length})</option>`).join('') +
       devs.map((d) => `<option value="${d.id}">📍 ${d.name} (${d.width}×${d.height})</option>`).join('');
-    sel.value = devs.some((d) => d.id === saved) ? saved : 'all';
+    const valid = devs.some((d) => d.id === saved) || rooms.some((r) => `room:${r.id}` === saved);
+    sel.value = valid ? saved : 'all';
     this.targetDevice = sel.value;
 
     // Apply restored target matrix dimensions immediately
@@ -1040,6 +1116,67 @@ class WLEDStudioApp {
       this.animator.setMatrixSize(activeDev.width, activeDev.height);
       this.arcade.setMatrixSize(activeDev.width, activeDev.height);
     }
+  }
+
+  _renderRoomsUI() {
+    const checks = document.getElementById('room-dev-checks');
+    const devs = this.config?.devices || [];
+    if (checks) {
+      checks.innerHTML = devs.map((d) =>
+        `<label class="toggle-inline"><input type="checkbox" value="${d.id}" /><span>${d.name}</span></label>`
+      ).join('');
+    }
+    const list = document.getElementById('rooms-list');
+    if (!list) return;
+    const rooms = this.config?.rooms || [];
+    if (rooms.length === 0) {
+      list.innerHTML = `<div class="muted-sm">Aucune pièce créée.</div>`;
+      return;
+    }
+    list.innerHTML = rooms.map((r) => `
+      <div class="pl-row">
+        <div><strong>🏠 ${r.name}</strong> <span class="badge">${(r.deviceIds || []).length} panneau(x)</span></div>
+        <button class="btn btn-danger btn-sm" data-rm-del="${r.id}">✕</button>
+      </div>
+    `).join('');
+    list.querySelectorAll('[data-rm-del]').forEach((b) => b.addEventListener('click', async () => {
+      await fetch(`api/rooms/${encodeURIComponent(b.dataset.rmDel)}`, { method: 'DELETE' });
+      await this.loadConfig();
+    }));
+  }
+
+  async _loadUptimeStatus() {
+    const list = document.getElementById('uptime-list');
+    if (!list) return;
+    try {
+      const resp = await fetch('api/uptime');
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const checks = data.checks || [];
+      const statuses = data.statuses || {};
+      if (checks.length === 0) {
+        list.innerHTML = `<div class="muted-sm">Aucun service surveillé.</div>`;
+        return;
+      }
+      list.innerHTML = checks.map((c) => {
+        const st = statuses[c.id];
+        const badge = !st
+          ? `<span class="badge">⏳ …</span>`
+          : st.up
+            ? `<span class="badge" style="color:#22c55e;">● UP (${st.latencyMs}ms)</span>`
+            : `<span class="badge" style="color:#ef4444;">● DOWN</span>`;
+        return `
+          <div class="pl-row">
+            <div><strong>${c.name}</strong> ${badge} <span class="muted-sm">${c.url}</span></div>
+            <button class="btn btn-danger btn-sm" data-up-del="${c.id}">✕</button>
+          </div>
+        `;
+      }).join('');
+      list.querySelectorAll('[data-up-del]').forEach((b) => b.addEventListener('click', async () => {
+        await fetch(`api/uptime/${encodeURIComponent(b.dataset.upDel)}`, { method: 'DELETE' });
+        await this.loadConfig();
+      }));
+    } catch {}
   }
 
   _renderSchedules() {

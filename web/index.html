@@ -11,8 +11,8 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>WLED Studio — LED Matrix Live &amp; Animation Controller</title>
-  <link rel="stylesheet" href="css/style.css?v=26" />
-  <link rel="stylesheet" href="css/themes.css?v=26" />
+  <link rel="stylesheet" href="css/style.css?v=34" />
+  <link rel="stylesheet" href="css/themes.css?v=34" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -290,6 +290,16 @@
                   <div class="slider-row">
                     <div class="row-between"><span>Lissage Ambilight</span><span id="val-smooth" class="mono-sm">0%</span></div>
                     <input type="range" id="tune-smoothing" min="0" max="90" value="0" class="slider" />
+                  </div>
+                  <div class="slider-row">
+                    <div class="row-between"><span>🎨 Filtre Artistique Live</span></div>
+                    <select id="tune-art-filter" class="select-sm" style="width:100%;">
+                      <option value="none">Normal (Couleurs réelles)</option>
+                      <option value="gameboy">🟢 GameBoy (4 nuances)</option>
+                      <option value="thermal">🌡️ Caméra Thermique (FLIR)</option>
+                      <option value="cyberpunk">⚡ Néon Cyberpunk</option>
+                      <option value="dither">🏁 Tramage Rétro (N&amp;B)</option>
+                    </select>
                   </div>
                 </div>
               </div>
@@ -577,6 +587,41 @@
             </div>
           </div>
 
+          <!-- RSS / Crypto Ticker & Uptime Monitor -->
+          <div class="grid-2 mt-16">
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h3>📰 Bandeau Infos (RSS) &amp; Ticker Crypto</h3>
+                  <p class="muted-sm">Fait défiler en autonomie vos actualités RSS ou les cours Crypto gratuits (sans clé API).</p>
+                </div>
+              </div>
+              <div class="input-with-btn mb-8">
+                <input type="url" id="rss-url" value="https://www.francetvinfo.fr/titres.rss" placeholder="URL flux RSS..." />
+                <button id="btn-start-rss" class="btn btn-primary btn-sm">📰 RSS</button>
+              </div>
+              <div class="input-with-btn">
+                <input type="text" id="crypto-coins" value="bitcoin,ethereum,solana" placeholder="bitcoin,ethereum,solana" />
+                <button id="btn-start-crypto" class="btn btn-soft btn-sm">₿ Crypto</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h3>🩺 Moniteur Uptime / Ping (Alerte Down)</h3>
+                  <p class="muted-sm">Vérifie vos services toutes les 60s et flashe une alerte rouge si un service tombe.</p>
+                </div>
+              </div>
+              <div class="form-grid-3 mb-8">
+                <input type="text" id="up-name" placeholder="Nom (ex: NAS)" />
+                <input type="text" id="up-url" placeholder="http://192.168.1.50 ou IP:Port" />
+                <button id="btn-up-add" class="btn btn-primary btn-sm">+ Surveiller</button>
+              </div>
+              <div id="uptime-list" class="pl-list"></div>
+            </div>
+          </div>
+
           <!-- Playlist 24/7 Server & Daily Scheduler -->
           <div class="grid-2 mt-16">
             <div class="card">
@@ -783,6 +828,29 @@
                     </select>
                     <button id="btn-anim-capture-fx" class="btn btn-soft btn-sm" title="Capture 16 frames de cet effet serveur dans la timeline pour éditer ou flasher hors-ligne">🧪 Capturer → Frames</button>
                   </div>
+                  <div class="label-sm mt-12 mb-8">🧩 Compositeur de Scènes Pixel Art</div>
+                  <div class="form-grid-3">
+                    <select id="comp-bg" class="select-sm">
+                      <option value="stars">🌌 Ciel étoilé</option>
+                      <option value="city">🏙️ Ville nuit</option>
+                      <option value="sea">🌊 Mer</option>
+                      <option value="forest">🌲 Forêt</option>
+                    </select>
+                    <select id="comp-weather" class="select-sm">
+                      <option value="none">☀️ Sans météo</option>
+                      <option value="rain">🌧️ Pluie</option>
+                      <option value="snow">❄️ Neige</option>
+                      <option value="lightning">⚡ Éclairs</option>
+                    </select>
+                    <select id="comp-subject" class="select-sm">
+                      <option value="rocket">🚀 Fusée</option>
+                      <option value="ghost">👻 Fantôme</option>
+                      <option value="cat">🐱 Chat</option>
+                      <option value="sun">☀️ Soleil</option>
+                      <option value="none">— Aucun</option>
+                    </select>
+                  </div>
+                  <button id="btn-anim-compose" class="btn btn-soft btn-sm btn-full mt-12">🧩 Composer 12 Frames</button>
                 </div>
 
                 <div class="tool-section">
@@ -967,6 +1035,8 @@
               <button class="fx-tile" data-game="tetris"><span>🧱</span><strong>Tetris</strong></button>
               <button class="fx-tile" data-game="invaders"><span>👾</span><strong>Space Invaders</strong></button>
               <button class="fx-tile" data-game="pong"><span>🏓</span><strong>Pong</strong></button>
+              <button class="fx-tile" data-game="pong2p"><span>🏓</span><strong>Pong 2J</strong></button>
+              <button class="fx-tile" data-game="tictactoe"><span>⭕</span><strong>Morpion 2J</strong></button>
               <button class="fx-tile" data-game="breakout"><span>💥</span><strong>Casse-Briques</strong></button>
             </div>
 
@@ -1027,6 +1097,22 @@
             <!-- Devices List -->
             <div id="devices-list" class="devices-list"></div>
           </div>
+
+          <!-- Room Groups Card -->
+          <div class="card mt-16">
+            <div class="card-header compact">
+              <div>
+                <h3>🏠 Groupes / Pièces (Salon, Bureau, Chambre…)</h3>
+                <p class="muted-sm">Regroupez plusieurs panneaux par pièce pour les cibler ensemble depuis la barre du haut.</p>
+              </div>
+            </div>
+            <div class="row-gap mb-8">
+              <input type="text" id="room-name" class="input-inline" placeholder="Nom de la pièce (ex: Salon)" />
+              <div id="room-dev-checks" class="row-gap"></div>
+              <button id="btn-room-save" class="btn btn-primary btn-sm">+ Créer Pièce</button>
+            </div>
+            <div id="rooms-list" class="pl-list"></div>
+          </div>
         </section>
 
         <!-- ================= VIEW 5: MOBILE PWA & QR ================= -->
@@ -1037,6 +1123,10 @@
               <p class="muted">Scannez ce QR Code avec votre smartphone sur le même Wi-Fi pour ouvrir l'application mobile et diffuser votre caméra ou piloter vos LEDs.</p>
               <div id="qr-container" class="qr-box"></div>
               <div id="lan-urls" class="lan-urls"></div>
+              <div class="row-gap mt-12">
+                <a href="draw" target="_blank" class="btn btn-primary btn-sm">🖌️ Ouvrir Tableau Blanc Collaboratif (/draw)</a>
+                <button id="btn-copy-draw" class="btn btn-soft btn-sm">🔗 Copier lien /draw</button>
+              </div>
               <p class="muted-sm mt-12">Sur iOS : Safari → Partager → <strong>Sur l'écran d'accueil</strong><br/>Sur Android : Chrome → Menu → <strong>Installer l'application</strong></p>
             </div>
 
@@ -1281,6 +1371,6 @@
   <video id="hidden-video" playsinline muted class="hidden"></video>
   <img id="hidden-image" class="hidden" alt="" />
 
-  <script type="module" src="js/app.js?v=33"></script>
+  <script type="module" src="js/app.js?v=35"></script>
 </body>
 </html>

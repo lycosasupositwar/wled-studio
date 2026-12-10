@@ -27,6 +27,7 @@ type Server struct {
 	wledClient *wled.Client
 	audioSync  *wled.AudioSyncReceiver
 	mqttClient *mqtt.Client
+	collab     collabBoard
 	webFS      fs.FS
 	port       string
 	httpsPort  string
@@ -123,6 +124,16 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/scenes", s.handleScenes)
 	s.mux.HandleFunc("/api/scenes/", s.handleSceneByID)
 	s.mux.HandleFunc("/api/scene/play/", s.handleScenePlay)
+	s.mux.HandleFunc("/api/rooms", s.handleRooms)
+	s.mux.HandleFunc("/api/rooms/", s.handleRoomByID)
+	s.mux.HandleFunc("/api/uptime", s.handleUptime)
+	s.mux.HandleFunc("/api/uptime/", s.handleUptimeByID)
+	s.mux.HandleFunc("/api/rss/start", s.handleRSSStart)
+	s.mux.HandleFunc("/api/crypto/start", s.handleCryptoStart)
+	s.mux.HandleFunc("/api/collab/state", s.handleCollabState)
+	s.mux.HandleFunc("/api/collab/pixel", s.handleCollabPixel)
+	s.mux.HandleFunc("/api/collab/clear", s.handleCollabClear)
+	s.mux.HandleFunc("/draw", s.handleCollabPage)
 	s.mux.HandleFunc("/api/mqtt", s.handleMQTT)
 	s.mux.HandleFunc("/api/playlist", s.handlePlaylist)
 	s.mux.HandleFunc("/api/playlist/start", s.handlePlaylistStart)
@@ -1243,6 +1254,116 @@ func (s *Server) handleMQTT(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
+}
+
+func (s *Server) handleRSSStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		URL    string `json:"url"`
+		Color  string `json:"color"`
+		Target string `json:"target"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	s.manager.TargetForStart(target).StartRSSTicker(body.URL, body.Color)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleCryptoStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		Coins  string `json:"coins"`
+		Target string `json:"target"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	s.manager.TargetForStart(target).StartCryptoTicker(body.Coins)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleRooms(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		writeJSON(w, http.StatusOK, s.store.Get().Rooms)
+	case http.MethodPost:
+		var rm config.Room
+		if err := json.NewDecoder(r.Body).Decode(&rm); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if rm.ID == "" {
+			rm.ID = fmt.Sprintf("room-%d", time.Now().UnixMilli())
+		}
+		if rm.Name == "" {
+			rm.Name = "Pièce"
+		}
+		if err := s.store.UpsertRoom(rm); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, rm)
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
+}
+
+func (s *Server) handleRoomByID(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimPrefix(r.URL.Path, "/api/rooms/")
+	if r.Method == http.MethodDelete && id != "" {
+		_ = s.store.DeleteRoom(id)
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+		return
+	}
+	writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+}
+
+func (s *Server) handleUptime(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		writeJSON(w, http.StatusOK, map[string]any{
+			"checks":   s.store.Get().UptimeChecks,
+			"statuses": engine.UptimeStatuses(),
+		})
+	case http.MethodPost:
+		var u config.UptimeCheck
+		if err := json.NewDecoder(r.Body).Decode(&u); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if u.ID == "" {
+			u.ID = fmt.Sprintf("up-%d", time.Now().UnixMilli())
+		}
+		u.Enabled = true
+		if err := s.store.UpsertUptimeCheck(u); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, u)
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
+}
+
+func (s *Server) handleUptimeByID(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimPrefix(r.URL.Path, "/api/uptime/")
+	if r.Method == http.MethodDelete && id != "" {
+		_ = s.store.DeleteUptimeCheck(id)
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+		return
+	}
+	writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 }
 
 func (s *Server) handleWLEDUpload(w http.ResponseWriter, r *http.Request) {

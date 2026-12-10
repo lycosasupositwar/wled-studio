@@ -3,6 +3,7 @@ package protocol
 import (
 	"fmt"
 	"net"
+	"strings"
 	"sync"
 	"time"
 
@@ -112,14 +113,35 @@ func (d *Dispatcher) SendFrameTo(rgb []byte, width, height int, source string, c
 	}
 	d.e131Seq++
 
-	singleTarget := targetID != "" && targetID != "all"
+	isRoom := strings.HasPrefix(targetID, "room:")
+	var roomDevs map[string]bool
+	if isRoom {
+		roomID := strings.TrimPrefix(targetID, "room:")
+		roomDevs = make(map[string]bool)
+		for _, r := range cfg.Rooms {
+			if r.ID == roomID {
+				for _, did := range r.DeviceIDs {
+					roomDevs[did] = true
+				}
+				break
+			}
+		}
+	}
+
+	singleTarget := targetID != "" && targetID != "all" && !isRoom
 	activeCount := 0
 	framePackets := 0
 	frameBytes := 0
 	var lastErr string
 
 	for _, dev := range cfg.Devices {
-		if singleTarget {
+		if isRoom {
+			if !roomDevs[dev.ID] || dev.Host == "" {
+				continue
+			}
+			dev.OffsetX = 0
+			dev.OffsetY = 0
+		} else if singleTarget {
 			if dev.ID != targetID || dev.Host == "" {
 				continue
 			}

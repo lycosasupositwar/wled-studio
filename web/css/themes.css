@@ -366,48 +366,156 @@ html[data-layout="remote"] .content {
   padding-bottom: calc(var(--mnav-h) + 28px);
 }
 
-/* Mobile PWA specific styling so ALL 6 layouts feel distinct & 100% responsive on phones */
+/* Mobile PWA specific styling: ALL 6 layouts offer a RADICALLY different mobile experience! */
 @media (max-width: 900px) {
-  /* Dock layout on mobile: floating iOS-style pill dock */
+  /* 2. DOCK FLOTTANT: Floating iOS glass pill dock + Sticky LED Preview stays visible while scrolling! */
   html[data-layout="dock"] .mobile-nav {
     left: 12px;
     right: 12px;
     bottom: calc(10px + env(safe-area-inset-bottom));
-    height: 60px;
-    padding-bottom: 0;
-    border-radius: 22px;
+    height: 62px;
+    padding: 6px;
+    border-radius: 24px;
     border: 1px solid var(--border-strong);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
   }
-  html[data-layout="dock"] .content {
-    padding-bottom: calc(86px + env(safe-area-inset-bottom));
+  html[data-layout="dock"] .mnav-item.active {
+    background: rgba(139, 92, 246, 0.25);
+    border-radius: 18px;
+    color: #fff;
   }
-
-  /* Topbar-tabs layout on mobile: sleek top scrollable tab bar */
-  html[data-layout="topbar-tabs"] .mobile-nav {
+  html[data-layout="dock"] .stage-card {
     position: sticky;
     top: 0;
+    z-index: 20;
+    padding: 10px;
+  }
+  html[data-layout="dock"] .stage-card .led-bezel {
+    min-height: 150px;
+    padding: 6px;
+  }
+  html[data-layout="dock"] #led-preview { max-height: 165px; }
+  html[data-layout="dock"] .content {
+    padding-bottom: calc(90px + env(safe-area-inset-bottom));
+  }
+
+  /* 3. ONGLETS HAUT (Material / HA): Top underlined tab bar, NO bottom bar, controls BEFORE preview */
+  html[data-layout="topbar-tabs"] .app-shell {
+    flex-direction: column;
+  }
+  html[data-layout="topbar-tabs"] .mobile-nav {
+    position: relative;
+    top: auto;
     bottom: auto;
-    height: 48px;
+    height: 46px;
     padding-bottom: 0;
     border-top: none;
     border-bottom: 1px solid var(--border);
-    order: 2;
+    order: 1;
+    flex-shrink: 0;
   }
+  html[data-layout="topbar-tabs"] .main-area { order: 2; }
   html[data-layout="topbar-tabs"] .mnav-item svg { display: none; }
-  html[data-layout="topbar-tabs"] .mnav-item { font-size: 12px; font-weight: 600; }
+  html[data-layout="topbar-tabs"] .mnav-item {
+    font-size: 12px;
+    font-weight: 700;
+    border-bottom: 2.5px solid transparent;
+  }
+  html[data-layout="topbar-tabs"] .mnav-item.active {
+    border-bottom-color: var(--accent-2);
+    color: var(--text);
+  }
+  html[data-layout="topbar-tabs"] .studio-grid {
+    display: flex;
+    flex-direction: column-reverse;
+  }
   html[data-layout="topbar-tabs"] .content {
     padding-bottom: calc(18px + env(safe-area-inset-bottom));
   }
 
-  /* Compact Pro on mobile: tight spacing for maximum info density */
-  html[data-layout="compact"] .content { padding: 8px 8px calc(var(--mnav-h) + 12px + env(safe-area-inset-bottom)); }
-  html[data-layout="compact"] .card { padding: 11px; border-radius: 11px; }
+  /* 4. COMPACT PRO: Slim left vertical icon rail (54px) even on phone + NO bottom bar + dense cards */
+  html[data-layout="compact"] .app-shell {
+    flex-direction: row;
+  }
+  html[data-layout="compact"] .mobile-nav {
+    position: relative;
+    left: auto; right: auto; bottom: auto;
+    width: 54px;
+    height: 100dvh;
+    padding: 10px 4px;
+    border-top: none;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 8px;
+    order: 0;
+    flex-shrink: 0;
+  }
+  html[data-layout="compact"] .main-area { order: 1; }
+  html[data-layout="compact"] .mnav-item {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+  }
+  html[data-layout="compact"] .mnav-item span { display: none; }
+  html[data-layout="compact"] .mnav-item.active {
+    background: rgba(139, 92, 246, 0.25);
+    color: #fff;
+  }
+  html[data-layout="compact"] .content { padding: 8px; }
+  html[data-layout="compact"] .card { padding: 10px; border-radius: 10px; }
   html[data-layout="compact"] .card + .card { margin-top: 8px; }
-  html[data-layout="compact"] .btn { padding: 7px 10px; font-size: 12px; }
+  html[data-layout="compact"] .btn { padding: 6px 9px; font-size: 11px; }
+  html[data-layout="compact"] .led-bezel { min-height: 160px; padding: 6px; }
 
-  /* Cinema Stage on mobile: edge-to-edge LED bezel */
-  html[data-layout="stage"] .led-bezel { padding: 6px; min-height: 240px; }
+  /* 5. CINEMA / STAGE: Full edge-to-edge giant LED preview on top + sleek horizontal scroll quick bar */
+  html[data-layout="stage"] .content {
+    padding: 0 0 calc(var(--mnav-h) + 20px + env(safe-area-inset-bottom));
+  }
+  html[data-layout="stage"] .stage-card {
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
+    background: #000;
+    padding: 10px 8px 14px;
+  }
+  html[data-layout="stage"] .stage-card .led-bezel {
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    min-height: 290px;
+    background: #000;
+  }
+  html[data-layout="stage"] #led-preview { max-height: 360px; width: 100%; object-fit: contain; }
+  html[data-layout="stage"] .card:not(.stage-card) {
+    margin-left: 10px;
+    margin-right: 10px;
+  }
+
+  /* 6. TELECOMMANDE / KIOSQUE: Pure giant touch remote — hides advanced tuning & matrix size cards! */
+  html[data-layout="remote"] .stage-column .card:not(.stage-card),
+  html[data-layout="remote"] .controls-column .card:last-child,
+  html[data-layout="remote"] .dropzone,
+  html[data-layout="remote"] .telemetry-chips {
+    display: none;
+  }
+  html[data-layout="remote"] .quick-server-grid,
+  html[data-layout="remote"] .source-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+  html[data-layout="remote"] .quick-srv-btn,
+  html[data-layout="remote"] .source-card {
+    min-height: 92px;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    font-size: 15px;
+  }
+  html[data-layout="remote"] .stage-card .led-bezel {
+    min-height: 170px;
+  }
 
   /* Modal layout picker stacks cleanly on narrow phones */
   .layout-grid { grid-template-columns: minmax(0, 1fr); }

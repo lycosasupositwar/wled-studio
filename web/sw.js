@@ -1,10 +1,11 @@
-const CACHE_NAME = 'wled-studio-v19';
+const CACHE_NAME = 'wled-studio-v20';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/manifest.json',
   '/css/style.css',
   '/js/app.js',
+  '/js/i18n.js',
   '/js/pipeline.js',
   '/js/sources.js',
   '/js/devices.js',

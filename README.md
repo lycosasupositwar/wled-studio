@@ -15,7 +15,7 @@
   <strong>Diffusez votre écran, vidéos, GIFs animés, images, caméra, audio, texte et animations Pixel Art vers vos matrices LED WLED depuis une interface Web moderne et une Mobile PWA installable.</strong>
 </p>
 
-[📖 Guide d'utilisation complet](docs/GUIDE_UTILISATION.md) • [Fonctionnalités](#-fonctionnalités) • [Aperçu](#-aperçu-web--mobile-pwa) • [Démarrage rapide](#-démarrage-rapide) • [Studio Pixel Art](#-studio-danimation-pixel-art) • [Architecture](#-architecture) • [API](#-api-rest--websocket)
+[📖 Guide d'utilisation](docs/GUIDE_UTILISATION.md) • [🏠 Guide Home Assistant & HACS](docs/HOME_ASSISTANT.md) • [Fonctionnalités](#-fonctionnalités) • [Démarrage rapide](#-démarrage-rapide) • [Studio Pixel Art](#-studio-danimation-pixel-art) • [API](#-api-rest--websocket)
 
 </div>
 

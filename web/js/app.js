@@ -6,6 +6,7 @@ import { PlaylistManager } from './playlist.js';
 import { ArcadeManager } from './games.js';
 import { MiniGIFEncoder } from './gif-encoder.js';
 import { renderQRCodeSVG } from './qrcode.js';
+import { I18n } from './i18n.js';
 
 class WLEDStudioApp {
   constructor() {
@@ -16,6 +17,7 @@ class WLEDStudioApp {
     this.targetDevice = localStorage.getItem('wledStudio.targetDevice') || 'all';
     this.lastSendAt = 0;
     this._previewBusy = false;
+    this.i18n = new I18n();
 
     // GIF recording state
     this.gifEncoder = null;
@@ -36,8 +38,21 @@ class WLEDStudioApp {
 
     this._initNavigation();
     this._initControls();
+    this._initI18n();
     this._initPWA();
     this._boot();
+  }
+
+  _initI18n() {
+    this.i18n.applyDOM();
+    document.querySelectorAll('.lang-select').forEach((sel) => {
+      sel.value = this.i18n.lang;
+      sel.addEventListener('change', (e) => {
+        this.i18n.setLang(e.target.value);
+        this._updateStreamButton();
+        this._refreshTargetSelect();
+      });
+    });
   }
 
   async _boot() {
@@ -162,13 +177,13 @@ class WLEDStudioApp {
     const btn = document.getElementById('btn-stream-toggle');
     if (this.streaming) {
       btn.classList.add('streaming');
-      btn.innerHTML = `<span>⏸ Arrêter Live</span>`;
+      btn.innerHTML = `<span>⏸ ${this.i18n.t('top.stop_live', 'Arrêter Live')}</span>`;
     } else if (this.serverRunning) {
       btn.classList.add('streaming');
-      btn.innerHTML = `<span>⏹ Arrêter Serveur</span>`;
+      btn.innerHTML = `<span>⏹ ${this.i18n.t('top.stop_server', 'Arrêter Serveur')}</span>`;
     } else {
       btn.classList.remove('streaming');
-      btn.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>Diffuser Live</span>`;
+      btn.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>${this.i18n.t('top.stream', 'Diffuser Live')}</span>`;
     }
   }
 
@@ -753,7 +768,7 @@ class WLEDStudioApp {
     if (!sel) return;
     const saved = localStorage.getItem('wledStudio.targetDevice') || this.targetDevice || 'all';
     const devs = this.config?.devices || [];
-    sel.innerHTML = `<option value="all">🧩 Toutes (Mur)</option>` +
+    sel.innerHTML = `<option value="all">${this.i18n.t('top.all_wall', '🧩 Toutes (Mur)')}</option>` +
       devs.map((d) => `<option value="${d.id}">📍 ${d.name} (${d.width}×${d.height})</option>`).join('');
     sel.value = devs.some((d) => d.id === saved) ? saved : 'all';
     this.targetDevice = sel.value;

@@ -16,6 +16,14 @@
 | :--- | :---: | :--- |
 | `port` | `8090` | Port d'écoute HTTP (utilisé par Ingress et pour l'accès direct LAN / QR Code). |
 
+## Notifications Flash depuis Home Assistant
+
+Vous pouvez envoyer des notifications défilantes sur vos matrices LED :
+- Soit via l'intégration **HACS `wled_studio`** (service `wled_studio.notify`, URL `http://127.0.0.1:8090`),
+- Soit directement sans HACS avec `rest_command` vers `POST http://127.0.0.1:8090/api/notify`.
+
+👉 Voir tous les exemples d'automatisations YAML et la carte Lovelace dans **[docs/HOME_ASSISTANT.md](https://github.com/lycosasupositwar/wled-studio/blob/main/docs/HOME_ASSISTANT.md)**.
+
 ## Utilisation du Micro WLED (AudioSync)
 
 1. Sur votre contrôleur WLED équipé d'un micro : allez dans **Config → Usermods → AudioReactive → UDP Sound Sync**.

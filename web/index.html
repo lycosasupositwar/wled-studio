@@ -28,39 +28,48 @@
       <nav class="nav-list">
         <button class="nav-item active" data-view="studio">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-          <span>Studio Live</span>
+          <span data-i18n="nav.studio">Studio Live</span>
         </button>
         <button class="nav-item" data-view="effects">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
-          <span>Mode Serveur 24/7</span>
+          <span data-i18n="nav.server">Mode Serveur 24/7</span>
         </button>
         <button class="nav-item" data-view="create">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
-          <span>Studio Animation</span>
+          <span data-i18n="nav.create">Studio Animation</span>
         </button>
         <button class="nav-item" data-view="arcade">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/></svg>
-          <span>Arcade LED</span>
+          <span data-i18n="nav.arcade">Arcade LED</span>
         </button>
         <button class="nav-item" data-view="devices">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-          <span>Contrôleurs &amp; Mur</span>
+          <span data-i18n="nav.devices">Contrôleurs &amp; Mur</span>
         </button>
         <button class="nav-item" data-view="connect">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
-          <span>Mobile PWA &amp; QR</span>
+          <span data-i18n="nav.connect">Mobile PWA &amp; QR</span>
         </button>
       </nav>
 
       <div class="sidebar-footer">
         <div class="master-box">
           <div class="row-between">
-            <span class="label-sm">Luminosité globale</span>
+            <span class="label-sm" data-i18n="sidebar.bri">Luminosité globale</span>
             <span id="sidebar-bri-val" class="mono-sm">100%</span>
           </div>
           <input type="range" id="master-brightness" min="0" max="100" value="100" class="slider" />
         </div>
-        <button id="btn-install-pwa" class="btn btn-soft btn-full hidden">
+        <div class="row-between">
+          <span class="label-sm" data-i18n="sidebar.lang">Langue</span>
+          <select class="select-sm lang-select" aria-label="Language">
+            <option value="fr">🇫🇷 Français</option>
+            <option value="en">🇬🇧 English</option>
+            <option value="de">🇩🇪 Deutsch</option>
+            <option value="es">🇪🇸 Español</option>
+          </select>
+        </div>
+        <button id="btn-install-pwa" class="btn btn-soft btn-full hidden" data-i18n="sidebar.install">
           Installer l'app (PWA)
         </button>
       </div>
@@ -108,8 +117,8 @@
               <div class="card stage-card">
                 <div class="card-header">
                   <div>
-                    <h2>Aperçu Matrice LED</h2>
-                    <p class="muted" id="active-source-subtitle">Sélectionnez une source pour démarrer</p>
+                    <h2 data-i18n="studio.preview">Aperçu Matrice LED</h2>
+                    <p class="muted" id="active-source-subtitle" data-i18n="studio.preview_sub">Sélectionnez une source pour démarrer</p>
                   </div>
                   <div class="stage-tools">
                     <button id="btn-led-mode" class="btn btn-ghost btn-sm" title="Basculer rendu LED / Pixels">
@@ -179,11 +188,11 @@
               <div class="card card-server">
                 <div class="card-header compact">
                   <div class="row-gap">
-                    <h3>Lancer sur le Serveur</h3>
+                    <h3 data-i18n="studio.srv_title">Lancer sur le Serveur</h3>
                     <span class="mode-badge server">24/7 AUTONOME</span>
                   </div>
                 </div>
-                <p class="muted-sm mb-8">Tourne directement sur votre serveur (Docker / Home Assistant) : vous pouvez fermer cette page.</p>
+                <p class="muted-sm mb-8" data-i18n="studio.srv_desc">Tourne directement sur votre serveur (Docker / Home Assistant) : vous pouvez fermer cette page.</p>
                 <div class="quick-server-grid">
                   <button class="quick-srv-btn" data-quick-server="fire"><span>🔥</span><strong>Feu</strong></button>
                   <button class="quick-srv-btn" data-quick-server="plasma"><span>🌈</span><strong>Plasma</strong></button>
@@ -196,31 +205,31 @@
               <div class="card">
                 <div class="card-header compact">
                   <div class="row-gap">
-                    <h3>Diffuser depuis cet appareil</h3>
-                    <span class="mode-badge live">EN DIRECT</span>
+                    <h3 data-i18n="studio.live_title">Diffuser depuis cet appareil</h3>
+                    <span class="mode-badge live">LIVE</span>
                   </div>
                 </div>
-                <p class="muted-sm mb-8">Cliquez sur une source pour démarrer immédiatement la diffusion en direct.</p>
+                <p class="muted-sm mb-8" data-i18n="studio.live_desc">Cliquez sur une source pour démarrer immédiatement la diffusion en direct.</p>
                 <div class="source-grid">
                   <button class="source-card" data-source="screen">
                     <div class="source-icon bg-violet">🖥️</div>
-                    <div class="source-title">Écran / Fenêtre</div>
-                    <div class="source-desc">Partage bureau en direct</div>
+                    <div class="source-title" data-i18n="studio.src_screen">Écran / Fenêtre</div>
+                    <div class="source-desc" data-i18n="studio.src_screen_d">Partage bureau en direct</div>
                   </button>
                   <button class="source-card" data-source="media">
                     <div class="source-icon bg-pink">🎬</div>
-                    <div class="source-title">Vidéo / Image / GIF</div>
-                    <div class="source-desc">Fichier local ou glisser-déposer</div>
+                    <div class="source-title" data-i18n="studio.src_media">Vidéo / Image / GIF</div>
+                    <div class="source-desc" data-i18n="studio.src_media_d">Fichier local ou glisser-déposer</div>
                   </button>
                   <button class="source-card" data-source="camera">
                     <div class="source-icon bg-cyan">📷</div>
-                    <div class="source-title">Caméra</div>
-                    <div class="source-desc">Webcam ou smartphone</div>
+                    <div class="source-title" data-i18n="studio.src_cam">Caméra</div>
+                    <div class="source-desc" data-i18n="studio.src_cam_d">Webcam ou smartphone</div>
                   </button>
                   <button class="source-card" data-source="animation">
                     <div class="source-icon bg-indigo">🎨</div>
-                    <div class="source-title">Studio Animation</div>
-                    <div class="source-desc">Créer &amp; diffuser Pixel Art</div>
+                    <div class="source-title" data-i18n="studio.src_anim">Studio Animation</div>
+                    <div class="source-desc" data-i18n="studio.src_anim_d">Créer &amp; diffuser Pixel Art</div>
                   </button>
                 </div>
 
@@ -278,7 +287,7 @@
         <section id="view-effects" class="view">
           <div class="info-banner mb-8">
             <span class="mode-badge server">SERVEUR 24/7</span>
-            <span>Tout ce que vous lancez ici tourne <strong>directement sur votre serveur</strong> (Docker / Linux / Home Assistant). Vous pouvez fermer votre navigateur ou téléphone, vos LEDs continuent !</span>
+            <span data-i18n="srv.banner">Tout ce que vous lancez ici tourne directement sur votre serveur (Docker / Linux / Home Assistant). Vous pouvez fermer cette page, vos LEDs continuent !</span>
           </div>
           <div class="grid-2">
             <div class="card">
@@ -801,7 +810,15 @@
             </div>
 
             <div class="card">
-              <h2>À propos &amp; Architecture</h2>
+              <div class="row-between mb-8">
+                <h2 data-i18n="conn.about">À propos &amp; Langue</h2>
+                <select class="select-sm lang-select" aria-label="Language">
+                  <option value="fr">🇫🇷 Français</option>
+                  <option value="en">🇬🇧 English</option>
+                  <option value="de">🇩🇪 Deutsch</option>
+                  <option value="es">🇪🇸 Español</option>
+                </select>
+              </div>
               <ul class="info-list">
                 <li><strong>Serveur :</strong> Go statique zéro-dépendance (&lt; 10 Mo en micro-Docker <code>scratch</code>)</li>
                 <li><strong>Protocoles :</strong> DDP (UDP 4048), Art-Net (UDP 6454), E1.31 / sACN (UDP 5568 Unicast &amp; Multicast)</li>
@@ -829,15 +846,15 @@
       </button>
       <button class="mnav-item" data-view="effects">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/></svg>
-        <span>Serveur</span>
+        <span data-i18n="nav.server_short">Serveur</span>
       </button>
       <button class="mnav-item" data-view="create">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
-        <span>Créer</span>
+        <span data-i18n="nav.create_short">Créer</span>
       </button>
       <button class="mnav-item" data-view="arcade">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/></svg>
-        <span>Jeux</span>
+        <span data-i18n="nav.arcade_short">Jeux</span>
       </button>
       <button class="mnav-item" data-view="devices">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
@@ -953,6 +970,6 @@
   <video id="hidden-video" playsinline muted class="hidden"></video>
   <img id="hidden-image" class="hidden" alt="" />
 
-  <script type="module" src="js/app.js?v=19"></script>
+  <script type="module" src="js/app.js?v=20"></script>
 </body>
 </html>

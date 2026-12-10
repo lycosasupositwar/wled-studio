@@ -1,0 +1,197 @@
+# 🏠 Guide Home Assistant & HACS — WLED Studio
+
+Ce guide explique comment intégrer **WLED Studio** dans **Home Assistant** (Add-on HAOS avec barre latérale **Ingress**, intégration **HACS**, notifications flash avec ou sans HACS, automatisations YAML et carte Lovelace).
+
+---
+
+## 1. Installer l'Add-on Home Assistant (HAOS / Supervised)
+
+L'Add-on exécute **WLED Studio** directement sur votre box Home Assistant (~8,5 Mo RAM/disque) avec :
+- **Barre latérale Ingress** (accessible dans le navigateur et dans l'app mobile Home Assistant Companion),
+- **`host_network: true`** (scan automatique de vos contrôleurs WLED + réception du micro WLED AudioSync UDP `11988`),
+- **Sauvegarde automatique** de vos configurations et animations dans les backups Home Assistant (`/data`).
+
+### Installation en 1 clic
+[![Open your Home Assistant instance and show the add add-on repository dialog with a specific repository URL pre-filled.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Flycosasupositwar%2Fwled-studio)
+
+### Installation manuelle
+1. **Paramètres → Modules complémentaires → Boutique de modules complémentaires → Menu `⋮` → Dépôts**.
+2. Ajoutez : `https://github.com/lycosasupositwar/wled-studio`.
+3. Cliquez sur **WLED Studio → Installer → Démarrer**.
+4. Cochez **Afficher dans la barre latérale** et **Démarrer au boot**.
+
+---
+
+## 2. Installer l'intégration HACS (`wled_studio`)
+
+L'intégration HACS ajoute des **entités natives** et le service **`wled_studio.notify`** dans Home Assistant (compatible que WLED Studio tourne en Add-on HA, en Docker ou sur Linux).
+
+1. Ouvrez **HACS → Intégrations → Menu `⋮` → Dépôts personnalisés**.
+2. URL : `https://github.com/lycosasupositwar/wled-studio` — Catégorie : **Intégration** → **Ajouter**.
+3. Téléchargez **WLED Studio** puis **redémarrez Home Assistant**.
+4. Allez dans **Paramètres → Appareils et services → + Ajouter une intégration → WLED Studio**.
+5. Entrez l'URL du serveur :
+   - Si vous utilisez l'**Add-on HA** sur la même machine : **`http://127.0.0.1:8090`**
+   - Si WLED Studio tourne en **Docker / Linux** sur un autre serveur : **`http://192.168.1.XX:8090`**
+
+### Entités & Services créés
+
+| Entité / Service | Type | Rôle |
+| :--- | :---: | :--- |
+| `select.wled_studio_effet` | Select | Choisir un effet serveur (`plasma`, `fire`, `rainbow`, `matrix`, `gradient`, `solid`, `strobe`, `testgrid`, `audio:bars`, `audio:mirror`, `audio:radial`, `audio:vu`, `clock`) |
+| `select.wled_studio_animation` | Select | Lancer n'importe quelle animation Pixel Art sauvegardée (*Traîneau du Père Noël*, *Halloween*, etc.) |
+| `number.wled_studio_luminosite` | Number | Régler la luminosité globale (`0` à `100 %`) |
+| `button.wled_studio_blackout` | Button | Éteindre instantanément toutes les LEDs |
+| `button.wled_studio_arreter` | Button | Arrêter l'effet/animation serveur en cours |
+| `button.wled_studio_horloge_meteo` | Button | Lancer le mode Horloge & Météo autonome |
+| `button.wled_studio_playlist_24_7` | Button | Lancer la Playlist Serveur 24/7 |
+| `sensor.wled_studio_statut` | Sensor | État en direct + attributs (`fps`, `kbps`, `active_devices`, `canvas`, `audiosync_active`, `audiosync_sender`) |
+| `wled_studio.notify` | Service | Envoyer une **notification flash défilante** (`text`, `color`, `duration`) puis reprendre l'animation précédente |
+
+---
+
+## 3. Notifications Flash en mode Add-on **SANS** HACS (`rest_command`)
+
+Si vous utilisez uniquement l'Add-on HA sans installer HACS, ajoutez simplement ceci dans votre `configuration.yaml` puis rechargez :
+
+```yaml
+rest_command:
+  wled_notify:
+    url: "http://127.0.0.1:8090/api/notify"
+    method: POST
+    content_type: "application/json"
+    payload: '{"text": "{{ text }}", "color": "{{ color | default(\"#facc15\") }}", "duration": {{ duration | default(8) }}, "target": "{{ target | default(\"all\") }}"}'
+```
+
+*(Pour cibler un seul panneau, passez son ID dans `target`, par exemple `"wled-bureau"`, sinon `"all"`.)*
+
+---
+
+## 4. Exemples d'Automatisations YAML prêtes à l'emploi
+
+### 🔔 1. Alerte Sonnette (Notification Flash rouge 10s + reprise auto)
+```yaml
+alias: "WLED - Alerte Sonnette"
+trigger:
+  - platform: state
+    entity_id: binary_sensor.sonnette
+    to: "on"
+action:
+  - service: wled_studio.notify
+    data:
+      text: "SONNETTE !"
+      color: "#ef4444"
+      duration: 10
+```
+
+### 🧺 2. Machine à laver terminée (avec message dynamique)
+```yaml
+alias: "WLED - Fin Lave-Linge"
+trigger:
+  - platform: state
+    entity_id: sensor.lave_linge_etat
+    to: "termine"
+action:
+  - service: wled_studio.notify
+    data:
+      text: "LINGE PRET !"
+      color: "#22c55e"
+      duration: 12
+```
+
+### 🎅 3. Animation Traîneau du Père Noël au coucher du soleil
+```yaml
+alias: "WLED - Animation Soirée Noël"
+trigger:
+  - platform: sun
+    event: sunset
+condition:
+  - condition: template
+    value_template: "{{ now().month == 12 }}"
+action:
+  - service: number.set_value
+    target:
+      entity_id: number.wled_studio_luminosite
+    data:
+      value: 75
+  - service: select.select_option
+    target:
+      entity_id: select.wled_studio_animation
+    data:
+      option: "Traîneau du Père Noël"
+```
+
+### 🎵 4. Visualiseur Micro WLED automatique quand la musique joue
+```yaml
+alias: "WLED - Mode Musique AudioSync"
+trigger:
+  - platform: state
+    entity_id: media_player.salon
+    to: "playing"
+action:
+  - service: select.select_option
+    target:
+      entity_id: select.wled_studio_effet
+    data:
+      option: "audio:bars"
+```
+
+### 🕒 5. Horloge & Météo le matin à 07h00
+```yaml
+alias: "WLED - Horloge Matin"
+trigger:
+  - platform: time
+    at: "07:00:00"
+action:
+  - service: number.set_value
+    target:
+      entity_id: number.wled_studio_luminosite
+    data:
+      value: 60
+  - service: button.press
+    target:
+      entity_id: button.wled_studio_horloge_meteo
+```
+
+### 🌙 6. Extinction automatique (Blackout) la nuit à 23h30
+```yaml
+alias: "WLED - Extinction Nuit"
+trigger:
+  - platform: time
+    at: "23:30:00"
+action:
+  - service: button.press
+    target:
+      entity_id: button.wled_studio_blackout
+```
+
+---
+
+## 5. Exemple de Carte Lovelace (Tableau de bord)
+
+```yaml
+type: entities
+title: 💡 WLED Studio
+entities:
+  - entity: sensor.wled_studio_statut
+    name: Statut en direct
+  - entity: number.wled_studio_luminosite
+    name: Luminosité
+  - entity: select.wled_studio_effet
+    name: Effet Serveur 24/7
+  - entity: select.wled_studio_animation
+    name: Animation Pixel Art
+  - entity: button.wled_studio_horloge_meteo
+    name: Horloge & Météo
+  - entity: button.wled_studio_playlist_24_7
+    name: Playlist 24/7
+  - entity: button.wled_studio_blackout
+    name: Blackout (Éteindre)
+```
+
+---
+
+## 6. Mises à jour
+
+- **Add-on HAOS** : lorsque `version:` change dans `wled-studio/config.yaml`, Home Assistant propose automatiquement **Mettre à jour** (vos réglages et animations dans `/data` sont conservés).
+- **Intégration HACS** : lors d'une nouvelle **Release GitHub** (`v1.x.x`), HACS propose la mise à jour directement dans Home Assistant.

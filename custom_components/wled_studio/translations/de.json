@@ -1,0 +1,16 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "WLED Studio verbinden",
+        "description": "Geben Sie die URL Ihres WLED Studio-Servers ein (Docker, Linux oder Home Assistant Add-on).",
+        "data": {
+          "url": "WLED Studio URL"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "WLED Studio unter dieser Adresse nicht erreichbar."
+    }
+  }
+}

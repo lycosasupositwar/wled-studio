@@ -1,5 +1,6 @@
-// Playable LED Matrix Arcade Games: Snake, Tetris, and Space Invaders
-// Works on Desktop (keyboard) & Mobile PWA (touch D-Pad), streams live to WLED!
+// Playable LED Matrix Arcade Games: Snake, Tetris, Space Invaders, Pong, Pong 2J, Morpion 2J, Breakout
+// Works on Desktop (keyboard), Mobile PWA (touch D-Pad), AND remote Smartphone Gamepads (/pad?p=1 & /pad?p=2)!
+import { renderQRCodeSVG } from './qrcode.js';
 
 const TETROMINOES = [
   { shape: [[1, 1, 1, 1]], color: '#22d3ee' },                   // I
@@ -36,8 +37,115 @@ export class ArcadeManager {
     this.invaders = null;
     this.pong = null;
     this.breakout = null;
+    this._padES = null;
 
     this._bindEvents();
+    this._initPadQR();
+  }
+
+  async _initPadQR() {
+    const q1 = document.getElementById('pad-qr-1');
+    const q2 = document.getElementById('pad-qr-2');
+    const a1 = document.getElementById('pad-link-1');
+    const a2 = document.getElementById('pad-link-2');
+    if (!q1 || !q2) return;
+
+    let baseUrl = `${location.origin}${location.pathname.endsWith('/') ? location.pathname : location.pathname.replace(/[^/]*$/, '')}`;
+    try {
+      const info = await (await fetch('api/network')).json();
+      const ips = info.ips || [];
+      if (ips.length && (location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        baseUrl = `${location.protocol}//${ips[0]}:${info.httpPort || location.port || 8090}/`;
+      }
+    } catch {}
+    const url1 = `${baseUrl}pad?p=1`;
+    const url2 = `${baseUrl}pad?p=2`;
+    q1.innerHTML = renderQRCodeSVG(url1);
+    q2.innerHTML = renderQRCodeSVG(url2);
+    if (a1) a1.href = url1;
+    if (a2) a2.href = url2;
+
+    const bindCopy = (btnId, url, label) => {
+      document.getElementById(btnId)?.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(url); this.app.toast(`Lien ${label} copié !`, 'ok'); }
+        catch { prompt(`Lien ${label} :`, url); }
+      });
+    };
+    bindCopy('btn-copy-pad1', url1, 'Manette J1');
+    bindCopy('btn-copy-pad2', url2, 'Manette J2');
+  }
+
+  _connectRemotePads() {
+    if (this._padES) return;
+    try {
+      this._padES = new EventSource('api/pad/events');
+      this._padES.onmessage = (ev) => {
+        try { this._onRemotePadInput(JSON.parse(ev.data)); } catch {}
+      };
+    } catch {}
+  }
+
+  _pushPadState() {
+    const scoreEl = document.getElementById('game-score');
+    const payload = {
+      game: this.game,
+      score: scoreEl ? scoreEl.textContent : String(this.score),
+      turn: this.ttt ? this.ttt.turn : 1,
+      gameOver: this.gameOver,
+      grid: this.ttt ? this.ttt.grid : undefined,
+    };
+    fetch('api/pad/state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).catch(() => {});
+  }
+
+  _onRemotePadInput(msg) {
+    if (!this.running || !msg) return;
+    const p = msg.player === 2 ? 2 : 1;
+    const act = msg.action;
+    if (act === 'restart') {
+      this.startGame(this.game);
+      return;
+    }
+    if (this.game === 'pong2p' && this.pong2p) {
+      if (act === 'pos' && typeof msg.y === 'number') {
+        const py = Math.max(0, Math.min(this.h - this.pong2p.padH, Math.round(msg.y * (this.h - this.pong2p.padH))));
+        if (p === 1) this.pong2p.p1 = py;
+        else this.pong2p.p2 = py;
+      } else if (act === 'up' || act === 'down') {
+        const delta = act === 'up' ? -1 : 1;
+        if (p === 1) this.pong2p.p1 = Math.max(0, Math.min(this.h - this.pong2p.padH, this.pong2p.p1 + delta));
+        else this.pong2p.p2 = Math.max(0, Math.min(this.h - this.pong2p.padH, this.pong2p.p2 + delta));
+      }
+      return;
+    }
+    if (this.game === 'pong' && this.pong) {
+      if (act === 'pos' && typeof msg.y === 'number') {
+        this.pong.p1 = Math.max(0, Math.min(this.h - this.pong.padH, Math.round(msg.y * (this.h - this.pong.padH))));
+      } else {
+        this.handleInput(act);
+      }
+      return;
+    }
+    if (this.game === 'tictactoe' && this.ttt) {
+      if (this.gameOver) {
+        if (act === 'cell' || act === 'action') this.startGame('tictactoe');
+        return;
+      }
+      // Enforce turns: J1 plays X (turn 1), J2 plays O (turn 2)
+      if (this.ttt.turn !== p) return;
+      if (act === 'cell' && typeof msg.col === 'number' && typeof msg.row === 'number') {
+        this._tttPlace(Math.max(0, Math.min(2, msg.col)), Math.max(0, Math.min(2, msg.row)));
+        this._render();
+      } else {
+        this.handleInput(act);
+      }
+      return;
+    }
+    // Single-player games (snake, tetris, invaders, breakout)
+    this.handleInput(act);
   }
 
   setMatrixSize(w, h) {
@@ -68,22 +176,27 @@ export class ArcadeManager {
       btn.addEventListener('pointerdown', trigger);
     });
 
-    // Touch click directly on preview canvas (Tic-Tac-Toe cells or Pong 2P left/right touch!)
-    this.previewCanvas.addEventListener('pointerdown', (e) => {
+    // Touch/drag directly on preview canvas (Tic-Tac-Toe cells or Pong 2P left/right paddles!)
+    const handleCanvasPointer = (e, isMove) => {
       if (!this.running) return;
       const rect = this.previewCanvas.getBoundingClientRect();
-      const nx = (e.clientX - rect.left) / rect.width;
-      const ny = (e.clientY - rect.top) / rect.height;
-      if (this.game === 'tictactoe' && this.ttt) {
+      const nx = Math.max(0, Math.min(0.999, (e.clientX - rect.left) / rect.width));
+      const ny = Math.max(0, Math.min(0.999, (e.clientY - rect.top) / rect.height));
+      if (this.game === 'tictactoe' && this.ttt && !isMove) {
         if (this.gameOver) return this.startGame('tictactoe');
         const col = Math.min(2, Math.max(0, Math.floor(nx * 3)));
         const row = Math.min(2, Math.max(0, Math.floor(ny * 3)));
         this._tttPlace(col, row);
+        this._render();
       } else if (this.game === 'pong2p' && this.pong2p) {
         const py = Math.max(0, Math.min(this.h - this.pong2p.padH, Math.floor(ny * this.h - this.pong2p.padH / 2)));
         if (nx < 0.5) this.pong2p.p1 = py;
         else this.pong2p.p2 = py;
       }
+    };
+    this.previewCanvas.addEventListener('pointerdown', (e) => handleCanvasPointer(e, false));
+    this.previewCanvas.addEventListener('pointermove', (e) => {
+      if (e.buttons > 0 || e.pointerType === 'touch') handleCanvasPointer(e, true);
     });
 
     // Keyboard controls when Arcade subpanel is active inside Afficher
@@ -133,6 +246,8 @@ export class ArcadeManager {
     this.app.sources.activeType = 'game';
     this.app._markActiveSource('game', `Arcade : ${name.toUpperCase()}`);
     if (!this.app.streaming) this.app.startStream();
+    this._connectRemotePads();
+    this._pushPadState();
   }
 
   handleInput(dir) {
@@ -581,17 +696,6 @@ export class ArcadeManager {
       ctx.fillRect(this.w - 1, p.ai, 1, p.padH);
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(p.bx, p.by, 1, 1);
-    } else if (this.game === 'pong2p' && this.pong2p) {
-      if (dir === 'up') this.pong2p.p1 = Math.max(0, this.pong2p.p1 - 1);
-      else if (dir === 'down') this.pong2p.p1 = Math.min(this.h - this.pong2p.padH, this.pong2p.p1 + 1);
-      else if (dir === 'left') this.pong2p.p2 = Math.max(0, this.pong2p.p2 - 1);
-      else if (dir === 'right') this.pong2p.p2 = Math.min(this.h - this.pong2p.padH, this.pong2p.p2 + 1);
-    } else if (this.game === 'tictactoe' && this.ttt) {
-      if (dir === 'left') this.ttt.cx = (this.ttt.cx + 2) % 3;
-      else if (dir === 'right') this.ttt.cx = (this.ttt.cx + 1) % 3;
-      else if (dir === 'up') this.ttt.cy = (this.ttt.cy + 2) % 3;
-      else if (dir === 'down') this.ttt.cy = (this.ttt.cy + 1) % 3;
-      else if (dir === 'action') this._tttPlace(this.ttt.cx, this.ttt.cy);
     } else if (this.game === 'breakout' && this.breakout) {
       const b = this.breakout;
       b.bricks.forEach((br) => { ctx.fillStyle = br.color; ctx.fillRect(br.x, br.y, 1, 1); });
@@ -610,32 +714,53 @@ export class ArcadeManager {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(p.bx, p.by, 1, 1);
     } else if (this.game === 'tictactoe' && this.ttt) {
-      const cw = Math.floor(this.w / 3), ch = Math.floor(this.h / 3);
+      // Exact cell boundaries (gives 3 crisp 2x2 cells on 8x8, 5/4/5 on 16x16, etc.)
+      const x1 = Math.floor(this.w / 3);
+      const x2 = Math.floor((this.w * 2) / 3);
+      const y1 = Math.floor(this.h / 3);
+      const y2 = Math.floor((this.h * 2) / 3);
+      const xs = [0, x1, x2, this.w];
+      const ys = [0, y1, y2, this.h];
       ctx.fillStyle = '#334155';
-      ctx.fillRect(cw, 0, 1, this.h);
-      ctx.fillRect(cw * 2, 0, 1, this.h);
-      ctx.fillRect(0, ch, this.w, 1);
-      ctx.fillRect(0, ch * 2, this.w, 1);
+      ctx.fillRect(x1, 0, 1, this.h);
+      ctx.fillRect(x2, 0, 1, this.h);
+      ctx.fillRect(0, y1, this.w, 1);
+      ctx.fillRect(0, y2, this.w, 1);
       for (let r = 0; r < 3; r++) {
         for (let c = 0; c < 3; c++) {
           const val = this.ttt.grid[r * 3 + c];
-          const x0 = c * cw + 1, y0 = r * ch + 1;
-          const sz = Math.max(2, Math.min(cw, ch) - 1);
+          const xStart = c === 0 ? 0 : xs[c] + 1;
+          const xEnd = c === 2 ? this.w : xs[c + 1];
+          const yStart = r === 0 ? 0 : ys[r] + 1;
+          const yEnd = r === 2 ? this.h : ys[r + 1];
+          const cellW = Math.max(1, xEnd - xStart);
+          const cellH = Math.max(1, yEnd - yStart);
+          const sz = Math.min(cellW, cellH);
+          const x0 = xStart + Math.floor((cellW - sz) / 2);
+          const y0 = yStart + Math.floor((cellH - sz) / 2);
           if (val === 1) {
             ctx.fillStyle = '#22d3ee';
-            for (let k = 0; k < sz; k++) {
-              ctx.fillRect(x0 + k, y0 + k, 1, 1);
-              ctx.fillRect(x0 + sz - 1 - k, y0 + k, 1, 1);
+            if (sz <= 2) {
+              ctx.fillRect(x0, y0, sz, sz);
+            } else {
+              for (let k = 0; k < sz; k++) {
+                ctx.fillRect(x0 + k, y0 + k, 1, 1);
+                ctx.fillRect(x0 + sz - 1 - k, y0 + k, 1, 1);
+              }
             }
           } else if (val === 2) {
             ctx.fillStyle = '#ec4899';
-            ctx.fillRect(x0, y0, sz, 1);
-            ctx.fillRect(x0, y0 + sz - 1, sz, 1);
-            ctx.fillRect(x0, y0, 1, sz);
-            ctx.fillRect(x0 + sz - 1, y0, 1, sz);
+            if (sz <= 2) {
+              ctx.fillRect(x0, y0, sz, sz);
+            } else {
+              ctx.fillRect(x0, y0, sz, 1);
+              ctx.fillRect(x0, y0 + sz - 1, sz, 1);
+              ctx.fillRect(x0, y0, 1, sz);
+              ctx.fillRect(x0 + sz - 1, y0, 1, sz);
+            }
           } else if (c === this.ttt.cx && r === this.ttt.cy && !this.gameOver) {
-            ctx.fillStyle = this.ttt.turn === 1 ? 'rgba(34,211,238,0.4)' : 'rgba(236,72,153,0.4)';
-            ctx.fillRect(x0, y0, sz, sz);
+            ctx.fillStyle = this.ttt.turn === 1 ? 'rgba(34,211,238,0.45)' : 'rgba(236,72,153,0.45)';
+            ctx.fillRect(xStart, yStart, cellW, cellH);
           }
         }
       }
@@ -663,7 +788,7 @@ export class ArcadeManager {
   }
 
   _initPong2P() {
-    const padH = Math.max(3, Math.floor(this.h / 4));
+    const padH = Math.max(2, Math.floor(this.h / 4));
     this.pong2p = {
       padH, p1: Math.floor((this.h - padH) / 2), p2: Math.floor((this.h - padH) / 2),
       bx: Math.floor(this.w / 2), by: Math.floor(this.h / 2),
@@ -681,9 +806,11 @@ export class ArcadeManager {
     else if (p.bx < 0) {
       p.s2++; p.bx = Math.floor(this.w / 2); p.by = Math.floor(this.h / 2); p.vx = 1;
       document.getElementById('game-score').textContent = `J1 ${p.s1} - ${p.s2} J2`;
+      this._pushPadState();
     } else if (p.bx >= this.w) {
       p.s1++; p.bx = Math.floor(this.w / 2); p.by = Math.floor(this.h / 2); p.vx = -1;
       document.getElementById('game-score').textContent = `J1 ${p.s1} - ${p.s2} J2`;
+      this._pushPadState();
     }
   }
 
@@ -702,15 +829,18 @@ export class ArcadeManager {
       if (g[a] && g[a] === g[b] && g[a] === g[d]) {
         this.gameOver = true;
         document.getElementById('game-score').textContent = `🏆 J${g[a]} GAGNE !`;
+        this._pushPadState();
         return;
       }
     }
     if (!g.includes(0)) {
       this.gameOver = true;
       document.getElementById('game-score').textContent = 'Égalité !';
+      this._pushPadState();
       return;
     }
     this.ttt.turn = this.ttt.turn === 1 ? 2 : 1;
     document.getElementById('game-score').textContent = `Tour : J${this.ttt.turn} (${this.ttt.turn === 1 ? 'X' : 'O'})`;
+    this._pushPadState();
   }
 }

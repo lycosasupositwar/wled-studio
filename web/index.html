@@ -11,8 +11,8 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>WLED Studio</title>
-  <link rel="stylesheet" href="css/style.css?v=49" />
-  <link rel="stylesheet" href="css/themes.css?v=49" />
+  <link rel="stylesheet" href="css/style.css?v=51" />
+  <link rel="stylesheet" href="css/themes.css?v=51" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -454,6 +454,32 @@
                   <button class="btn btn-primary btn-full mt-12" data-pad="action">Action / Tirer / Tourner</button>
                 </div>
               </div>
+
+              <!-- Manettes Smartphone (QR Code + Liens J1 & J2) -->
+              <details class="adv-details mt-16">
+                <summary>🎮 Manettes Smartphone — QR Code &amp; Liens (Joueur 1 &amp; Joueur 2)</summary>
+                <div class="adv-details-body">
+                  <p class="muted-sm mb-8">Chaque joueur scanne son QR Code sur son téléphone pour avoir une manette dédiée (curseur Pong, grille Morpion ou D-Pad) et jouer en regardant directement le panneau LED.</p>
+                  <div class="form-grid-2">
+                    <div class="card" style="padding:12px;text-align:center;">
+                      <div class="label-sm mb-8" style="color:#06b6d4;font-weight:700;">🎮 Manette Joueur 1</div>
+                      <div id="pad-qr-1" style="width:136px;height:136px;margin:0 auto 10px;background:#fff;padding:6px;border-radius:10px;"></div>
+                      <div class="row-gap" style="justify-content:center;">
+                        <a id="pad-link-1" href="pad?p=1" target="_blank" class="btn btn-soft btn-sm">Ouvrir J1</a>
+                        <button id="btn-copy-pad1" class="btn btn-ghost btn-sm">Copier lien</button>
+                      </div>
+                    </div>
+                    <div class="card" style="padding:12px;text-align:center;">
+                      <div class="label-sm mb-8" style="color:#f97316;font-weight:700;">🎮 Manette Joueur 2</div>
+                      <div id="pad-qr-2" style="width:136px;height:136px;margin:0 auto 10px;background:#fff;padding:6px;border-radius:10px;"></div>
+                      <div class="row-gap" style="justify-content:center;">
+                        <a id="pad-link-2" href="pad?p=2" target="_blank" class="btn btn-soft btn-sm">Ouvrir J2</a>
+                        <button id="btn-copy-pad2" class="btn btn-ghost btn-sm">Copier lien</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </details>
             </div>
 
             <!-- Tamagotchi + Tamadex -->

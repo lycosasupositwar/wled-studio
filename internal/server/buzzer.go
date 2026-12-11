@@ -100,7 +100,9 @@ func (s *Server) handleBuzzerReset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		ClearScores bool `json:"clearScores"`
+		ZeroScores   bool `json:"zeroScores"`
+		ClearScores  bool `json:"clearScores"`
+		ClearPlayers bool `json:"clearPlayers"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	buzzMu.Lock()
@@ -108,8 +110,12 @@ func (s *Server) handleBuzzerReset(w http.ResponseWriter, r *http.Request) {
 	buzzState.WinnerName = ""
 	buzzState.WinnerCol = ""
 	buzzState.BuzzedAt = ""
-	if body.ClearScores {
+	if body.ClearPlayers || body.ClearScores {
 		buzzState.Scores = map[string]int{}
+	} else if body.ZeroScores {
+		for k := range buzzState.Scores {
+			buzzState.Scores[k] = 0
+		}
 	}
 	buzzMu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})

@@ -1475,6 +1475,10 @@ func (s *Server) handlePetStart(w http.ResponseWriter, r *http.Request) {
 	if target == "" {
 		target = r.URL.Query().Get("target")
 	}
+	if engine.GetPetState().Species == "" {
+		writeError(w, http.StatusConflict, "Aucun compagnon actif : faites d'abord éclore un œuf !")
+		return
+	}
 	s.manager.TargetForStart(target).StartPet(body.Species)
 	writeJSON(w, http.StatusOK, engine.GetPetState())
 }
@@ -1989,7 +1993,7 @@ func (s *Server) handleWheelSpin(w http.ResponseWriter, r *http.Request) {
 		target = r.URL.Query().Get("target")
 	}
 	winner := s.manager.TargetForStart(target).StartWheelSpin(body.Choices)
-	writeJSON(w, http.StatusOK, map[string]string{"winner": winner})
+	writeJSON(w, http.StatusOK, map[string]any{"winner": winner, "spinDurationMs": 4950})
 }
 
 func (s *Server) handleMacros(w http.ResponseWriter, r *http.Request) {

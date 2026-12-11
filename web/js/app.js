@@ -1919,6 +1919,31 @@ action:
   _updatePetStatus(st) {
     const el = document.getElementById('pet-status-line');
     if (el && st) {
+      const hasPet = Boolean(st.species);
+      const isAlive = hasPet && st.alive !== false;
+      const startBtn = document.getElementById('btn-pet-start');
+      if (startBtn) startBtn.disabled = !hasPet;
+
+      // Classic Gen-1 rule: care actions only when alive; "Faire éclore / Nouvel œuf" ONLY when no pet or dead!
+      document.querySelectorAll('[data-pet-act]').forEach((btn) => {
+        if (btn.dataset.petAct === 'revive') {
+          btn.disabled = isAlive;
+          btn.textContent = hasPet ? '🥚 Nouvel Œuf' : '🥚 Faire éclore un œuf';
+          btn.title = isAlive
+            ? 'Impossible tant que votre Tamagotchi est encore vivant'
+            : (hasPet ? 'Faire éclore un nouvel œuf aléatoire' : 'Adopter votre premier compagnon aléatoire');
+          btn.classList.toggle('btn-primary', !isAlive);
+          btn.classList.toggle('btn-soft', isAlive);
+        } else {
+          btn.disabled = !isAlive;
+        }
+      });
+
+      if (!hasPet) {
+        el.innerHTML = `🥚 <strong>Aucun compagnon actif</strong> — Cliquez sur <strong>🥚 Faire éclore un œuf</strong> pour adopter votre premier Tamagotchi !`;
+        return;
+      }
+
       const rarStyles = {
         common:    { lbl: '⚪ Commun', bg: 'rgba(148,163,184,0.2)', col: '#94a3b8' },
         rare:      { lbl: '🔵 Rare', bg: 'rgba(59,130,246,0.22)', col: '#3b82f6' },
@@ -1932,20 +1957,6 @@ action:
         const n = Math.max(0, Math.min(4, Math.ceil((v || 0) / 25)));
         return '❤️'.repeat(n) + '🤍'.repeat(4 - n);
       };
-      const isAlive = st.alive !== false;
-      // Classic Gen-1 rule: care actions only when alive; "Nouvel œuf" ONLY when dead!
-      document.querySelectorAll('[data-pet-act]').forEach((btn) => {
-        if (btn.dataset.petAct === 'revive') {
-          btn.disabled = isAlive;
-          btn.title = isAlive
-            ? 'Impossible tant que votre Tamagotchi est encore vivant'
-            : 'Faire éclore un nouvel œuf aléatoire';
-          btn.classList.toggle('btn-primary', !isAlive);
-          btn.classList.toggle('btn-soft', isAlive);
-        } else {
-          btn.disabled = !isAlive;
-        }
-      });
       if (!isAlive) {
         el.innerHTML = `${badge} <strong>👼 ${st.variant || st.species}</strong> (Gen ${st.generation || 1} • Âge ${st.age || 0}) — <strong style="color:#ef4444;">Décédé (${st.deathCause || 'Négligence'})</strong> • Cliquez sur <strong>🥚 Nouvel œuf</strong> pour recommencer.`;
         return;
@@ -2084,7 +2095,24 @@ action:
     document.getElementById('btn-buzzer-reset')?.addEventListener('click', async () => {
       await fetch('api/buzzer/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       pollBuzzer(true);
-      this.toast('Buzzer réinitialisé — prêt pour la manche suivante !', 'ok');
+      this.toast('Buzzer déverrouillé — prêt pour la manche suivante !', 'ok');
+    });
+    document.getElementById('btn-buzzer-zero-scores')?.addEventListener('click', async () => {
+      await fetch('api/buzzer/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ zeroScores: true }) });
+      pollBuzzer(true);
+      this.toast('Compteurs remis à 0 (participants conservés)', 'ok');
+    });
+    document.getElementById('btn-buzzer-clear-players')?.addEventListener('click', async () => {
+      const ok = await confirmDialog({
+        title: 'Réinitialiser tous les participants ?',
+        message: 'Tous les joueurs et leurs scores seront supprimés de la partie en cours.',
+        confirmText: 'Vider les participants',
+        danger: true,
+      });
+      if (!ok) return;
+      await fetch('api/buzzer/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clearPlayers: true }) });
+      pollBuzzer(true);
+      this.toast('Liste des participants réinitialisée', 'ok');
     });
     document.getElementById('btn-buzzer-point')?.addEventListener('click', async () => {
       await fetch('api/buzzer/score', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ delta: 1 }) });
@@ -2112,8 +2140,11 @@ action:
     // 6. Decision Wheel / Random Picker
     document.getElementById('btn-wheel-spin')?.addEventListener('click', async () => {
       this.stopStream();
+      if (this._wheelTimer) { clearTimeout(this._wheelTimer); this._wheelTimer = null; }
       const raw = document.getElementById('wheel-choices')?.value || '';
       const choices = raw.split(',').map((s) => s.trim()).filter(Boolean);
+      const resEl = document.getElementById('wheel-result');
+      if (resEl) resEl.textContent = '🎡 La roue tourne…';
       const resp = await fetch('api/wheel/spin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2121,11 +2152,15 @@ action:
       });
       if (resp.ok) {
         const j = await resp.json();
-        const resEl = document.getElementById('wheel-result');
-        if (resEl) resEl.textContent = `🏆 ${j.winner}`;
+        const delayMs = Number(j.spinDurationMs) || 4950;
         this.serverRunning = true;
         this._updateStreamButton();
-        this.toast(`🎡 Roulette lancée → ${j.winner} !`, 'ok');
+        this.toast('🎡 La roulette tourne sur le panneau…', 'ok');
+        this._wheelTimer = setTimeout(() => {
+          this._wheelTimer = null;
+          if (resEl) resEl.textContent = `🏆 ${j.winner}`;
+          this.toast(`🎉 Résultat de la roulette : ${j.winner} !`, 'ok');
+        }, delayMs);
       }
     });
 

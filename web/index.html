@@ -11,9 +11,9 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>WLED Studio</title>
-  <link rel="stylesheet" href="css/tokens.css?v=69" />
-  <link rel="stylesheet" href="css/style.css?v=69" />
-  <link rel="stylesheet" href="css/themes.css?v=69" />
+  <link rel="stylesheet" href="css/tokens.css?v=72" />
+  <link rel="stylesheet" href="css/style.css?v=72" />
+  <link rel="stylesheet" href="css/themes.css?v=72" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -764,10 +764,12 @@
                   <div class="row-gap"><h3>🚨 Mode Buzzer de Soirée / Quiz</h3><span class="mode-badge server">2–4 Smartphones</span></div>
                   <p class="muted-sm">Chaque joueur scanne le QR Code. Le premier qui buzze allume toute la matrice LED de sa couleur !</p>
                 </div>
-                <div class="row-gap">
+                <div class="row-gap" style="flex-wrap:wrap;">
                   <a href="buzzer" target="_blank" class="btn btn-soft btn-sm">Ouvrir /buzzer</a>
                   <button type="button" id="btn-buzzer-point" class="btn btn-primary btn-sm">+1 pt au gagnant</button>
-                  <button type="button" id="btn-buzzer-reset" class="btn btn-soft btn-sm">Réinitialiser</button>
+                  <button type="button" id="btn-buzzer-reset" class="btn btn-soft btn-sm">Manche suivante</button>
+                  <button type="button" id="btn-buzzer-zero-scores" class="btn btn-soft btn-sm" title="Remet tous les scores à 0 en gardant les joueurs">Scores à 0</button>
+                  <button type="button" id="btn-buzzer-clear-players" class="btn btn-danger btn-sm" title="Supprime tous les participants et réinitialise le quiz">Vider participants</button>
                 </div>
               </div>
               <div class="grid-2" style="align-items:center;">
@@ -1941,6 +1943,6 @@
   <video id="hidden-video" playsinline muted class="hidden"></video>
   <img id="hidden-image" class="hidden" alt="" />
 
-  <script type="module" src="js/app.js?v=69"></script>
+  <script type="module" src="js/app.js?v=72"></script>
 </body>
 </html>

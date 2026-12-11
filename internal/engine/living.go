@@ -42,7 +42,7 @@ var (
 	petInited    bool
 	petSickTicks int
 	petRng       = rand.New(rand.NewSource(time.Now().UnixNano()))
-	petState     = PetStatus{Species: "cat", Rarity: "common", Variant: "Chat Roux", Stage: "Bébé", Happiness: 85, Hunger: 85, Alive: true, Mood: "happy"}
+	petState     = PetStatus{}
 	petBoostEnd  time.Time
 	petBoostType string
 )
@@ -158,33 +158,6 @@ func StartPetLifeDaemon(store *config.Store) {
 				petSickTicks = saved.SickTicks
 				petInited = true
 				refreshPetMoodLocked()
-			} else {
-				// Fresh installation: hatch the first random Gen-1 Tamagotchi immediately so UI and panel match!
-				sp := rollRandomSpecies()
-				rar, variant := rollPetRarity(sp)
-				petState = PetStatus{
-					Species:    sp,
-					Rarity:     rar,
-					Variant:    variant,
-					Stage:      "Bébé",
-					Happiness:  75,
-					Hunger:     75,
-					Alive:      true,
-					Age:        0,
-					Generation: 1,
-					Mood:       "happy",
-				}
-				petSickTicks = 0
-				petInited = true
-				refreshPetMoodLocked()
-				savePetLocked()
-				_ = store.UnlockTamadex(config.TamadexEntry{
-					Key:     petState.Species + ":" + petState.Rarity,
-					Species: petState.Species,
-					Rarity:  petState.Rarity,
-					Variant: petState.Variant,
-					FoundAt: time.Now().Format("02/01 15:04"),
-				})
 			}
 		}
 		petMu.Unlock()
@@ -351,10 +324,13 @@ func rollPetRarity(species string) (string, string) {
 	}
 }
 
-// GetPetState returns the current live state of the single active LED Tamagotchi.
+// GetPetState returns the current live state of the single active LED Tamagotchi (empty if none hatched yet).
 func GetPetState() PetStatus {
 	petMu.Lock()
 	defer petMu.Unlock()
+	if !petInited {
+		return PetStatus{}
+	}
 	refreshPetMoodLocked()
 	return petState
 }

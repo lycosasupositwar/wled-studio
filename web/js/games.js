@@ -201,7 +201,7 @@ export class ArcadeManager {
 
     // Keyboard controls when Arcade subpanel is active inside Afficher
     window.addEventListener('keydown', (e) => {
-      const view = document.getElementById('view-display');
+      const view = document.getElementById('view-tools');
       const playPanel = document.querySelector('[data-subpanel="disp-play"]');
       if (!view?.classList.contains('active') || !playPanel?.classList.contains('active')) return;
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;

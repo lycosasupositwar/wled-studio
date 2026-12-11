@@ -1,0 +1,328 @@
+/* ==========================================================================
+   WLED Studio — Design System Tokens & Accessibility Foundations (Phase 1)
+   Based on UI_UX_REDESIGN_AUDIT.md (Sections 5, 6, 8, 9, 10)
+   Light Theme by default + Pro Dark Theme + 6 Accents + Comfortable/Compact
+   ========================================================================== */
+
+:root {
+  /* Typography */
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Spacing scale (4px / 8px base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  /* Motion */
+  --ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 140ms;
+  --dur-med: 200ms;
+
+  /* Density defaults (Comfortable) */
+  --card-pad: 20px;
+  --section-gap: 18px;
+  --control-h: 38px;
+  --sidebar-w: 248px;
+  --sidebar-w-collapsed: 72px;
+
+  /* Semantic Status Colors */
+  --color-primary: #7c6cff;
+  --color-primary-2: #06b6d4;
+  --color-success: #16a34a;
+  --color-warning: #d97706;
+  --color-danger: #dc2626;
+
+  /* Light Theme Surface Tokens (Default) */
+  --color-bg: #f1f5f9;
+  --color-surface: #ffffff;
+  --color-surface-raised: #f8fafc;
+  --color-border: rgba(15, 23, 42, 0.12);
+  --color-border-strong: rgba(15, 23, 42, 0.24);
+  --color-text: #0f172a;
+  --color-muted: #475569;
+  --color-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+
+  /* Legacy alias bridge so existing style.css rules inherit tokens seamlessly */
+  --bg: var(--color-bg);
+  --bg-soft: var(--color-surface-raised);
+  --bg-card: var(--color-surface);
+  --bg-panel: var(--color-surface);
+  --panel: var(--color-surface);
+  --panel-solid: var(--color-surface);
+  --border: var(--color-border);
+  --border-strong: var(--color-border-strong);
+  --text: var(--color-text);
+  --muted: var(--color-muted);
+  --accent: var(--color-primary);
+  --accent-2: var(--color-primary-2);
+  --ok: var(--color-success);
+  --warn: var(--color-warning);
+  --danger: var(--color-danger);
+  --shadow: var(--color-shadow);
+  --mono: var(--font-mono);
+}
+
+/* Pro Dark Theme (Section 5 palette) */
+html[data-theme="dark"] {
+  --color-bg: #0b0d12;
+  --color-surface: #121722;
+  --color-surface-raised: #192130;
+  --color-border: #293244;
+  --color-border-strong: #3b4760;
+  --color-text: #f3f5f8;
+  --color-muted: #9aa5b5;
+  --color-success: #35c98a;
+  --color-warning: #f4b860;
+  --color-danger: #f06b75;
+  --color-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+/* Expert Compact Density Mode */
+html[data-density="compact"] {
+  --card-pad: 12px;
+  --section-gap: 10px;
+  --control-h: 32px;
+}
+
+/* Accent Color Tokens */
+html[data-accent="violet"]  { --color-primary: #7c6cff; --color-primary-2: #06b6d4; }
+html[data-accent="blue"]    { --color-primary: #3b82f6; --color-primary-2: #38bdf8; }
+html[data-accent="emerald"] { --color-primary: #10b981; --color-primary-2: #34d399; }
+html[data-accent="rose"]    { --color-primary: #f43f5e; --color-primary-2: #fb7185; }
+html[data-accent="amber"]   { --color-primary: #f59e0b; --color-primary-2: #fbbf24; }
+html[data-accent="cyan"]    { --color-primary: #06b6d4; --color-primary-2: #22d3ee; }
+
+/* ---- WCAG 2.2 AA Focus & Accessibility ---- */
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---- Page Header (Consistent title + description + primary action per workspace) ---- */
+.page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.page-header h1 {
+  margin: 0;
+  font-size: clamp(22px, 2.2vw, 28px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.page-header p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--color-muted);
+}
+
+/* ---- Collapsible Desktop Sidebar ---- */
+.app-shell.sidebar-collapsed {
+  grid-template-columns: var(--sidebar-w-collapsed) minmax(0, 1fr);
+}
+.app-shell.sidebar-collapsed .brand-text,
+.app-shell.sidebar-collapsed .nav-item span,
+.app-shell.sidebar-collapsed .nav-group-label,
+.app-shell.sidebar-collapsed .sidebar-footer .label-sm,
+.app-shell.sidebar-collapsed .sidebar-footer .slider,
+.app-shell.sidebar-collapsed #btn-install-pwa {
+  display: none;
+}
+.app-shell.sidebar-collapsed .nav-item {
+  justify-content: center;
+  padding: 10px;
+}
+.app-shell.sidebar-collapsed .brand {
+  justify-content: center;
+}
+.nav-group-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-muted);
+  padding: 12px 12px 4px;
+  opacity: 0.8;
+}
+
+/* ---- Mobile "Plus" Drawer Sheet ---- */
+.mobile-drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.mobile-drawer.hidden { display: none; }
+.mobile-drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.55);
+  backdrop-filter: blur(4px);
+}
+.mobile-drawer-sheet {
+  position: relative;
+  z-index: 1;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-top-left-radius: 20px;
+  border-top-right-radius: 20px;
+  border-top: 1px solid var(--color-border);
+  padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.22);
+}
+.mobile-drawer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.mobile-drawer-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 12px;
+  min-height: 48px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  text-align: left;
+}
+.mobile-drawer-btn.active {
+  border-color: var(--color-primary);
+  background: rgba(124, 108, 255, 0.14);
+  color: var(--color-primary);
+}
+
+/* ---- Overview Quick Shortcuts Grid ---- */
+.quick-links-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--space-3);
+}
+.quick-link-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color var(--dur-fast) var(--ease-ui), transform var(--dur-fast) var(--ease-ui);
+}
+.quick-link-card:hover {
+  border-color: var(--color-primary);
+  transform: translateY(-1px);
+}
+.quick-link-card strong { font-size: 14px; }
+.quick-link-card span { font-size: 12px; color: var(--color-muted); }
+
+/* ---- Connection State Pill (Explicit Connected / Reconnecting / Offline) ---- */
+.conn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-raised);
+  color: var(--color-muted);
+}
+.conn-pill .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-muted);
+}
+.conn-pill.connected { color: var(--color-success); border-color: rgba(53, 201, 138, 0.4); }
+.conn-pill.connected .dot { background: var(--color-success); }
+.conn-pill.offline { color: var(--color-danger); border-color: rgba(240, 107, 117, 0.4); }
+.conn-pill.offline .dot { background: var(--color-danger); }
+
+/* ---- TopBar Persistent Brightness Control ---- */
+.topbar-bri {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-raised);
+}
+.topbar-bri input[type="range"] {
+  width: 84px;
+  margin: 0;
+}
+@media (max-width: 900px) {
+  .topbar-bri { display: none; }
+}
+
+/* ---- Effect Gallery Filter Bar ---- */
+.fx-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.fx-filter-bar input[type="search"] {
+  flex: 1 1 200px;
+  min-width: 160px;
+}
+
+/* ---- ConfirmDialog Modal ---- */
+.confirm-modal-card {
+  max-width: 420px;
+  width: calc(100vw - 32px);
+}
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}

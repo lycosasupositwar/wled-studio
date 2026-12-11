@@ -11,41 +11,60 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>WLED Studio</title>
-  <link rel="stylesheet" href="css/style.css?v=52" />
-  <link rel="stylesheet" href="css/themes.css?v=52" />
+  <link rel="stylesheet" href="css/tokens.css?v=53" />
+  <link rel="stylesheet" href="css/style.css?v=53" />
+  <link rel="stylesheet" href="css/themes.css?v=53" />
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- Desktop Sidebar Navigation (5 action-oriented sections, identical on mobile) -->
+    <!-- Collapsible Desktop Sidebar Navigation (8 Workspaces — Section 3 of UI_UX_REDESIGN_AUDIT.md) -->
     <aside class="sidebar">
-      <div class="brand">
-        <img src="icons/icon.svg" alt="WLED Studio" class="brand-logo" />
-        <div>
-          <div class="brand-name">WLED Studio</div>
-          <div class="brand-sub">Contrôleur LED</div>
+      <div class="brand" style="justify-content:space-between;">
+        <div class="row-gap">
+          <img src="icons/icon.svg" alt="WLED Studio" class="brand-logo" />
+          <div class="brand-text">
+            <div class="brand-name">WLED Studio</div>
+            <div class="brand-sub">Contrôleur LED</div>
+          </div>
         </div>
+        <button type="button" id="btn-sidebar-collapse" class="icon-btn" aria-label="Réduire le menu latéral" aria-expanded="true" title="Réduire / Étendre la barre latérale">☰</button>
       </div>
 
       <nav class="nav-list" aria-label="Navigation principale">
-        <button class="nav-item active" data-view="display">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-          <span data-i18n="nav.display">Afficher</span>
+        <div class="nav-group-label">Pilotage</div>
+        <button class="nav-item active" data-view="overview" title="Vue d'ensemble">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg>
+          <span>Vue d'ensemble</span>
         </button>
-        <button class="nav-item" data-view="create">
+        <button class="nav-item" data-view="effects" title="Effets &amp; scènes">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z"/></svg>
+          <span>Effets &amp; scènes</span>
+        </button>
+        <button class="nav-item" data-view="studio" title="Studio créatif">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
-          <span data-i18n="nav.create">Créer</span>
+          <span>Studio créatif</span>
         </button>
-        <button class="nav-item" data-view="automate">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
-          <span data-i18n="nav.automate">Automatiser</span>
+        <button class="nav-item" data-view="media" title="Audio &amp; vidéo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="14" rx="2"/><polygon points="10 8 16 11 10 14 10 8"/></svg>
+          <span>Audio &amp; vidéo</span>
         </button>
-        <button class="nav-item" data-view="devices">
+        <button class="nav-item" data-view="tools" title="Outils &amp; divertissement">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span>Outils &amp; jeux</span>
+        </button>
+
+        <div class="nav-group-label">Système</div>
+        <button class="nav-item" data-view="automate" title="Automatisations">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          <span>Automatisations</span>
+        </button>
+        <button class="nav-item" data-view="devices" title="Panneaux &amp; réseau">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-          <span data-i18n="nav.devices">Panneaux</span>
+          <span>Panneaux &amp; réseau</span>
         </button>
-        <button class="nav-item" data-view="settings">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
-          <span data-i18n="nav.settings">Réglages</span>
+        <button class="nav-item" data-view="settings" title="Paramètres">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>
+          <span>Paramètres</span>
         </button>
       </nav>
 
@@ -67,18 +86,27 @@
       <header class="topbar">
         <div class="topbar-left">
           <img src="icons/icon.svg" alt="" class="mobile-logo" />
+          <div class="conn-pill" id="conn-status-pill" title="État de connexion au serveur WLED Studio">
+            <span class="dot"></span>
+            <span id="conn-status-label">Connexion…</span>
+          </div>
           <div class="status-pill" id="stream-status-pill">
             <span class="dot" id="status-dot"></span>
             <span id="status-label">En veille</span>
           </div>
           <div class="telemetry-chips">
-            <span class="chip"><strong id="stat-fps">0</strong> FPS</span>
-            <span class="chip hide-sm"><strong id="stat-kbps">0</strong> kbps</span>
+            <span class="chip"><strong id="stat-fps">--</strong> FPS</span>
+            <span class="chip hide-sm"><strong id="stat-kbps">--</strong> kbps</span>
             <span class="chip hide-xs"><strong id="stat-devs">0</strong> WLED</span>
-            <span class="chip hide-sm" id="stat-size">32×32</span>
+            <span class="chip hide-sm" id="stat-size">--</span>
           </div>
         </div>
         <div class="topbar-actions">
+          <div class="topbar-bri" title="Luminosité globale">
+            <span class="label-sm">☀</span>
+            <input type="range" id="topbar-brightness" min="0" max="100" value="100" aria-label="Luminosité globale barre supérieure" />
+            <span id="topbar-bri-val" class="mono-sm">100%</span>
+          </div>
           <button id="btn-voice-cmd" class="btn btn-soft btn-sm" aria-label="Commande vocale" title="Dicter une commande vocale">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg>
             <span class="hide-xs">Voix</span>
@@ -109,8 +137,18 @@
           <button id="btn-onboarding-add" class="btn btn-primary">+ Ajouter mon premier panneau</button>
         </div>
 
-        <!-- ================= VIEW 1: AFFICHER (GALERIE UNIFIÉE) ================= -->
-        <section id="view-display" class="view active">
+        <!-- ================= VIEW 1: VUE D'ENSEMBLE ================= -->
+        <section id="view-overview" class="view active">
+          <div class="page-header">
+            <div>
+              <h1>Vue d'ensemble</h1>
+              <p>Aperçu temps réel, commandes rapides et accès directs vers vos espaces de travail.</p>
+            </div>
+            <div class="row-gap">
+              <button type="button" class="btn btn-soft btn-sm" data-goto-view="effects">Explorer les effets</button>
+              <button type="button" class="btn btn-primary btn-sm" data-goto-view="studio">Ouvrir le Studio</button>
+            </div>
+          </div>
           <!-- Live Preview + Quick Favorites Row -->
           <div class="display-hero">
             <div class="card stage-card">
@@ -175,17 +213,53 @@
             </div>
           </div>
 
-          <!-- Content Category Filter Bar -->
-          <div class="subtabs-bar mt-16" data-subtabs="display">
-            <button type="button" class="subtab-btn active" data-subtab="disp-fx">Effets</button>
-            <button type="button" class="subtab-btn" data-subtab="disp-music">Musique</button>
-            <button type="button" class="subtab-btn" data-subtab="disp-info" data-matrix-only="true">Infos &amp; Temps</button>
-            <button type="button" class="subtab-btn" data-subtab="disp-play">Jeux &amp; Détente</button>
-            <button type="button" class="subtab-btn" data-subtab="disp-device">Depuis l'appareil</button>
+          <!-- Quick Workspace Shortcuts -->
+          <div class="card mt-16">
+            <div class="card-header compact">
+              <div>
+                <h3>Accès directs aux espaces</h3>
+                <p class="muted-sm">Choisissez votre tâche — chaque espace regroupe ses propres outils.</p>
+              </div>
+            </div>
+            <div class="quick-links-grid">
+              <button type="button" class="quick-link-card" data-goto-view="effects">
+                <strong>Effets &amp; scènes</strong>
+                <span>Galerie d'effets, Auto-VJ, Zen &amp; 360°</span>
+              </button>
+              <button type="button" class="quick-link-card" data-goto-view="studio">
+                <strong>Studio créatif</strong>
+                <span>Pixel Art, Storyboard &amp; Texte</span>
+              </button>
+              <button type="button" class="quick-link-card" data-goto-view="media">
+                <strong>Audio &amp; vidéo</strong>
+                <span>Micro, Écran, Vidéo, Caméra &amp; Ambilight</span>
+              </button>
+              <button type="button" class="quick-link-card" data-goto-view="tools">
+                <strong>Outils &amp; jeux</strong>
+                <span>Horloge, Météo, Arcade 2J &amp; Tamagotchi</span>
+              </button>
+              <button type="button" class="quick-link-card" data-goto-view="automate">
+                <strong>Automatisations</strong>
+                <span>Scènes, Playlists 24/7, Horaires &amp; Alertes</span>
+              </button>
+              <button type="button" class="quick-link-card" data-goto-view="devices">
+                <strong>Panneaux &amp; réseau</strong>
+                <span>Contrôleurs, Calibration, MQTT &amp; Sauvegarde</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= VIEW 2: EFFETS & SCÈNES ================= -->
+        <section id="view-effects" class="view">
+          <div class="page-header">
+            <div>
+              <h1>Effets &amp; scènes</h1>
+              <p>Lancez un effet autonome sur le serveur, un mode Zen ou un effet spatial 360°.</p>
+            </div>
           </div>
 
-          <!-- SUBTAB 1: EFFETS -->
-          <div class="subpanel active" data-subpanel="disp-fx">
+          <div>
             <div class="card">
               <div class="card-header">
                 <div>
@@ -205,6 +279,10 @@
                   </select>
                   <button id="btn-stop-server-fx" class="btn btn-soft btn-sm">Éteindre</button>
                 </div>
+              </div>
+
+              <div class="fx-filter-bar">
+                <input type="search" id="fx-search-input" placeholder="Rechercher un effet (ex : plasma, aurores, vortex, neige…)" aria-label="Rechercher un effet" />
               </div>
 
               <div class="fx-grid" id="server-fx-grid">
@@ -256,9 +334,24 @@
               </div>
             </div>
           </div>
+        </section>
 
-          <!-- SUBTAB 2: MUSIQUE -->
-          <div class="subpanel" data-subpanel="disp-music">
+        <!-- ================= VIEW 4: AUDIO & VIDÉO ================= -->
+        <section id="view-media" class="view">
+          <div class="page-header">
+            <div>
+              <h1>Audio &amp; vidéo</h1>
+              <p>Visualiseur audio (micro serveur ou local), partage d'écran, vidéo, caméra et Ambilight.</p>
+            </div>
+          </div>
+
+          <div class="subtabs-bar" data-subtabs="media">
+            <button type="button" class="subtab-btn active" data-subtab="disp-music">Visualiseur Audio</button>
+            <button type="button" class="subtab-btn" data-subtab="disp-device">Écran, Vidéo, Caméra &amp; Ambilight</button>
+          </div>
+
+          <!-- SUBTAB MEDIA 1: MUSIQUE -->
+          <div class="subpanel active" data-subpanel="disp-music">
             <div class="card">
               <div class="card-header">
                 <div>
@@ -291,8 +384,123 @@
             </div>
           </div>
 
-          <!-- SUBTAB 3: INFOS & TEMPS -->
-          <div class="subpanel" data-subpanel="disp-info">
+          <!-- SUBTAB MEDIA 2: DEPUIS L'APPAREIL -->
+          <div class="subpanel" data-subpanel="disp-device">
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <div class="row-gap"><h3>Diffuser depuis cet appareil</h3><span class="mode-badge live">Cet appareil</span></div>
+                  <p class="muted-sm">Partage d'écran, vidéo locale, image/GIF ou caméra en direct (permissions navigateur demandées au lancement).</p>
+                </div>
+              </div>
+              <div class="source-grid" style="grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));">
+                <button class="source-card" data-source="screen">
+                  <div class="source-title">Écran / Fenêtre</div>
+                  <div class="source-desc">Partage bureau en direct</div>
+                </button>
+                <button class="source-card" data-source="media" id="media-dropzone">
+                  <div class="source-title">Vidéo / Image / GIF</div>
+                  <div class="source-desc">Cliquer ou déposer un fichier ici</div>
+                </button>
+                <button class="source-card" data-source="camera">
+                  <div class="source-title">Caméra</div>
+                  <div class="source-desc">Webcam ou smartphone</div>
+                </button>
+              </div>
+              <input type="file" id="media-file-input" accept="video/*,image/*" class="hidden" />
+
+              <!-- Media Transport (only visible when video active) -->
+              <div id="media-controls" class="media-bar mt-12 hidden">
+                <button id="btn-media-play" class="btn btn-soft btn-sm">Lecture / Pause</button>
+                <input type="range" id="media-seek" min="0" max="100" value="0" class="slider" />
+                <span id="media-time" class="mono-sm">0:00</span>
+                <label class="toggle-inline"><input type="checkbox" id="media-loop" checked /><span>Boucle</span></label>
+              </div>
+
+              <!-- Camera switcher (only visible when camera active) -->
+              <div id="camera-controls" class="mt-12 hidden">
+                <button id="btn-flip-camera" class="btn btn-soft btn-sm">Changer de caméra (Avant / Arrière)</button>
+              </div>
+            </div>
+
+            <!-- Image Tuning & Ambilight (only shown when a device source is active!) -->
+            <div id="device-tuning-card" class="card mt-16 hidden">
+              <div class="card-header compact">
+                <h3>Réglages d'image &amp; Ambilight</h3>
+                <button id="btn-reset-tuning" class="btn btn-ghost btn-sm">Réinitialiser</button>
+              </div>
+              <div class="tuning-list">
+                <div class="row-between">
+                  <span>Cadrage (Adapter / Remplir / Étirer)</span>
+                  <div class="segmented" id="fit-mode-group">
+                    <button class="seg-btn active" data-fit="cover">Remplir</button>
+                    <button class="seg-btn" data-fit="contain">Adapter</button>
+                    <button class="seg-btn" data-fit="stretch">Étirer</button>
+                  </div>
+                </div>
+                <div class="grid-2">
+                  <div class="slider-row">
+                    <div class="row-between"><span>Luminosité source</span><span id="val-bright" class="mono-sm">100%</span></div>
+                    <input type="range" id="tune-brightness" min="20" max="200" value="100" class="slider" />
+                  </div>
+                  <div class="slider-row">
+                    <div class="row-between"><span>Contraste</span><span id="val-contrast" class="mono-sm">100%</span></div>
+                    <input type="range" id="tune-contrast" min="20" max="250" value="100" class="slider" />
+                  </div>
+                  <div class="slider-row">
+                    <div class="row-between"><span>Saturation</span><span id="val-sat" class="mono-sm">110%</span></div>
+                    <input type="range" id="tune-saturation" min="0" max="250" value="110" class="slider" />
+                  </div>
+                  <div class="slider-row">
+                    <div class="row-between"><span>Zoom / Crop</span><span id="val-zoom" class="mono-sm">100%</span></div>
+                    <input type="range" id="tune-zoom" min="100" max="300" value="100" class="slider" />
+                  </div>
+                </div>
+                <div class="grid-2">
+                  <div class="slider-row">
+                    <div class="row-between"><span>Mode Ambilight</span></div>
+                    <div class="segmented" id="ambilight-mode-group">
+                      <button class="seg-btn active" data-ambi="off">Normal</button>
+                      <button class="seg-btn" data-ambi="ambient">Ambiance</button>
+                      <button class="seg-btn" data-ambi="edges">Bords TV</button>
+                    </div>
+                  </div>
+                  <div class="slider-row">
+                    <div class="row-between"><span>Lissage Ambilight</span><span id="val-smooth" class="mono-sm">0%</span></div>
+                    <input type="range" id="tune-smoothing" min="0" max="90" value="0" class="slider" />
+                  </div>
+                </div>
+                <div class="slider-row">
+                  <div class="row-between"><span>Filtre artistique</span></div>
+                  <select id="tune-art-filter" class="select-sm" style="width:100%;">
+                    <option value="none">Normal (Couleurs réelles)</option>
+                    <option value="gameboy">GameBoy (4 nuances)</option>
+                    <option value="thermal">Caméra Thermique (FLIR)</option>
+                    <option value="cyberpunk">Néon Cyberpunk</option>
+                    <option value="dither">Tramage Rétro (N&amp;B)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= VIEW 5: OUTILS & DIVERTISSEMENT ================= -->
+        <section id="view-tools" class="view">
+          <div class="page-header">
+            <div>
+              <h1>Outils &amp; divertissement</h1>
+              <p>Horloges, météo, capteurs, mini-jeux Arcade (avec manettes smartphone) et détente.</p>
+            </div>
+          </div>
+
+          <div class="subtabs-bar" data-subtabs="tools">
+            <button type="button" class="subtab-btn active" data-subtab="disp-info" data-matrix-only="true">Infos &amp; Utilitaires</button>
+            <button type="button" class="subtab-btn" data-subtab="disp-play">Jeux &amp; Détente</button>
+          </div>
+
+          <!-- SUBTAB TOOLS 1: INFOS & TEMPS -->
+          <div class="subpanel active" data-subpanel="disp-info">
             <div class="grid-2">
               <div class="card">
                 <div class="card-header compact">
@@ -612,110 +820,16 @@
               </div>
             </div>
           </div>
-
-          <!-- SUBTAB 5: DEPUIS L'APPAREIL -->
-          <div class="subpanel" data-subpanel="disp-device">
-            <div class="card">
-              <div class="card-header compact">
-                <div>
-                  <div class="row-gap"><h3>Diffuser depuis cet appareil</h3><span class="mode-badge live">Cet appareil</span></div>
-                  <p class="muted-sm">Partage d'écran, vidéo locale, image/GIF ou caméra en direct.</p>
-                </div>
-              </div>
-              <div class="source-grid" style="grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));">
-                <button class="source-card" data-source="screen">
-                  <div class="source-title">Écran / Fenêtre</div>
-                  <div class="source-desc">Partage bureau en direct</div>
-                </button>
-                <button class="source-card" data-source="media" id="media-dropzone">
-                  <div class="source-title">Vidéo / Image / GIF</div>
-                  <div class="source-desc">Cliquer ou déposer un fichier ici</div>
-                </button>
-                <button class="source-card" data-source="camera">
-                  <div class="source-title">Caméra</div>
-                  <div class="source-desc">Webcam ou smartphone</div>
-                </button>
-              </div>
-              <input type="file" id="media-file-input" accept="video/*,image/*" class="hidden" />
-
-              <!-- Media Transport (only visible when video active) -->
-              <div id="media-controls" class="media-bar mt-12 hidden">
-                <button id="btn-media-play" class="btn btn-soft btn-sm">Lecture / Pause</button>
-                <input type="range" id="media-seek" min="0" max="100" value="0" class="slider" />
-                <span id="media-time" class="mono-sm">0:00</span>
-                <label class="toggle-inline"><input type="checkbox" id="media-loop" checked /><span>Boucle</span></label>
-              </div>
-
-              <!-- Camera switcher (only visible when camera active) -->
-              <div id="camera-controls" class="mt-12 hidden">
-                <button id="btn-flip-camera" class="btn btn-soft btn-sm">Changer de caméra (Avant / Arrière)</button>
-              </div>
-            </div>
-
-            <!-- Image Tuning & Ambilight (only shown when a device source is active!) -->
-            <div id="device-tuning-card" class="card mt-16 hidden">
-              <div class="card-header compact">
-                <h3>Réglages d'image &amp; Ambilight</h3>
-                <button id="btn-reset-tuning" class="btn btn-ghost btn-sm">Réinitialiser</button>
-              </div>
-              <div class="tuning-list">
-                <div class="row-between">
-                  <span>Cadrage</span>
-                  <div class="segmented" id="fit-mode-group">
-                    <button class="seg-btn active" data-fit="cover">Remplir</button>
-                    <button class="seg-btn" data-fit="contain">Adapter</button>
-                    <button class="seg-btn" data-fit="stretch">Étirer</button>
-                  </div>
-                </div>
-                <div class="grid-2">
-                  <div class="slider-row">
-                    <div class="row-between"><span>Luminosité source</span><span id="val-bright" class="mono-sm">100%</span></div>
-                    <input type="range" id="tune-brightness" min="20" max="200" value="100" class="slider" />
-                  </div>
-                  <div class="slider-row">
-                    <div class="row-between"><span>Contraste</span><span id="val-contrast" class="mono-sm">100%</span></div>
-                    <input type="range" id="tune-contrast" min="20" max="250" value="100" class="slider" />
-                  </div>
-                  <div class="slider-row">
-                    <div class="row-between"><span>Saturation</span><span id="val-sat" class="mono-sm">110%</span></div>
-                    <input type="range" id="tune-saturation" min="0" max="250" value="110" class="slider" />
-                  </div>
-                  <div class="slider-row">
-                    <div class="row-between"><span>Zoom / Crop</span><span id="val-zoom" class="mono-sm">100%</span></div>
-                    <input type="range" id="tune-zoom" min="100" max="300" value="100" class="slider" />
-                  </div>
-                </div>
-                <div class="grid-2">
-                  <div class="slider-row">
-                    <div class="row-between"><span>Mode Ambilight</span></div>
-                    <div class="segmented" id="ambilight-mode-group">
-                      <button class="seg-btn active" data-ambi="off">Normal</button>
-                      <button class="seg-btn" data-ambi="ambient">Ambiance</button>
-                      <button class="seg-btn" data-ambi="edges">Bords TV</button>
-                    </div>
-                  </div>
-                  <div class="slider-row">
-                    <div class="row-between"><span>Lissage Ambilight</span><span id="val-smooth" class="mono-sm">0%</span></div>
-                    <input type="range" id="tune-smoothing" min="0" max="90" value="0" class="slider" />
-                  </div>
-                </div>
-                <div class="slider-row">
-                  <div class="row-between"><span>Filtre artistique</span></div>
-                  <select id="tune-art-filter" class="select-sm" style="width:100%;">
-                    <option value="none">Normal (Couleurs réelles)</option>
-                    <option value="gameboy">GameBoy (4 nuances)</option>
-                    <option value="thermal">Caméra Thermique (FLIR)</option>
-                    <option value="cyberpunk">Néon Cyberpunk</option>
-                    <option value="dither">Tramage Rétro (N&amp;B)</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-          </div>
         </section>
 
-        <!-- ================= VIEW 2: CRÉER ================= -->
-        <section id="view-create" class="view">
+        <!-- ================= VIEW 3: STUDIO CRÉATIF ================= -->
+        <section id="view-studio" class="view">
+          <div class="page-header">
+            <div>
+              <h1>Studio créatif</h1>
+              <p>Dessinez image par image, importez des GIF/images, créez un storyboard ou du texte défilant.</p>
+            </div>
+          </div>
           <div id="create-type-banner" class="type-context-banner hidden">
             <span id="create-type-banner-text" class="muted-sm"></span>
             <button type="button" id="btn-create-to-matrix" class="btn btn-soft btn-sm">🟦 Configurer en panneau 2D</button>
@@ -1056,12 +1170,18 @@
           </div>
         </section>
 
-        <!-- ================= VIEW 3: AUTOMATISER ================= -->
+        <!-- ================= VIEW 6: AUTOMATISATIONS ================= -->
         <section id="view-automate" class="view">
+          <div class="page-header">
+            <div>
+              <h1>Automatisations</h1>
+              <p>Scènes multi-panneaux, playlists autonomes 24/7, horaires, sommeil, alertes et journal.</p>
+            </div>
+          </div>
           <div class="subtabs-bar" data-subtabs="automate">
             <button type="button" class="subtab-btn active" data-subtab="auto-plan">Scènes &amp; Planning</button>
             <button type="button" class="subtab-btn" data-subtab="auto-sleep">Luminosité &amp; Sommeil</button>
-            <button type="button" class="subtab-btn" data-subtab="auto-alerts">Alertes</button>
+            <button type="button" class="subtab-btn" data-subtab="auto-alerts">Alertes &amp; Journal</button>
           </div>
 
           <!-- Scenes, Playlist, Scheduler -->
@@ -1226,11 +1346,29 @@
                 <div id="uptime-list" class="pl-list"></div>
               </div>
             </div>
+
+            <!-- Live Event Log (moved into Automatisations -> Alertes & Journal) -->
+            <div class="card mt-16">
+              <div class="card-header compact">
+                <div>
+                  <h3>Journal d'événements</h3>
+                  <p class="muted-sm">Historique temps réel (MQTT, alertes Uptime, Auto-VJ, notifications, Tamagotchi).</p>
+                </div>
+                <button id="btn-refresh-events" class="btn btn-soft btn-sm">Actualiser</button>
+              </div>
+              <div id="events-log-list" class="pl-list" style="max-height:220px;overflow-y:auto;"></div>
+            </div>
           </div>
         </section>
 
-        <!-- ================= VIEW 4: PANNEAUX ================= -->
+        <!-- ================= VIEW 7: PANNEAUX & RÉSEAU ================= -->
         <section id="view-devices" class="view">
+          <div class="page-header">
+            <div>
+              <h1>Panneaux &amp; réseau</h1>
+              <p>Contrôleurs WLED, types d'installation, mosaïque 2D, calibration, MQTT, Home Assistant et sauvegarde.</p>
+            </div>
+          </div>
           <div class="card">
             <div class="card-header">
               <div>
@@ -1292,71 +1430,7 @@
             </div>
             <div id="rooms-list" class="pl-list"></div>
           </div>
-        </section>
-
-        <!-- ================= VIEW 5: RÉGLAGES ================= -->
-        <section id="view-settings" class="view">
-          <div class="grid-2">
-            <!-- Appearance & Language (single place!) -->
-            <div class="card">
-              <div class="card-header compact">
-                <div>
-                  <h2>Apparence &amp; Langue</h2>
-                  <p class="muted-sm">Thème, couleur d'accent, rendu LED et langue de l'interface.</p>
-                </div>
-                <select class="select-sm lang-select" aria-label="Langue">
-                  <option value="fr">Français</option>
-                  <option value="en">English</option>
-                  <option value="de">Deutsch</option>
-                  <option value="es">Español</option>
-                </select>
-              </div>
-
-              <div class="form-stack">
-                <div>
-                  <div class="label-sm mb-8">Thème</div>
-                  <div class="segmented" style="grid-template-columns:1fr 1fr;">
-                    <button type="button" class="seg-btn active" data-pick-theme="dark">Sombre</button>
-                    <button type="button" class="seg-btn" data-pick-theme="light">Clair</button>
-                  </div>
-                </div>
-                <div>
-                  <div class="label-sm mb-8">Couleur d'accent</div>
-                  <div class="accent-row">
-                    <button type="button" class="accent-dot active" data-pick-accent="violet" style="--dot:#8b5cf6" aria-label="Violet"></button>
-                    <button type="button" class="accent-dot" data-pick-accent="blue" style="--dot:#3b82f6" aria-label="Bleu"></button>
-                    <button type="button" class="accent-dot" data-pick-accent="emerald" style="--dot:#10b981" aria-label="Émeraude"></button>
-                    <button type="button" class="accent-dot" data-pick-accent="rose" style="--dot:#f43f5e" aria-label="Rose"></button>
-                    <button type="button" class="accent-dot" data-pick-accent="amber" style="--dot:#f59e0b" aria-label="Ambre"></button>
-                    <button type="button" class="accent-dot" data-pick-accent="cyan" style="--dot:#06b6d4" aria-label="Cyan"></button>
-                  </div>
-                </div>
-                <div>
-                  <div class="label-sm mb-8">Style aperçu LED</div>
-                  <div class="segmented">
-                    <button type="button" class="seg-btn active" data-pick-led="dots">Diodes</button>
-                    <button type="button" class="seg-btn" data-pick-led="glow">Halo</button>
-                    <button type="button" class="seg-btn" data-pick-led="pixel">Pixels</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Mobile PWA, QR, /draw & /remote -->
-            <div class="card center-card">
-              <h2>Mobile, QR &amp; Accès rapides</h2>
-              <p class="muted-sm">Scannez avec votre smartphone sur le même Wi-Fi pour ouvrir WLED Studio, le dessin collaboratif ou la télécommande murale.</p>
-              <div id="qr-container" class="qr-box"></div>
-              <div id="lan-urls" class="lan-urls"></div>
-              <div class="row-gap mt-12" style="flex-wrap:wrap;justify-content:center;">
-                <a href="remote" target="_blank" class="btn btn-primary btn-sm">Télécommande murale (/remote)</a>
-                <a href="draw" target="_blank" class="btn btn-soft btn-sm">Tableau blanc (/draw)</a>
-                <button id="btn-copy-draw" class="btn btn-soft btn-sm">Copier lien /draw</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Backup & Kiosk PIN -->
+          <!-- Backup & Kiosk PIN (in Panneaux & réseau) -->
           <div class="grid-2 mt-16">
             <div class="card">
               <div class="card-header compact">
@@ -1402,7 +1476,7 @@
                 <label class="field"><span>Broker (IP:Port)</span><input type="text" id="mqtt-broker" placeholder="192.168.1.10:1883" /></label>
                 <label class="field"><span>Préfixe Topic</span><input type="text" id="mqtt-prefix" value="wled-studio" /></label>
                 <label class="field"><span>Utilisateur</span><input type="text" id="mqtt-user" /></label>
-                <label class="field"><span>Mot de passe</span><input type="password" id="mqtt-pass" placeholder="••••••" /></label>
+                <label class="field"><span>Mot de passe (jamais réaffiché)</span><input type="password" id="mqtt-pass" autocomplete="new-password" placeholder="••••••" /></label>
               </div>
               <div class="row-between mt-12">
                 <span class="muted-sm">Ex : <code>wled-studio/notify</code></span>
@@ -1421,45 +1495,127 @@
               <pre id="ha-yaml-preview" style="margin:0;padding:10px;border-radius:10px;background:var(--bg-soft);font-size:11px;overflow-x:auto;white-space:pre-wrap;"></pre>
             </div>
           </div>
+        </section>
 
-          <!-- Live Event Log -->
-          <div class="card mt-16">
-            <div class="card-header compact">
-              <div>
-                <h3>Journal d'événements</h3>
-                <p class="muted-sm">Historique temps réel (MQTT, alertes Uptime, Auto-VJ, notifications, Tamagotchi).</p>
-              </div>
-              <button id="btn-refresh-events" class="btn btn-soft btn-sm">Actualiser</button>
+        <!-- ================= VIEW 8: PARAMÈTRES ================= -->
+        <section id="view-settings" class="view">
+          <div class="page-header">
+            <div>
+              <h1>Paramètres</h1>
+              <p>Apparence, densité d'affichage, langue, connexion mobile PWA et accès directs.</p>
             </div>
-            <div id="events-log-list" class="pl-list" style="max-height:200px;overflow-y:auto;"></div>
+          </div>
+          <div class="grid-2">
+            <!-- Appearance, Density & Language -->
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h2>Apparence &amp; Langue</h2>
+                  <p class="muted-sm">Thème, couleur d'accent, rendu LED, densité et langue de l'interface.</p>
+                </div>
+                <select class="select-sm lang-select" aria-label="Langue">
+                  <option value="fr">Français</option>
+                  <option value="en">English</option>
+                  <option value="de">Deutsch</option>
+                  <option value="es">Español</option>
+                </select>
+              </div>
+
+              <div class="form-stack">
+                <div>
+                  <div class="label-sm mb-8">Thème</div>
+                  <div class="segmented" style="grid-template-columns:1fr 1fr;">
+                    <button type="button" class="seg-btn active" data-pick-theme="light">Clair</button>
+                    <button type="button" class="seg-btn" data-pick-theme="dark">Sombre</button>
+                  </div>
+                </div>
+                <div>
+                  <div class="label-sm mb-8">Densité d'affichage</div>
+                  <div class="segmented" style="grid-template-columns:1fr 1fr;">
+                    <button type="button" class="seg-btn active" data-pick-density="comfortable">Confortable</button>
+                    <button type="button" class="seg-btn" data-pick-density="compact">Compact expert</button>
+                  </div>
+                </div>
+                <div>
+                  <div class="label-sm mb-8">Couleur d'accent</div>
+                  <div class="accent-row">
+                    <button type="button" class="accent-dot active" data-pick-accent="violet" style="--dot:#7c6cff" aria-label="Violet"></button>
+                    <button type="button" class="accent-dot" data-pick-accent="blue" style="--dot:#3b82f6" aria-label="Bleu"></button>
+                    <button type="button" class="accent-dot" data-pick-accent="emerald" style="--dot:#10b981" aria-label="Émeraude"></button>
+                    <button type="button" class="accent-dot" data-pick-accent="rose" style="--dot:#f43f5e" aria-label="Rose"></button>
+                    <button type="button" class="accent-dot" data-pick-accent="amber" style="--dot:#f59e0b" aria-label="Ambre"></button>
+                    <button type="button" class="accent-dot" data-pick-accent="cyan" style="--dot:#06b6d4" aria-label="Cyan"></button>
+                  </div>
+                </div>
+                <div>
+                  <div class="label-sm mb-8">Style aperçu LED</div>
+                  <div class="segmented">
+                    <button type="button" class="seg-btn active" data-pick-led="dots">Diodes</button>
+                    <button type="button" class="seg-btn" data-pick-led="glow">Halo</button>
+                    <button type="button" class="seg-btn" data-pick-led="pixel">Pixels</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Mobile PWA, QR, /draw, /remote & /pad -->
+            <div class="card center-card">
+              <h2>Mobile, QR &amp; Accès rapides</h2>
+              <p class="muted-sm">Scannez avec votre smartphone sur le même Wi-Fi pour ouvrir WLED Studio, la télécommande murale, le tableau blanc ou une manette de jeu.</p>
+              <div id="qr-container" class="qr-box"></div>
+              <div id="lan-urls" class="lan-urls"></div>
+              <div class="row-gap mt-12" style="flex-wrap:wrap;justify-content:center;">
+                <a href="remote" target="_blank" class="btn btn-primary btn-sm">Télécommande (/remote)</a>
+                <a href="draw" target="_blank" class="btn btn-soft btn-sm">Tableau blanc (/draw)</a>
+                <a href="pad?p=1" target="_blank" class="btn btn-soft btn-sm">Manette (/pad)</a>
+                <button id="btn-copy-draw" class="btn btn-ghost btn-sm">Copier lien /draw</button>
+              </div>
+            </div>
           </div>
         </section>
       </main>
     </div>
 
-    <!-- Mobile Bottom Navigation Bar (exact same 5 names as desktop sidebar!) -->
+    <!-- Mobile Bottom Navigation Bar (4 frequent workspaces + "Plus" drawer) -->
     <nav class="mobile-nav" aria-label="Navigation mobile">
-      <button class="mnav-item active" data-view="display">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-        <span data-i18n="nav.display">Afficher</span>
+      <button class="mnav-item active" data-view="overview">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg>
+        <span>Accueil</span>
       </button>
-      <button class="mnav-item" data-view="create">
+      <button class="mnav-item" data-view="effects">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z"/></svg>
+        <span>Effets</span>
+      </button>
+      <button class="mnav-item" data-view="studio">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
-        <span data-i18n="nav.create">Créer</span>
+        <span>Studio</span>
       </button>
-      <button class="mnav-item" data-view="automate">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
-        <span data-i18n="nav.automate">Automatiser</span>
+      <button class="mnav-item" data-view="tools">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span>Outils</span>
       </button>
-      <button class="mnav-item" data-view="devices">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-        <span data-i18n="nav.devices">Panneaux</span>
-      </button>
-      <button class="mnav-item" data-view="settings">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
-        <span data-i18n="nav.settings">Réglages</span>
+      <button class="mnav-item" id="btn-mobile-more" type="button" aria-label="Plus d'espaces">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
+        <span>Plus</span>
       </button>
     </nav>
+
+    <!-- Mobile "Plus" Drawer Sheet (Audio & vidéo, Automatisations, Panneaux & réseau, Paramètres) -->
+    <div id="mobile-more-drawer" class="mobile-drawer hidden" role="dialog" aria-modal="true" aria-label="Autres espaces">
+      <div class="mobile-drawer-backdrop"></div>
+      <div class="mobile-drawer-sheet">
+        <div class="row-between">
+          <strong>Autres espaces</strong>
+          <button type="button" id="btn-mobile-drawer-close" class="icon-btn" aria-label="Fermer">✕</button>
+        </div>
+        <div class="mobile-drawer-grid">
+          <button type="button" class="mobile-drawer-btn" data-view="media">🎬 Audio &amp; vidéo</button>
+          <button type="button" class="mobile-drawer-btn" data-view="automate">⏱️ Automatisations</button>
+          <button type="button" class="mobile-drawer-btn" data-view="devices">🔌 Panneaux &amp; réseau</button>
+          <button type="button" class="mobile-drawer-btn" data-view="settings">⚙️ Paramètres</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Device Edit Modal (Clean basic fields + folded Advanced technical settings + single Serpentin field) -->

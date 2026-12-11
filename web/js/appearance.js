@@ -4,9 +4,10 @@
 const STORAGE_KEY = 'wledStudio.appearance.v2';
 
 const DEFAULTS = {
-  theme: 'light',   // light | dark
-  accent: 'violet', // violet | blue | emerald | rose | amber | cyan
-  ledStyle: 'dots', // dots | glow | pixel
+  theme: 'light',       // light | dark
+  accent: 'violet',     // violet | blue | emerald | rose | amber | cyan
+  ledStyle: 'dots',     // dots | glow | pixel
+  density: 'comfortable', // comfortable | compact
 };
 
 export class AppearanceManager {
@@ -36,6 +37,7 @@ export class AppearanceManager {
     html.setAttribute('data-theme', this.state.theme);
     html.setAttribute('data-accent', this.state.accent);
     html.setAttribute('data-led-style', this.state.ledStyle);
+    html.setAttribute('data-density', this.state.density || 'comfortable');
     html.removeAttribute('data-layout');
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) metaTheme.setAttribute('content', this.state.theme === 'light' ? '#f8fafc' : '#0b0f19');
@@ -53,6 +55,9 @@ export class AppearanceManager {
     });
     document.querySelectorAll('[data-pick-led]').forEach((el) => {
       el.classList.toggle('active', el.dataset.pickLed === this.state.ledStyle);
+    });
+    document.querySelectorAll('[data-pick-density]').forEach((el) => {
+      el.classList.toggle('active', el.dataset.pickDensity === (this.state.density || 'comfortable'));
     });
   }
 
@@ -76,6 +81,14 @@ export class AppearanceManager {
     document.querySelectorAll('[data-pick-led]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.state.ledStyle = btn.dataset.pickLed;
+        this._save();
+        this.apply();
+      });
+    });
+
+    document.querySelectorAll('[data-pick-density]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.state.density = btn.dataset.pickDensity === 'compact' ? 'compact' : 'comfortable';
         this._save();
         this.apply();
       });

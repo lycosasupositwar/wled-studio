@@ -134,7 +134,7 @@ const collabDrawHTML = `<!DOCTYPE html>
 </style>
 </head>
 <body>
-  <h1>🖌️ Dessin Collaboratif WLED Live</h1>
+  <h1>🖌️ Dessin Collaboratif WLED Live <span id="st" style="font-size:12px;font-weight:600;color:#94a3b8;">● Synchro…</span></h1>
   <canvas id="c" width="320" height="320"></canvas>
   <div class="bar" id="pal">
     <input type="color" id="col" value="#22d3ee" style="width:36px;height:36px;border:none;background:none"/>
@@ -147,7 +147,7 @@ const pal=['#ef4444','#f97316','#facc15','#22c55e','#06b6d4','#3b82f6','#a855f7'
 const palEl=document.getElementById('pal');
 pal.forEach(h=>{const b=document.createElement('div');b.className='sw';b.style.background=h;b.onclick=()=>{color=h;document.getElementById('col').value=h};palEl.prepend(b)});
 document.getElementById('col').oninput=e=>color=e.target.value;
-document.getElementById('clr').onclick=()=>fetch('api/collab/clear',{method:'POST'}).then(sync);
+document.getElementById('clr').onclick=()=>{if(confirm('Effacer tout le tableau collaboratif pour tous les participants ?'))fetch('api/collab/clear',{method:'POST'}).then(sync);};
 function draw(){
   const cw=c.width/W,ch=c.height/H;
   ctx.fillStyle='#05070e';ctx.fillRect(0,0,c.width,c.height);
@@ -164,7 +164,8 @@ async function sync(){
     const bin=atob(j.rgb);rgb=new Uint8Array(bin.length);
     for(let i=0;i<bin.length;i++)rgb[i]=bin.charCodeAt(i);
     draw();
-  }catch{}
+    const st=document.getElementById('st');if(st){st.textContent='● Synchronisé';st.style.color='#35c98a';}
+  }catch{const st=document.getElementById('st');if(st){st.textContent='● Hors-ligne';st.style.color='#f06b75';}}
 }
 function paint(e){
   const rect=c.getBoundingClientRect();

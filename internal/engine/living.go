@@ -24,11 +24,13 @@ type PetStatus struct {
 	Poop           bool   `json:"poop"`           // true if PoopCount > 0
 	PoopCount      int    `json:"poopCount"`      // 0..3 piles on the floor!
 	Sick           bool   `json:"sick"`           // skull icon 💀, needs medicine!
+	LightsOff      bool   `json:"lightsOff"`      // bedroom lamp switch (turn off at night!)
 	Alive          bool   `json:"alive"`          // false => angel ghost + tombstone!
 	Age            int    `json:"age"`            // in virtual cycles
 	Generation     int    `json:"generation"`     // Gen 1, Gen 2, Gen 3...
 	CareMistakes   int    `json:"careMistakes"`   // ignored attention calls
 	NeedsAttention bool   `json:"needsAttention"` // classic 🔔 beep call!
+	LastGameResult string `json:"lastGameResult,omitempty"`
 	DeathCause     string `json:"deathCause,omitempty"`
 	Mood           string `json:"mood"` // "happy" | "sleep" | "excited" | "hungry" | "sick" | "angel"
 }
@@ -59,6 +61,7 @@ func savePetLocked() {
 		Poop:           petState.Poop,
 		PoopCount:      petState.PoopCount,
 		Sick:           petState.Sick,
+		LightsOff:      petState.LightsOff,
 		Alive:          petState.Alive,
 		Age:            petState.Age,
 		Generation:     petState.Generation,
@@ -71,12 +74,34 @@ func savePetLocked() {
 	go func() { _ = petStore.SaveActivePet(st) }()
 }
 
+func recordPetDeathLocked(cause string) {
+	petState.Alive = false
+	petState.DeathCause = cause
+	petState.Mood = "angel"
+	petState.NeedsAttention = false
+	if petStore != nil {
+		m := config.PetMemorialEntry{
+			Generation: maxInt(1, petState.Generation),
+			Species:    petState.Species,
+			Rarity:     petState.Rarity,
+			Variant:    petState.Variant,
+			Age:        petState.Age,
+			DeathCause: cause,
+			DiedAt:     time.Now().Format("02/01 15:04"),
+		}
+		go func() { _ = petStore.AddPetMemorial(m) }()
+	}
+}
+
 func refreshPetMoodLocked() {
 	hour := time.Now().Hour()
 	sleeping := hour >= 22 || hour < 7
+	if !sleeping && petState.LightsOff {
+		petState.LightsOff = false // Morning sunrise turns room light back on automatically
+	}
 	excited := time.Now().Before(petBoostEnd)
 	petState.Poop = petState.PoopCount > 0
-	petState.NeedsAttention = petState.Alive && !sleeping && (petState.Hunger <= 25 || petState.Happiness <= 25 || petState.PoopCount > 0 || petState.Sick)
+	petState.NeedsAttention = petState.Alive && (petState.Hunger <= 25 || petState.Happiness <= 25 || petState.PoopCount > 0 || petState.Sick || (sleeping && !petState.LightsOff))
 	if !petState.Alive {
 		petState.Mood = "angel"
 	} else if sleeping && !excited {
@@ -118,6 +143,7 @@ func StartPetLifeDaemon(store *config.Store) {
 					Poop:           poops > 0,
 					PoopCount:      poops,
 					Sick:           saved.Sick,
+					LightsOff:      saved.LightsOff,
 					Alive:          saved.Alive,
 					Age:            saved.Age,
 					Generation:     gen,
@@ -174,9 +200,7 @@ func StartPetLifeDaemon(store *config.Store) {
 						petState.Hunger = maxInt(0, petState.Hunger-4)
 						petState.Happiness = maxInt(0, petState.Happiness-4)
 						if petSickTicks >= 12 {
-							petState.Alive = false
-							petState.DeathCause = "Maladie non soignée 🤒"
-							petState.Mood = "angel"
+							recordPetDeathLocked("Maladie non soignée 🤒")
 							LogEvent("notify", "👼 Votre Tamagotchi est mort de maladie non soignée...")
 						}
 					}
@@ -185,13 +209,17 @@ func StartPetLifeDaemon(store *config.Store) {
 					if petState.Alive && petState.Hunger == 0 {
 						petState.CareMistakes++
 						if petState.Happiness <= 10 || petState.CareMistakes >= 8 {
-							petState.Alive = false
-							petState.DeathCause = "Faim & abandon 🍖"
-							petState.Mood = "angel"
+							recordPetDeathLocked("Faim & abandon 🍖")
 							LogEvent("notify", "👼 Votre Tamagotchi est mort de faim...")
 						}
 					}
 
+					refreshPetMoodLocked()
+					savePetLocked()
+				} else if petInited && petState.Alive && sleeping && !petState.LightsOff {
+					// Leaving lights on while sleeping causes a gentle care mistake!
+					petState.CareMistakes++
+					petState.Happiness = maxInt(0, petState.Happiness-1)
 					refreshPetMoodLocked()
 					savePetLocked()
 				}
@@ -373,6 +401,26 @@ func InteractPet(action string, species ...string) PetStatus {
 		petSickTicks = 0
 		petState.Happiness = minInt(100, petState.Happiness+15)
 		petBoostType = "heart"
+	case "light":
+		petState.LightsOff = !petState.LightsOff
+		refreshPetMoodLocked()
+		savePetLocked()
+		return petState
+	case "guess-left", "guess-right":
+		// Classic 1996 Gen-1 "Left or Right" guessing mini-game!
+		guessLeft := action == "guess-left"
+		petLookedLeft := petRng.Intn(2) == 0
+		if guessLeft == petLookedLeft {
+			petState.Happiness = minInt(100, petState.Happiness+20)
+			petState.Hunger = maxInt(0, petState.Hunger-3)
+			petState.LastGameResult = "Gagné ! Il a regardé " + map[bool]string{true: "à GAUCHE ◀", false: "à DROITE ▶"}[petLookedLeft]
+			petBoostType = "star"
+		} else {
+			petState.Happiness = minInt(100, petState.Happiness+4)
+			petState.Hunger = maxInt(0, petState.Hunger-3)
+			petState.LastGameResult = "Perdu ! Il a regardé " + map[bool]string{true: "à GAUCHE ◀", false: "à DROITE ▶"}[petLookedLeft]
+			petBoostType = "heart"
+		}
 	}
 	petState.Mood = "excited"
 	petBoostEnd = time.Now().Add(4 * time.Second)

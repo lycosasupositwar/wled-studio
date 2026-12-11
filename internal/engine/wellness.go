@@ -418,3 +418,166 @@ func (e *Engine) StartCoinFlip() string {
 	}()
 	return res
 }
+
+/* ============================================================
+   4. QUICK DOOR STATUS SIGN (ON AIR / EN REUNION / EN GAME / PAUSE / DISPO)
+   ============================================================ */
+
+// StartStatusSign displays a crisp, auto-scaled door/desk status banner with pulsing colored indicator bars.
+func (e *Engine) StartStatusSign(preset string) {
+	label, colorHex := "EN REUNION", "#ef4444"
+	switch preset {
+	case "onair":
+		label, colorHex = "ON AIR", "#ef4444"
+	case "gaming":
+		label, colorHex = "EN GAME", "#8b5cf6"
+	case "break":
+		label, colorHex = "PAUSE", "#f59e0b"
+	case "free":
+		label, colorHex = "DISPO", "#22c55e"
+	}
+
+	e.Stop()
+	e.mu.Lock()
+	e.running = true
+	e.effect = "status:" + preset
+	e.params = map[string]any{"preset": preset, "label": label, "color": colorHex}
+	stopCh := make(chan struct{})
+	e.stopCh = stopCh
+	e.mu.Unlock()
+
+	LogEvent("effect", "🔴 Statut affiché : "+label)
+
+	go func() {
+		r, g, b := parseHexColor(colorHex)
+		tick := 0
+		for {
+			select {
+			case <-stopCh:
+				return
+			default:
+			}
+			cfg := e.store.Get()
+			w, h := e.targetDimensions(cfg)
+			if w > 0 && h > 0 {
+				buf := make([]byte, w*h*3)
+				pulse := 0.45 + 0.55*(0.5+0.5*math.Sin(float64(tick)*0.22))
+				br, bg, bb := byte(float64(r)*pulse), byte(float64(g)*pulse), byte(float64(b)*pulse)
+				// Top & bottom pulsing status accent bars
+				for x := 0; x < w; x++ {
+					setPixSafe(buf, w, h, x, 0, br, bg, bb)
+					setPixSafe(buf, w, h, x, h-1, br, bg, bb)
+				}
+				drawAutoText(buf, w, h, label, 1, maxInt(5, h-2), tick/2, r, g, b)
+				e.send(buf, w, h, "status:"+preset, cfg)
+			}
+			tick++
+			select {
+			case <-stopCh:
+				return
+			case <-time.After(75 * time.Millisecond):
+			}
+		}
+	}()
+}
+
+/* ============================================================
+   5. DECISION WHEEL / RANDOM PICKER (2..8 choices with suspense!)
+   ============================================================ */
+
+// StartWheelSpin animates a slowing colorful LED wheel and lands on a randomly picked winner.
+func (e *Engine) StartWheelSpin(choices []string) string {
+	clean := make([]string, 0, len(choices))
+	for _, c := range choices {
+		if len(c) > 0 {
+			clean = append(clean, c)
+		}
+		if len(clean) >= 8 {
+			break
+		}
+	}
+	if len(clean) < 2 {
+		clean = []string{"PIZZA", "SUSHI", "BURGER", "TACOS"}
+	}
+	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
+	winIdx := rng.Intn(len(clean))
+	winner := clean[winIdx]
+
+	e.Stop()
+	e.mu.Lock()
+	e.running = true
+	e.effect = "wheel"
+	e.params = map[string]any{"winner": winner, "count": len(clean)}
+	stopCh := make(chan struct{})
+	e.stopCh = stopCh
+	e.mu.Unlock()
+
+	LogEvent("info", "🎡 Roulette LED → "+winner)
+
+	go func() {
+		// Suspenseful slowing spin across 24 steps
+		const steps = 24
+		for step := 0; step < steps; step++ {
+			select {
+			case <-stopCh:
+				return
+			default:
+			}
+			cfg := e.store.Get()
+			w, h := e.targetDimensions(cfg)
+			if w > 0 && h > 0 {
+				buf := make([]byte, w*h*3)
+				cx, cy := float64(w-1)/2.0, float64(h-1)/2.0
+				maxR := math.Min(cx, cy) + 0.6
+				spinAng := float64(step) * 0.68
+				nSeg := float64(len(clean))
+				for y := 0; y < h; y++ {
+					for x := 0; x < w; x++ {
+						dx, dy := float64(x)-cx, float64(y)-cy
+						if math.Hypot(dx, dy) <= maxR {
+							ang := math.Atan2(dy, dx) + math.Pi + spinAng
+							seg := int(math.Mod(ang/(math.Pi*2.0)*nSeg, nSeg))
+							hue := float64(seg) / nSeg
+							r, g, b := hsvToRGB(hue, 0.92, 0.95)
+							setPixSafe(buf, w, h, x, y, r, g, b)
+						}
+					}
+				}
+				// Top white pointer indicator
+				setPixSafe(buf, w, h, w/2, 0, 255, 255, 255)
+				e.send(buf, w, h, "wheel", cfg)
+			}
+			delay := time.Duration(45+step*14) * time.Millisecond
+			select {
+			case <-stopCh:
+				return
+			case <-time.After(delay):
+			}
+		}
+
+		// Announce winner cleanly (auto-scaled or auto-scrolled on any matrix size!)
+		wr, wg, wb := hsvToRGB(float64(winIdx)/float64(len(clean)), 0.85, 1.0)
+		tick := 0
+		for {
+			select {
+			case <-stopCh:
+				return
+			default:
+			}
+			cfg := e.store.Get()
+			w, h := e.targetDimensions(cfg)
+			if w > 0 && h > 0 {
+				buf := make([]byte, w*h*3)
+				drawAutoText(buf, w, h, winner, 0, h, tick/2, wr, wg, wb)
+				e.send(buf, w, h, "wheel", cfg)
+			}
+			tick++
+			select {
+			case <-stopCh:
+				return
+			case <-time.After(85 * time.Millisecond):
+			}
+		}
+	}()
+	return winner
+}

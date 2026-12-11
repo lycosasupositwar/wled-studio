@@ -18,7 +18,22 @@ Bienvenue dans le manuel complet de **WLED Studio**. Ce guide couvre pas à pas 
 
 ---
 
-## 1. Installation & Démarrage
+## 1. Navigation à 8 espaces de travail
+
+WLED Studio est organisé en **8 espaces dédiés** (barre latérale desktop rétractable `☰`, et barre inférieure mobile 4 onglets + tiroir **Plus**) :
+
+1. **Vue d'ensemble** : aperçu LED fidèle à l'état matériel réel (éteint si le panneau est éteint), favoris rapides, **Statuts rapides** (*En réunion, On Air, En game, Pause, Dispo*), **🌿 Mode Éco (-40 %)** et bouton **⚡ Mode WLED natif**.
+2. **Effets & scènes** : galerie d'effets 24/7 avec barre de recherche en direct, Auto-VJ, Zen (*Aquarium, Aurores, Feu d'artifice*) et Spatiaux 360°.
+3. **Studio créatif** : éditeur Pixel Art à grille haute lisibilité (damier + repères + pastille *Non enregistré* + raccourcis clavier), **🌈 Créateur de Dégradés & Scintillements 1D** (pour rubans & guirlandes), Storyboard Multi-Matrices et Bibliothèque.
+4. **Audio & vidéo** : Visualiseur Audio (Micro WLED AudioSync UDP `11988` ou local), Partage d'écran, Vidéo/Image/GIF, Caméra et Ambilight.
+5. **Outils & jeux** : *Infos & Utilitaires* (Horloges, Météo, Pomodoro, AQI/UV, Tickers) et *Jeux & Détente* (**7 mini-jeux + Manettes Smartphone `/pad`**, **🚨 Buzzer Quiz `/buzzer`**, **🎡 Roulette LED**, **🥚 Tamagotchi 1996 24/7**, Dé, Pile ou Face, Respiration).
+6. **Automatisations** : Scènes multi-panneaux, Playlist 24/7, Planificateur, Jour/Nuit Auto, Sleep Timer, Alertes, Uptime et Journal d'événements.
+7. **Panneaux & réseau** : Contrôleurs WLED (**Matrice 2D / Ruban 1D / Guirlande**), Mosaïque 2D, Calibration Couleurs & Caméra / xLights `.xmodel`, MQTT, Home Assistant YAML, Sauvegarde/Restauration et Mode Kiosque PIN.
+8. **Paramètres** : Thème (**Clair par défaut** / Sombre Pro), Densité (**Confortable / Compact expert**), Accent, Style LED, Langue (`FR/EN/DE/ES`), **🔔 Notifications navigateur** et QR Codes (`/remote`, `/draw`, `/pad`, `/buzzer`, `/guest`).
+
+---
+
+## 1 bis. Installation & Démarrage
 
 ### Option A — Micro-Docker (Recommandé, ~8,5 Mo)
 

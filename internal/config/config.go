@@ -192,6 +192,17 @@ type TamadexEntry struct {
 	FoundAt string `json:"foundAt"`
 }
 
+// PetMemorialEntry records a past Tamagotchi generation in the Hall of Fame.
+type PetMemorialEntry struct {
+	Generation int    `json:"generation"`
+	Species    string `json:"species"`
+	Rarity     string `json:"rarity"`
+	Variant    string `json:"variant"`
+	Age        int    `json:"age"`
+	DeathCause string `json:"deathCause"`
+	DiedAt     string `json:"diedAt"`
+}
+
 // SavedPetState persists the single active Tamagotchi 24/7 across restarts and display switches.
 type SavedPetState struct {
 	Species        string `json:"species"`
@@ -203,6 +214,7 @@ type SavedPetState struct {
 	Poop           bool   `json:"poop"`
 	PoopCount      int    `json:"poopCount"`
 	Sick           bool   `json:"sick"`
+	LightsOff      bool   `json:"lightsOff"`
 	Alive          bool   `json:"alive"`
 	Age            int    `json:"age"`
 	Generation     int    `json:"generation"`
@@ -225,8 +237,9 @@ type AppConfig struct {
 	Rooms          []Room            `json:"rooms"`
 	UptimeChecks   []UptimeCheck     `json:"uptimeChecks"`
 	Macros         []QuickMacro      `json:"macros"`
-	Tamadex        []TamadexEntry    `json:"tamadex"`
-	ActivePet      *SavedPetState    `json:"activePet,omitempty"`
+	Tamadex        []TamadexEntry     `json:"tamadex"`
+	PetMemorial    []PetMemorialEntry `json:"petMemorial,omitempty"`
+	ActivePet      *SavedPetState     `json:"activePet,omitempty"`
 	Weather        WeatherConfig     `json:"weather"`
 	AutoDim        AutoDimConfig     `json:"autoDim"`
 	MQTT           MQTTConfig        `json:"mqtt"`
@@ -661,6 +674,17 @@ func (s *Store) SaveActivePet(p SavedPetState) error {
 	defer s.mu.Unlock()
 	cp := p
 	s.cfg.ActivePet = &cp
+	return s.saveLocked()
+}
+
+// AddPetMemorial archives a passed Tamagotchi generation in config.json (keeps latest 20).
+func (s *Store) AddPetMemorial(m PetMemorialEntry) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cfg.PetMemorial = append([]PetMemorialEntry{m}, s.cfg.PetMemorial...)
+	if len(s.cfg.PetMemorial) > 20 {
+		s.cfg.PetMemorial = s.cfg.PetMemorial[:20]
+	}
 	return s.saveLocked()
 }
 

@@ -151,8 +151,8 @@ export class DeviceManager {
       const pEl = document.getElementById('devices-total-power');
       if (!pEl) return;
       const watts = (totalMA * 5) / 1000;
-      const eurDay = (watts / 1000) * 24 * 0.25;
-      pEl.textContent = `⚡ ${watts.toFixed(1)} W (${totalMA} mA • ~${eurDay.toFixed(2)} €/j • ${onlineCount}/${devices.length} en ligne)`;
+      const eurMonth = (watts / 1000) * 24 * 30 * 0.25;
+      pEl.textContent = `⚡ ${watts.toFixed(1)} W (${totalMA} mA • ~${eurMonth.toFixed(2)} €/mois • ${onlineCount}/${devices.length} en ligne)`;
     };
     updateTotal();
 

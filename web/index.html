@@ -11,9 +11,9 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>WLED Studio</title>
-  <link rel="stylesheet" href="css/tokens.css?v=61" />
-  <link rel="stylesheet" href="css/style.css?v=61" />
-  <link rel="stylesheet" href="css/themes.css?v=61" />
+  <link rel="stylesheet" href="css/tokens.css?v=63" />
+  <link rel="stylesheet" href="css/style.css?v=63" />
+  <link rel="stylesheet" href="css/themes.css?v=63" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -145,6 +145,7 @@
               <p>Aperçu temps réel, commandes rapides et accès directs vers vos espaces de travail.</p>
             </div>
             <div class="row-gap">
+              <button type="button" id="btn-wled-handover" class="btn btn-soft btn-sm" title="Arrête WLED Studio et rend la main aux effets natifs WLED">⚡ Mode WLED natif</button>
               <button type="button" class="btn btn-soft btn-sm" data-goto-view="effects">Explorer les effets</button>
               <button type="button" class="btn btn-primary btn-sm" data-goto-view="studio">Ouvrir le Studio</button>
             </div>
@@ -210,6 +211,24 @@
               <button type="button" id="btn-dtype-calibrate" class="btn btn-primary btn-sm hidden">🗺️ Mapper la forme</button>
               <button type="button" id="btn-dtype-to-matrix" class="btn btn-soft btn-sm">🟦 Configurer en panneau 2D</button>
               <button type="button" id="btn-dtype-show-all" class="btn btn-ghost btn-sm">Afficher outils 2D</button>
+            </div>
+          </div>
+
+          <!-- Quick Door / Desk Status Sign (1-click On-Air / En Réunion / Dispo) -->
+          <div class="card mt-16">
+            <div class="card-header compact">
+              <div>
+                <h3>Statuts rapides (Bureau / Porte)</h3>
+                <p class="muted-sm">Affichez instantanément votre disponibilité en 1 clic (ou via Home Assistant / Stream Deck).</p>
+              </div>
+              <button type="button" id="btn-eco-mode" class="btn btn-soft btn-sm" title="Réduit la luminosité globale de 40 % pour économiser l'énergie">🌿 Mode Éco</button>
+            </div>
+            <div class="row-gap" id="status-sign-bar" style="flex-wrap:wrap;">
+              <button type="button" class="btn btn-soft btn-sm" data-status-sign="meeting">🔴 En réunion</button>
+              <button type="button" class="btn btn-soft btn-sm" data-status-sign="onair">🎙️ On Air</button>
+              <button type="button" class="btn btn-soft btn-sm" data-status-sign="gaming">🎮 En game</button>
+              <button type="button" class="btn btn-soft btn-sm" data-status-sign="break">☕ Pause</button>
+              <button type="button" class="btn btn-soft btn-sm" data-status-sign="free">🟢 Dispo</button>
             </div>
           </div>
 
@@ -714,19 +733,67 @@
                 </div>
               </div>
               <div class="row-gap" style="flex-wrap:wrap;">
-                <button class="btn btn-soft btn-sm" data-pet-act="feed">Nourrir</button>
-                <button class="btn btn-soft btn-sm" data-pet-act="pet">Caresser</button>
-                <button class="btn btn-soft btn-sm" data-pet-act="play">Jouer</button>
-                <button class="btn btn-soft btn-sm" data-pet-act="clean">Nettoyer</button>
-                <button class="btn btn-soft btn-sm" data-pet-act="heal">Soigner</button>
-                <button class="btn btn-soft btn-sm" data-pet-act="revive">Nouvel Œuf</button>
+                <button class="btn btn-soft btn-sm" data-pet-act="feed">🍖 Nourrir</button>
+                <button class="btn btn-soft btn-sm" data-pet-act="pet">💖 Caresser</button>
+                <button class="btn btn-soft btn-sm" data-pet-act="guess-left" title="Mini-jeu 1996 : devine s'il va regarder à gauche !">◀ Deviner Gauche</button>
+                <button class="btn btn-soft btn-sm" data-pet-act="guess-right" title="Mini-jeu 1996 : devine s'il va regarder à droite !">▶ Deviner Droite</button>
+                <button class="btn btn-soft btn-sm" data-pet-act="clean">🧹 Nettoyer</button>
+                <button class="btn btn-soft btn-sm" data-pet-act="heal">💊 Médicament</button>
+                <button class="btn btn-soft btn-sm" data-pet-act="light" id="btn-pet-light">💡 Lumière</button>
+                <button class="btn btn-soft btn-sm" data-pet-act="revive">🥚 Nouvel Œuf</button>
               </div>
               <div class="mt-12" style="padding-top:10px;border-top:1px solid var(--border);">
                 <div class="row-between mb-8">
                   <span class="label-sm">Tamadex (<span id="tamadex-count">0</span> / 30)</span>
-                  <span class="muted-sm">Cliquez pour rappeler un compagnon débloqué</span>
+                  <span class="muted-sm">Collection de vos compagnons découverts</span>
                 </div>
                 <div id="tamadex-list" class="row-gap" style="flex-wrap:wrap;"></div>
+              </div>
+              <details class="adv-details mt-12">
+                <summary><span>🪦 Mémorial des générations (<strong id="pet-memorial-count">0</strong>)</span></summary>
+                <div class="adv-body">
+                  <div id="pet-memorial-list" class="pl-list"></div>
+                </div>
+              </details>
+            </div>
+
+            <!-- Party Quiz Buzzer (2-4 Smartphones via /buzzer) -->
+            <div class="card mt-16">
+              <div class="card-header compact">
+                <div>
+                  <div class="row-gap"><h3>🚨 Mode Buzzer de Soirée / Quiz</h3><span class="mode-badge server">2–4 Smartphones</span></div>
+                  <p class="muted-sm">Chaque joueur scanne le QR Code. Le premier qui buzze allume toute la matrice LED de sa couleur !</p>
+                </div>
+                <div class="row-gap">
+                  <a href="buzzer" target="_blank" class="btn btn-soft btn-sm">Ouvrir /buzzer</a>
+                  <button type="button" id="btn-buzzer-point" class="btn btn-primary btn-sm">+1 pt au gagnant</button>
+                  <button type="button" id="btn-buzzer-reset" class="btn btn-soft btn-sm">Réinitialiser</button>
+                </div>
+              </div>
+              <div class="grid-2" style="align-items:center;">
+                <div style="text-align:center;">
+                  <div id="buzzer-qr" style="width:136px;height:136px;margin:0 auto 8px;background:#fff;padding:6px;border-radius:10px;"></div>
+                  <div class="muted-sm">Scanner pour rejoindre le Quiz</div>
+                </div>
+                <div class="form-stack">
+                  <div id="buzzer-winner" class="card" style="padding:12px;text-align:center;font-weight:700;">🟢 En attente d'un buzz…</div>
+                  <div id="buzzer-scores" class="row-gap" style="flex-wrap:wrap;"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Decision Wheel / Random Picker -->
+            <div class="card mt-16">
+              <div class="card-header compact">
+                <div>
+                  <div class="row-gap"><h3>🎡 Roulette de Décision LED</h3><span class="mode-badge server">Serveur</span></div>
+                  <p class="muted-sm">Entrez 2 à 8 choix séparés par des virgules : la roue tourne sur les LEDs puis affiche le gagnant !</p>
+                </div>
+                <span id="wheel-result" class="badge">Prêt</span>
+              </div>
+              <div class="row-gap">
+                <input type="text" id="wheel-choices" value="Pizza, Sushi, Burger, Tacos" placeholder="Choix 1, Choix 2, Choix 3…" style="flex:1;" aria-label="Choix pour la roulette" />
+                <button type="button" id="btn-wheel-spin" class="btn btn-primary btn-sm">Lancer la roue</button>
               </div>
             </div>
 
@@ -825,6 +892,35 @@
           <div id="create-type-banner" class="type-context-banner hidden">
             <span id="create-type-banner-text" class="muted-sm"></span>
             <button type="button" id="btn-create-to-matrix" class="btn btn-soft btn-sm">🟦 Configurer en panneau 2D</button>
+          </div>
+
+          <!-- 1D Gradient & Garland Twinkle Creator (works on Strips, Garlands & Matrices!) -->
+          <div class="card mb-12">
+            <div class="card-header compact">
+              <div>
+                <div class="row-gap"><h3>🌈 Créateur de Dégradés &amp; Scintillements 1D</h3><span class="mode-badge server">Ruban &amp; Guirlande</span></div>
+                <p class="muted-sm">Choisissez 2 à 4 couleurs et un mouvement fluide ou scintillant (idéal pour rubans 1D, sapins et façades).</p>
+              </div>
+              <button type="button" id="btn-grad1d-start" class="btn btn-primary btn-sm">Lancer 24/7</button>
+            </div>
+            <div id="grad1d-preview" style="height:22px;border-radius:999px;border:1px solid var(--border);margin-bottom:12px;"></div>
+            <div class="row-between" style="flex-wrap:wrap;gap:10px;">
+              <div class="row-gap" id="grad1d-colors">
+                <input type="color" class="grad1d-col" value="#7c6cff" aria-label="Couleur 1" />
+                <input type="color" class="grad1d-col" value="#06b6d4" aria-label="Couleur 2" />
+                <input type="color" class="grad1d-col" value="#ec4899" aria-label="Couleur 3" />
+                <input type="color" class="grad1d-col" value="#f59e0b" aria-label="Couleur 4" />
+              </div>
+              <div class="row-gap">
+                <select id="grad1d-motion" class="select-sm" aria-label="Mouvement dégradé 1D">
+                  <option value="flow">Glissement fluide</option>
+                  <option value="twinkle">Scintillement Sapin / Guirlande</option>
+                  <option value="breathe">Respiration douce</option>
+                  <option value="static">Dégradé fixe</option>
+                </select>
+                <input type="range" id="grad1d-speed" min="20" max="300" value="100" class="slider-sm" aria-label="Vitesse dégradé 1D" />
+              </div>
+            </div>
           </div>
           <div class="subtabs-bar" data-subtabs="create">
             <button type="button" class="subtab-btn active" data-subtab="cr-editor">Éditeur Pixel Art</button>
@@ -1560,6 +1656,13 @@
                     <button type="button" class="seg-btn" data-pick-led="pixel">Pixels</button>
                   </div>
                 </div>
+                <div>
+                  <div class="label-sm mb-8">Notifications navigateur (Tamagotchi &amp; Uptime)</div>
+                  <div class="row-gap">
+                    <button type="button" id="btn-enable-web-notif" class="btn btn-soft btn-sm">🔔 Activer les notifications</button>
+                    <span id="web-notif-status" class="muted-sm">Désactivées</span>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -1571,6 +1674,7 @@
               <div id="lan-urls" class="lan-urls"></div>
               <div class="row-gap mt-12" style="flex-wrap:wrap;justify-content:center;">
                 <a href="remote" target="_blank" class="btn btn-primary btn-sm">Télécommande (/remote)</a>
+                <a href="guest" target="_blank" class="btn btn-soft btn-sm">🎉 Portail Invités (/guest)</a>
                 <a href="draw" target="_blank" class="btn btn-soft btn-sm">Tableau blanc (/draw)</a>
                 <a href="pad?p=1" target="_blank" class="btn btn-soft btn-sm">Manette (/pad)</a>
                 <button id="btn-copy-draw" class="btn btn-ghost btn-sm">Copier lien /draw</button>

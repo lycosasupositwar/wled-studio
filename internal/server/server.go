@@ -138,6 +138,17 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/pad/input", s.handlePadInput)
 	s.mux.HandleFunc("/api/pad/events", s.handlePadEvents)
 	s.mux.HandleFunc("/api/pad/state", s.handlePadState)
+	s.mux.HandleFunc("/buzzer", s.handleBuzzerPage)
+	s.mux.HandleFunc("/api/buzzer/state", s.handleBuzzerState)
+	s.mux.HandleFunc("/api/buzzer/buzz", s.handleBuzzerBuzz)
+	s.mux.HandleFunc("/api/buzzer/reset", s.handleBuzzerReset)
+	s.mux.HandleFunc("/api/buzzer/score", s.handleBuzzerScore)
+	s.mux.HandleFunc("/api/gradient1d/start", s.handleGradient1DStart)
+	s.mux.HandleFunc("/api/wled/handover", s.handleWLEDHandover)
+	s.mux.HandleFunc("/api/status-sign", s.handleStatusSign)
+	s.mux.HandleFunc("/api/wheel/spin", s.handleWheelSpin)
+	s.mux.HandleFunc("/guest", s.handleGuestPage)
+	s.mux.HandleFunc("/api/guest/action", s.handleGuestAction)
 	s.mux.HandleFunc("/api/macros", s.handleMacros)
 	s.mux.HandleFunc("/api/macros/", s.handleMacroByID)
 	s.mux.HandleFunc("/api/weather", s.handleWeather)
@@ -1869,6 +1880,91 @@ func (s *Server) handleCoinFlip(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handlePetState(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, engine.GetPetState())
+}
+
+func (s *Server) handleGradient1DStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	var body struct {
+		Colors []string `json:"colors"`
+		Motion string   `json:"motion"`
+		Speed  float64  `json:"speed"`
+		Target string   `json:"target"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	s.manager.TargetForStart(target).StartGradient1D(body.Colors, body.Motion, body.Speed)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleWLEDHandover(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	target := r.URL.Query().Get("target")
+	if target == "" || target == "all" {
+		s.manager.StopAll()
+	} else {
+		s.manager.StopTarget(target)
+	}
+	cfg := s.store.Get()
+	on := true
+	handed := 0
+	for _, dev := range cfg.Devices {
+		if !dev.Enabled || dev.Host == "" {
+			continue
+		}
+		if target != "" && target != "all" && dev.ID != target {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 1500*time.Millisecond)
+		_ = s.wledClient.SetState(ctx, dev.Host, wled.StateRequest{On: &on})
+		cancel()
+		handed++
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "handedOver": handed})
+}
+
+func (s *Server) handleStatusSign(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	var body struct {
+		Status string `json:"status"`
+		Target string `json:"target"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	s.manager.TargetForStart(target).StartStatusSign(body.Status)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleWheelSpin(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	var body struct {
+		Choices []string `json:"choices"`
+		Target  string   `json:"target"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	winner := s.manager.TargetForStart(target).StartWheelSpin(body.Choices)
+	writeJSON(w, http.StatusOK, map[string]string{"winner": winner})
 }
 
 func (s *Server) handleMacros(w http.ResponseWriter, r *http.Request) {

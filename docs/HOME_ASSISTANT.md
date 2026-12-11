@@ -181,6 +181,31 @@ action:
       color: "#facc15"
 ```
 
+### 🔴 8. Voyant de porte automatique « En Réunion » (Webcam / Calendrier)
+```yaml
+alias: "WLED - Statut En Réunion"
+trigger:
+  - platform: state
+    entity_id: binary_sensor.pc_webcam_active
+    to: "on"
+action:
+  - service: rest_command.wled_status_sign
+    data:
+      status: "meeting" # meeting | onair | gaming | break | free
+```
+> Déclarez dans `configuration.yaml` :
+> ```yaml
+> rest_command:
+>   wled_status_sign:
+>     url: "http://<IP_WLED_STUDIO>:8090/api/status-sign"
+>     method: POST
+>     content_type: "application/json"
+>     payload: '{"status": "{{ status }}", "target": "all"}'
+>   wled_handover_native:
+>     url: "http://<IP_WLED_STUDIO>:8090/api/wled/handover?target=all"
+>     method: POST
+> ```
+
 ---
 
 ## 5. Exemple de Carte Lovelace (Tableau de bord)

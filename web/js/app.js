@@ -64,6 +64,7 @@ class WLEDStudioApp {
     await this.loadConfig();
     await this.animator.loadLibrary();
     initShellUI(this);
+    this._initNewFeatures();
     await this._pollStats();
     this._loadNetworkQR();
     this._handleURLShortcuts();
@@ -706,6 +707,10 @@ class WLEDStudioApp {
             this.toast(`🥚 Gen ${st.generation || 1} — Nouvel œuf éclos : ${st.variant || st.species} [${(st.rarity || 'common').toUpperCase()}] !`, 'ok');
           } else if (st.sick && (act === 'feed' || act === 'play')) {
             this.toast(`🤒 Malade ! Il refuse de manger ou jouer — donnez-lui un médicament d'abord.`, 'err');
+          } else if (act === 'guess-left' || act === 'guess-right') {
+            this.toast(`🎮 ${st.lastGameResult || 'Manche jouée !'}`, 'ok');
+          } else if (act === 'light') {
+            this.toast(st.lightsOff ? '🌙 Lumière éteinte pour la nuit' : '💡 Lumière rallumée', 'ok');
           } else {
             this.toast(`🐾 Compagnon ravi !`, 'ok');
           }
@@ -1929,10 +1934,196 @@ action:
       }
       const flags = [];
       if (st.needsAttention) flags.push('🔔 BIP !');
+      if (st.lightsOff) flags.push('🌙 Lumière éteinte');
       if (st.poopCount > 0 || st.poop) flags.push(`💩×${st.poopCount || 1}`);
       if (st.sick) flags.push('🤒 Malade (médicament requis !)');
       el.innerHTML = `${badge} <strong>${st.variant || st.species}</strong> (Gen ${st.generation || 1} • ${st.stage || 'Bébé'} • Âge ${st.age || 0}) • 🍖 ${hearts(st.hunger)} • 😊 ${hearts(st.happiness)}${flags.length ? ' • <strong style="color:#f59e0b;">' + flags.join(' ') + '</strong>' : ''}`;
+      const lBtn = document.getElementById('btn-pet-light');
+      if (lBtn) lBtn.textContent = st.lightsOff ? '☀️ Allumer' : '💡 Lumière';
+      if (st.needsAttention && !this._lastPetAlert && this._webNotifEnabled) {
+        this._sendWebNotif('🔔 Tamagotchi LED', `${st.variant || st.species} a besoin de toi !`);
+      }
+      this._lastPetAlert = Boolean(st.needsAttention);
     }
+  }
+
+  _initNewFeatures() {
+    // 1. Handover to Native WLED
+    document.getElementById('btn-wled-handover')?.addEventListener('click', async () => {
+      this.stopStream();
+      const resp = await fetch(`api/wled/handover?target=${encodeURIComponent(this.targetDevice || 'all')}`, { method: 'POST' });
+      if (resp.ok) {
+        this.serverRunning = false;
+        this._updateStreamButton();
+        this.toast('⚡ Main rendue aux effets natifs WLED !', 'ok');
+      }
+    });
+
+    // 2. Web Push / Browser Notifications (opt-in on explicit click)
+    this._webNotifEnabled = localStorage.getItem('wledStudio.webNotif') === 'true' && typeof Notification !== 'undefined' && Notification.permission === 'granted';
+    const updateNotifUI = () => {
+      const st = document.getElementById('web-notif-status');
+      const btn = document.getElementById('btn-enable-web-notif');
+      if (st) st.textContent = this._webNotifEnabled ? 'Actives (Tamagotchi & Uptime)' : 'Désactivées';
+      if (btn) btn.textContent = this._webNotifEnabled ? '🔕 Désactiver' : '🔔 Activer les notifications';
+    };
+    updateNotifUI();
+    document.getElementById('btn-enable-web-notif')?.addEventListener('click', async () => {
+      if (typeof Notification === 'undefined') return this.toast('Notifications non supportées par ce navigateur', 'err');
+      if (this._webNotifEnabled) {
+        this._webNotifEnabled = false;
+        localStorage.setItem('wledStudio.webNotif', 'false');
+        updateNotifUI();
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      this._webNotifEnabled = perm === 'granted';
+      localStorage.setItem('wledStudio.webNotif', String(this._webNotifEnabled));
+      updateNotifUI();
+      if (this._webNotifEnabled) this._sendWebNotif('WLED Studio', 'Notifications activées pour Tamagotchi & Uptime !');
+      else this.toast('Permission de notification refusée', 'err');
+    });
+
+    // 3. 1D Gradient & Garland Twinkle Creator
+    const updateGradPreview = () => {
+      const cols = Array.from(document.querySelectorAll('.grad1d-col')).map((el) => el.value);
+      const bar = document.getElementById('grad1d-preview');
+      if (bar && cols.length >= 2) bar.style.background = `linear-gradient(90deg, ${cols.join(', ')})`;
+    };
+    document.querySelectorAll('.grad1d-col').forEach((el) => el.addEventListener('input', updateGradPreview));
+    updateGradPreview();
+    document.getElementById('btn-grad1d-start')?.addEventListener('click', async () => {
+      this.stopStream();
+      const colors = Array.from(document.querySelectorAll('.grad1d-col')).map((el) => el.value);
+      const motion = document.getElementById('grad1d-motion')?.value || 'flow';
+      const speed = (Number(document.getElementById('grad1d-speed')?.value) || 100) / 100;
+      const resp = await fetch('api/gradient1d/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ colors, motion, speed, target: this.targetDevice || 'all' }),
+      });
+      if (resp.ok) {
+        this.serverRunning = true;
+        this._updateStreamButton();
+        this.toast(`🌈 Dégradé 1D (${motion}) lancé 24/7 !`, 'ok');
+      }
+    });
+
+    // 4. Party Quiz Buzzer (/buzzer QR + live host board)
+    const initBuzzerQR = async () => {
+      const qrEl = document.getElementById('buzzer-qr');
+      if (!qrEl) return;
+      let baseUrl = `${location.origin}${location.pathname.endsWith('/') ? location.pathname : location.pathname.replace(/[^/]*$/, '')}`;
+      try {
+        const info = await (await fetch('api/network')).json();
+        const ips = info.ips || [];
+        if (ips.length && (location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+          baseUrl = `${location.protocol}//${ips[0]}:${info.httpPort || location.port || 8090}/`;
+        }
+      } catch {}
+      qrEl.innerHTML = renderQRCodeSVG(`${baseUrl}buzzer`);
+    };
+    initBuzzerQR();
+
+    const pollBuzzer = async () => {
+      const wEl = document.getElementById('buzzer-winner');
+      const sEl = document.getElementById('buzzer-scores');
+      if (!wEl) return;
+      try {
+        const st = await (await fetch('api/buzzer/state')).json();
+        if (st.locked) {
+          wEl.textContent = `🏆 ${st.winnerName} a buzzé en premier ! (${st.buzzedAt || ''})`;
+          wEl.style.borderColor = st.winnerColor || 'var(--accent)';
+        } else {
+          wEl.textContent = '🟢 En attente d’un buzz…';
+          wEl.style.borderColor = 'var(--border)';
+        }
+        if (sEl) {
+          const entries = Object.entries(st.scores || {}).sort((a, b) => b[1] - a[1]);
+          sEl.innerHTML = entries.length
+            ? entries.map(([n, sc]) => `<span class="badge">${n} : <strong>${sc}</strong></span>`).join('')
+            : '<span class="muted-sm">Aucun point attribué</span>';
+        }
+      } catch {}
+    };
+    setInterval(pollBuzzer, 1200);
+    document.getElementById('btn-buzzer-reset')?.addEventListener('click', async () => {
+      await fetch('api/buzzer/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      pollBuzzer();
+      this.toast('Buzzer réinitialisé — prêt pour la manche suivante !', 'ok');
+    });
+    document.getElementById('btn-buzzer-point')?.addEventListener('click', async () => {
+      await fetch('api/buzzer/score', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ delta: 1 }) });
+      pollBuzzer();
+    });
+
+    // 5. Quick Door / Desk Status Signs (On Air, En Réunion, En Game, Pause, Dispo)
+    document.querySelectorAll('[data-status-sign]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        this.stopStream();
+        const status = btn.dataset.statusSign;
+        const resp = await fetch('api/status-sign', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status, target: this.targetDevice || 'all' }),
+        });
+        if (resp.ok) {
+          this.serverRunning = true;
+          this._updateStreamButton();
+          this.toast(`Statut "${btn.textContent.trim()}" affiché !`, 'ok');
+        }
+      });
+    });
+
+    // 6. Decision Wheel / Random Picker
+    document.getElementById('btn-wheel-spin')?.addEventListener('click', async () => {
+      this.stopStream();
+      const raw = document.getElementById('wheel-choices')?.value || '';
+      const choices = raw.split(',').map((s) => s.trim()).filter(Boolean);
+      const resp = await fetch('api/wheel/spin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ choices, target: this.targetDevice || 'all' }),
+      });
+      if (resp.ok) {
+        const j = await resp.json();
+        const resEl = document.getElementById('wheel-result');
+        if (resEl) resEl.textContent = `🏆 ${j.winner}`;
+        this.serverRunning = true;
+        this._updateStreamButton();
+        this.toast(`🎡 Roulette lancée → ${j.winner} !`, 'ok');
+      }
+    });
+
+    // 7. 1-Click Eco Mode (-40% global brightness, reversible!)
+    this._ecoActive = false;
+    this._preEcoBri = 100;
+    document.getElementById('btn-eco-mode')?.addEventListener('click', (e) => {
+      const slider = document.getElementById('master-brightness');
+      if (!slider) return;
+      if (!this._ecoActive) {
+        this._preEcoBri = Number(slider.value) || 100;
+        const ecoVal = Math.max(15, Math.round(this._preEcoBri * 0.6));
+        slider.value = String(ecoVal);
+        this._ecoActive = true;
+        e.currentTarget.classList.add('btn-primary');
+        e.currentTarget.classList.remove('btn-soft');
+        e.currentTarget.textContent = `🌿 Mode Éco actif (${ecoVal}%)`;
+      } else {
+        slider.value = String(this._preEcoBri);
+        this._ecoActive = false;
+        e.currentTarget.classList.remove('btn-primary');
+        e.currentTarget.classList.add('btn-soft');
+        e.currentTarget.textContent = '🌿 Mode Éco';
+      }
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+      slider.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
+
+  _sendWebNotif(title, body) {
+    if (!this._webNotifEnabled || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    try { new Notification(title, { body, icon: 'icons/icon-192.png' }); } catch {}
   }
 
   _renderTamadexUI() {
@@ -1956,6 +2147,17 @@ action:
         </span>
       `;
     }).join('');
+
+    // Render Generation Memorial
+    const mem = this.config?.petMemorial || [];
+    const mCnt = document.getElementById('pet-memorial-count');
+    if (mCnt) mCnt.textContent = String(mem.length);
+    const mList = document.getElementById('pet-memorial-list');
+    if (mList) {
+      mList.innerHTML = mem.length
+        ? mem.map((m) => `<div class="pl-row"><span><strong>Gen ${m.generation}</strong> — ${icons[m.species] || '🐾'} ${m.variant} (Âge ${m.age})</span><span class="muted-sm">${m.deathCause} • ${m.diedAt}</span></div>`).join('')
+        : '<div class="muted-sm">Aucune génération passée pour le moment.</div>';
+    }
   }
 
   async _runVoiceCommand(raw) {

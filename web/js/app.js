@@ -2196,6 +2196,8 @@ action:
   }
 
   _renderTamadexUI() {
+    const ap = this._activePet || this.config?.activePet || null;
+    this._updatePetStatus(ap || {});
     const dex = this.config?.tamadex || [];
     const cnt = document.getElementById('tamadex-count');
     if (cnt) cnt.textContent = String(dex.length);
@@ -2206,8 +2208,6 @@ action:
       return;
     }
     const icons = { cat: '🐱', robot: '🤖', alien: '👽', dragon: '🐉', dino: '🦖', ghost: '👻' };
-    const ap = this._activePet || this.config?.activePet || null;
-    if (ap && ap.species) this._updatePetStatus(ap);
     list.innerHTML = dex.map((e) => {
       const isActive = ap && ap.species === e.species && ap.rarity === e.rarity;
       return `

@@ -1489,7 +1489,7 @@ func (s *Server) handlePetInteract(w http.ResponseWriter, r *http.Request) {
 		Species string `json:"species"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
-	if body.Action == "revive" && engine.GetPetStatus().Alive {
+	if body.Action == "revive" && engine.GetPetState().Alive {
 		writeError(w, http.StatusConflict, "votre Tamagotchi est encore vivant : impossible d'éclore un nouvel œuf")
 		return
 	}

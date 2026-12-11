@@ -404,15 +404,7 @@ class WLEDStudioApp {
         this._updateStreamButton();
       });
     });
-    document.getElementById('btn-blackout').addEventListener('click', async () => {
-      this.stopStream();
-      const target = this.targetDevice || 'all';
-      await fetch(`api/blackout?target=${encodeURIComponent(target)}`, { method: 'POST' });
-      if (target === 'all') this.serverRunning = false;
-      this._updateStreamButton();
-      this.pipeline.renderBlack();
-      this.toast('Blackout envoyé', 'ok');
-    });
+    document.getElementById('btn-blackout').addEventListener('click', () => this.blackout());
 
     // LED Preview mode toggle
     document.getElementById('btn-led-mode').addEventListener('click', (e) => {
@@ -1382,7 +1374,22 @@ class WLEDStudioApp {
     }
   }
 
+  async blackout() {
+    this.stopStream();
+    const target = this.targetDevice || 'all';
+    await fetch(`api/blackout?target=${encodeURIComponent(target)}`, { method: 'POST' });
+    if (target === 'all') this.serverRunning = false;
+    this._updateStreamButton();
+    this.pipeline.renderBlack();
+    this.toast('Blackout envoyé', 'ok');
+  }
+
+  startServerEffect(effect, silent = false) {
+    return this._startServerEffect(effect, silent);
+  }
+
   async _startServerEffect(effect, silent = false) {
+    this.activeServerEffect = effect;
     const params = {
       speed: Number(document.getElementById('fx-speed').value) / 100,
       scale: Number(document.getElementById('fx-scale').value) / 100,
@@ -1395,6 +1402,8 @@ class WLEDStudioApp {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ effect, params, target: this.targetDevice || 'all' }),
     });
+    this.serverRunning = true;
+    this._updateStreamButton();
     if (!silent) this.toast(`Effet serveur "${effect}" lancé (mode autonome)`, 'ok');
   }
 
@@ -2209,8 +2218,8 @@ action:
       await fetch('api/clock/style', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ style: 'digital', color: '#22d3ee', target: t }) });
     } else if (/(météo|meteo|weather)/.test(q)) {
       await fetch(`api/weather-window/start?target=${encodeURIComponent(t)}`, { method: 'POST' });
-    } else if (/(tamagotchi|chat|dragon|pet)/.test(q)) {
-      await fetch('api/pet/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ species: q.includes('dragon') ? 'dragon' : 'cat', target: t }) });
+    } else if (/(tamagotchi|compagnon|chat|dragon|pet)/.test(q)) {
+      await fetch('api/pet/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target: t }) });
     } else if (/(respir|cohérence|coherence|breath)/.test(q)) {
       await fetch('api/breathing/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ inhale: 5, exhale: 5, target: t }) });
     } else if (/(dé|dice)/.test(q)) {

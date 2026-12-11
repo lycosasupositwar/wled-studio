@@ -97,9 +97,9 @@ func (e *Engine) StartSparkline(label string, values []float64, colorHex string)
 				buf := make([]byte, w*h*3)
 				chartTop := 0
 				if h >= 12 && topText != "" {
-					tw := measureText(topText)
-					drawBitmapText(buf, w, h, topText, (w-tw)/2, 1, 220, 232, 255)
-					chartTop = 7
+					headerH := maxInt(6, h/3)
+					drawAutoText(buf, w, h, topText, 0, headerH, tick, 220, 232, 255)
+					chartTop = headerH + 1
 				}
 				chartH := maxInt(2, h-chartTop)
 

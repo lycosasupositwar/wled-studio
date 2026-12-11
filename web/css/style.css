@@ -502,27 +502,102 @@ html, body {
 .form-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .form-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 
-.field { display: flex; flex-direction: column; gap: 5px; }
-.field span { font-size: 12px; color: var(--muted); }
-.field input[type="text"],
-.field input[type="number"],
-.field select {
-  width: 100%;
-  padding: 8px 10px;
-  border-radius: 9px;
+/* Unified modern form controls across the entire app (PIN, settings, widgets, modals...) */
+input[type="text"],
+input[type="password"],
+input[type="number"],
+input[type="url"],
+input[type="email"],
+input[type="search"],
+input[type="date"],
+input[type="time"],
+select,
+textarea {
+  padding: 9px 12px;
+  border-radius: 10px;
   border: 1px solid var(--border);
-  background: rgba(0, 0, 0, 0.35);
+  background: rgba(0, 0, 0, 0.32);
   color: var(--text);
   font-family: inherit;
   font-size: 13px;
+  line-height: 1.35;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+input[type="text"]::placeholder,
+input[type="password"]::placeholder,
+input[type="number"]::placeholder,
+input[type="url"]::placeholder,
+input[type="email"]::placeholder,
+input[type="search"]::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 0.72;
+}
+input[type="text"]:focus,
+input[type="password"]:focus,
+input[type="number"]:focus,
+input[type="url"]:focus,
+input[type="email"]:focus,
+input[type="search"]:focus,
+input[type="date"]:focus,
+input[type="time"]:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.22);
+}
+input[type="color"] {
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  padding: 2px;
+}
+
+html[data-theme="dark"] { color-scheme: dark; }
+html[data-theme="light"] { color-scheme: light; }
+
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 32px;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 14px;
+}
+select option {
+  background-color: #0f172a;
+  color: #f1f5f9;
+}
+#target-device-select {
+  height: 36px;
+  padding: 0 32px 0 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 150px;
+}
+
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field span { font-size: 12px; color: var(--muted); }
+.field input[type="text"],
+.field input[type="password"],
+.field input[type="number"],
+.field input[type="url"],
+.field input[type="email"],
+.field input[type="search"],
+.field input[type="date"],
+.field input[type="time"],
+.field select,
+.field textarea {
+  width: 100%;
 }
 .field input[type="color"] {
   width: 100%;
-  height: 36px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: transparent;
-  cursor: pointer;
 }
 .field.inline { flex-direction: row; align-items: center; gap: 10px; }
 .field.inline input[type="color"] { width: 48px; }
@@ -645,12 +720,14 @@ html, body {
   width: 170px;
 }
 .select-sm {
-  padding: 4px 8px;
-  border-radius: 7px;
+  padding: 7px 28px 7px 10px;
+  border-radius: 9px;
   border: 1px solid var(--border);
-  background: rgba(0, 0, 0, 0.4);
+  background-color: rgba(0, 0, 0, 0.35);
   color: var(--text);
-  font-size: 12px;
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
 }
 .slider-sm { width: 96px; margin-top: 0; }
 .timeline-header {

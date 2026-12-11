@@ -157,25 +157,63 @@ func (m *Manager) StartSleepTimer(minutes int) {
    ============================================================ */
 
 func drawDieFace(buf []byte, w, h, val int, r, g, b byte) {
-	// Draw clean rounded die border
-	for x := 1; x < w-1; x++ {
-		setPixSafe(buf, w, h, x, 0, 50, 62, 88)
-		setPixSafe(buf, w, h, x, h-1, 50, 62, 88)
-	}
-	for y := 1; y < h-1; y++ {
-		setPixSafe(buf, w, h, 0, y, 50, 62, 88)
-		setPixSafe(buf, w, h, w-1, y, 50, 62, 88)
-	}
-	pip := maxInt(1, minInt(w, h)/6)
-	lx := maxInt(2, w/4)
-	mx := w / 2
-	rx := minInt(w-2-pip, (w*3)/4)
-	ty := maxInt(2, h/4)
-	my := h / 2
-	by := minInt(h-2-pip, (h*3)/4)
+	// Always render a centered square die so rectangular panels (32x8, 32x16) never stretch
+	side := minInt(w, h)
+	ox := (w - side) / 2
+	oy := (h - side) / 2
 
-	dot := func(cx, cy int) {
-		fillRectSafe(buf, w, h, cx-pip/2, cy-pip/2, pip, pip, r, g, b)
+	// Rounded die border
+	for x := 1; x < side-1; x++ {
+		setPixSafe(buf, w, h, ox+x, oy, 55, 68, 96)
+		setPixSafe(buf, w, h, ox+x, oy+side-1, 55, 68, 96)
+	}
+	for y := 1; y < side-1; y++ {
+		setPixSafe(buf, w, h, ox, oy+y, 55, 68, 96)
+		setPixSafe(buf, w, h, ox+side-1, oy+y, 55, 68, 96)
+	}
+
+	if side <= 8 {
+		// Pixel-perfect symmetric 8x8 die layout
+		if val == 1 {
+			fillRectSafe(buf, w, h, ox+side/2-1, oy+side/2-1, 2, 2, r, g, b)
+			return
+		}
+		lx, rx := ox+2, ox+side-3
+		ty, by := oy+2, oy+side-3
+		mx, my := ox+side/2, oy+side/2
+		if side%2 == 0 {
+			mx, my = ox+side/2-1, oy+side/2-1
+		}
+		if val == 3 || val == 5 {
+			setPixSafe(buf, w, h, mx, my, r, g, b)
+		}
+		if val >= 2 {
+			setPixSafe(buf, w, h, lx, ty, r, g, b)
+			setPixSafe(buf, w, h, rx, by, r, g, b)
+		}
+		if val >= 4 {
+			setPixSafe(buf, w, h, rx, ty, r, g, b)
+			setPixSafe(buf, w, h, lx, by, r, g, b)
+		}
+		if val == 6 {
+			setPixSafe(buf, w, h, lx, my, r, g, b)
+			setPixSafe(buf, w, h, rx, my, r, g, b)
+		}
+		return
+	}
+
+	// Scaled symmetric pips for 9x9, 16x16, 32x32, 64x64+
+	pip := maxInt(1, side/6)
+	pad := maxInt(2, side/4)
+	lx := ox + pad - pip/2
+	mx := ox + (side-pip)/2
+	rx := ox + side - pad - (pip+1)/2
+	ty := oy + pad - pip/2
+	my := oy + (side-pip)/2
+	by := oy + side - pad - (pip+1)/2
+
+	dot := func(px, py int) {
+		fillRectSafe(buf, w, h, px, py, pip, pip, r, g, b)
 	}
 	if val == 1 || val == 3 || val == 5 {
 		dot(mx, my)
@@ -297,14 +335,26 @@ func (e *Engine) StartCoinFlip() string {
 			if w > 0 && h > 0 {
 				buf := make([]byte, w*h*3)
 				cx, cy := float64(w-1)/2.0, float64(h-1)/2.0
-				rx := math.Max(1.0, (float64(w)*0.38)*math.Abs(math.Cos(float64(step)*0.55)))
-				ry := float64(h) * 0.38
+				rBase := float64(minInt(w, h)) * 0.43
+				cosVal := math.Cos(float64(step) * 0.55)
+				rx := math.Max(0.85, rBase*math.Abs(cosVal))
+				ry := rBase
+				// Alternate cyan (PILE) and gold (FACE) sides while spinning
+				var cr, cg, cb byte = 250, 204, 21
+				if cosVal < 0 {
+					cr, cg, cb = 56, 189, 248
+				}
 				for y := 0; y < h; y++ {
 					for x := 0; x < w; x++ {
 						dx := (float64(x) - cx) / rx
 						dy := (float64(y) - cy) / ry
-						if dx*dx+dy*dy <= 1.0 {
-							setPixSafe(buf, w, h, x, y, 250, 204, 21)
+						d2 := dx*dx + dy*dy
+						if d2 <= 1.0 {
+							if d2 >= 0.62 {
+								setPixSafe(buf, w, h, x, y, cr, cg, cb) // bright rim
+							} else {
+								setPixSafe(buf, w, h, x, y, byte(float64(cr)*0.65), byte(float64(cg)*0.65), byte(float64(cb)*0.65))
+							}
 						}
 					}
 				}
@@ -316,11 +366,14 @@ func (e *Engine) StartCoinFlip() string {
 			case <-time.After(55 * time.Millisecond):
 			}
 		}
-		// Display final PILE (cyan) or FACE (gold)
+		// Display final PILE (cyan) or FACE (gold) adapted to every matrix resolution
 		var r, g, b byte = 56, 189, 248
+		initial := "P"
 		if res == "FACE" {
 			r, g, b = 250, 204, 21
+			initial = "F"
 		}
+		tick := 0
 		for {
 			select {
 			case <-stopCh:
@@ -331,14 +384,35 @@ func (e *Engine) StartCoinFlip() string {
 			w, h := e.targetDimensions(cfg)
 			if w > 0 && h > 0 {
 				buf := make([]byte, w*h*3)
-				tw := measureText(res)
-				drawBitmapText(buf, w, h, res, (w-tw)/2, maxInt(0, (h-5)/2), r, g, b)
+				cx, cy := float64(w-1)/2.0, float64(h-1)/2.0
+				rad := float64(minInt(w, h)) * 0.46
+				// Subtle circular coin halo in background
+				for y := 0; y < h; y++ {
+					for x := 0; x < w; x++ {
+						d := math.Hypot(float64(x)-cx, float64(y)-cy)
+						if d <= rad && d >= rad-1.15 {
+							setPixSafe(buf, w, h, x, y, r/3, g/3, b/3)
+						}
+					}
+				}
+				if w < 15 {
+					// Compact matrices (e.g. 8x8): alternate crisp centered coin letter ("P"/"F") and scrolling "PILE"/"FACE"
+					if (tick/20)%2 == 0 {
+						drawAutoText(buf, w, h, initial, 0, h, 0, r, g, b)
+					} else {
+						drawAutoText(buf, w, h, res, 0, h, tick/2, r, g, b)
+					}
+				} else {
+					// 16x16, 32x16, 32x32, 64x64+: centered auto-scaled "PILE" / "FACE"
+					drawAutoText(buf, w, h, res, 0, h, tick/2, r, g, b)
+				}
 				e.send(buf, w, h, "coin", cfg)
 			}
+			tick++
 			select {
 			case <-stopCh:
 				return
-			case <-time.After(350 * time.Millisecond):
+			case <-time.After(85 * time.Millisecond):
 			}
 		}
 	}()

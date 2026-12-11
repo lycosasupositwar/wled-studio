@@ -15,7 +15,9 @@ html[data-accent="cyan"]    { --accent: #06b6d4; --accent-2: #22d3ee; }
 html[data-theme="light"] {
   --bg: #f1f5f9;
   --bg-soft: #e2e8f0;
-  --panel: rgba(255, 255, 255, 0.96);
+  --bg-card: #ffffff;
+  --bg-panel: #ffffff;
+  --panel: #ffffff;
   --panel-solid: #ffffff;
   --border: rgba(15, 23, 42, 0.12);
   --border-strong: rgba(15, 23, 42, 0.24);
@@ -27,6 +29,32 @@ html[data-theme="light"] body {
   background: linear-gradient(160deg, #f8fafc 0%, #e2e8f0 100%);
   color: #0f172a;
 }
+html[data-theme="light"] .card,
+html[data-theme="light"] .modal-card {
+  background: #ffffff;
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.12);
+}
+html[data-theme="light"] .segmented {
+  background: #e2e8f0;
+}
+html[data-theme="light"] .seg-btn {
+  color: #475569;
+}
+html[data-theme="light"] .seg-btn.active {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+html[data-theme="light"] .fx-tile,
+html[data-theme="light"] .source-card {
+  background: #f8fafc;
+  color: #0f172a;
+}
+html[data-theme="light"] .fx-tile:hover,
+html[data-theme="light"] .source-card:hover {
+  background: #eef2ff;
+}
 html[data-theme="light"] .sidebar,
 html[data-theme="light"] .topbar,
 html[data-theme="light"] .mobile-nav {
@@ -37,20 +65,66 @@ html[data-theme="light"] .nav-item.active {
   color: #0f172a;
   background: rgba(139, 92, 246, 0.14);
 }
-html[data-theme="light"] .field input[type="text"],
-html[data-theme="light"] .field input[type="number"],
-html[data-theme="light"] .field input[type="url"],
-html[data-theme="light"] .field input[type="password"],
-html[data-theme="light"] .field input[type="date"],
-html[data-theme="light"] .field input[type="time"],
-html[data-theme="light"] .field select,
-html[data-theme="light"] .field textarea,
+html[data-theme="light"] input[type="text"],
+html[data-theme="light"] input[type="password"],
+html[data-theme="light"] input[type="number"],
+html[data-theme="light"] input[type="url"],
+html[data-theme="light"] input[type="email"],
+html[data-theme="light"] input[type="search"],
+html[data-theme="light"] input[type="date"],
+html[data-theme="light"] input[type="time"],
+html[data-theme="light"] select,
+html[data-theme="light"] textarea,
 html[data-theme="light"] .select-sm,
-html[data-theme="light"] .input-inline,
-html[data-theme="light"] .pl-add-bar select,
-html[data-theme="light"] .pl-add-bar input {
-  background: #f8fafc;
+html[data-theme="light"] .input-inline {
+  background-color: #f8fafc;
   color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.16);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+html[data-theme="light"] select,
+html[data-theme="light"] .select-sm,
+html[data-theme="light"] #target-device-select {
+  background-color: #ffffff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 14px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+html[data-theme="light"] select option {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+html[data-theme="light"] input[type="text"]:hover,
+html[data-theme="light"] input[type="password"]:hover,
+html[data-theme="light"] input[type="number"]:hover,
+html[data-theme="light"] input[type="url"]:hover,
+html[data-theme="light"] input[type="email"]:hover,
+html[data-theme="light"] input[type="search"]:hover,
+html[data-theme="light"] input[type="date"]:hover,
+html[data-theme="light"] input[type="time"]:hover,
+html[data-theme="light"] select:hover,
+html[data-theme="light"] textarea:hover {
+  border-color: rgba(15, 23, 42, 0.28);
+}
+html[data-theme="light"] input[type="text"]:focus,
+html[data-theme="light"] input[type="password"]:focus,
+html[data-theme="light"] input[type="number"]:focus,
+html[data-theme="light"] input[type="url"]:focus,
+html[data-theme="light"] input[type="email"]:focus,
+html[data-theme="light"] input[type="search"]:focus,
+html[data-theme="light"] input[type="date"]:focus,
+html[data-theme="light"] input[type="time"]:focus,
+html[data-theme="light"] select:focus,
+html[data-theme="light"] textarea:focus {
+  background: #ffffff;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.16);
+}
+html[data-theme="light"] input[type="color"] {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.16);
 }
 html[data-theme="light"] .mode-badge.server {
   background: #d1fae5;

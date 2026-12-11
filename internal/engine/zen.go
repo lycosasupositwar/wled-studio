@@ -26,14 +26,15 @@ func (e *Engine) StartAquarium() {
 	go func() {
 		rng := rand.New(rand.NewSource(time.Now().UnixNano()))
 		type fish struct {
-			x, y, vx float64
-			r, g, b  byte
+			nx, ny, vx float64 // normalized 0..1 coordinates so every matrix size looks balanced
+			r, g, b    byte
 		}
 		school := []fish{
-			{x: 3, y: 4, vx: 0.25, r: 249, g: 115, b: 22},
-			{x: 12, y: 8, vx: -0.20, r: 250, g: 204, b: 21},
-			{x: 7, y: 11, vx: 0.30, r: 236, g: 72, b: 153},
-			{x: 18, y: 6, vx: -0.28, r: 56, g: 189, b: 248},
+			{nx: 0.22, ny: 0.28, vx: 0.015, r: 249, g: 115, b: 22},
+			{nx: 0.72, ny: 0.52, vx: -0.012, r: 250, g: 204, b: 21},
+			{nx: 0.45, ny: 0.70, vx: 0.018, r: 236, g: 72, b: 153},
+			{nx: 0.80, ny: 0.35, vx: -0.016, r: 56, g: 189, b: 248},
+			{nx: 0.15, ny: 0.60, vx: 0.013, r: 52, g: 211, b: 153},
 		}
 		tick := 0
 		for {
@@ -46,56 +47,75 @@ func (e *Engine) StartAquarium() {
 			w, h := e.targetDimensions(cfg)
 			if w > 0 && h > 0 {
 				buf := make([]byte, w*h*3)
+				sandH := maxInt(1, h/8)
+				waterH := maxInt(2, h-sandH)
 				// Deep ocean gradient + sandy bottom
 				for y := 0; y < h; y++ {
 					ny := float64(y) / float64(maxInt(1, h-1))
 					for x := 0; x < w; x++ {
-						if y >= h-2 {
+						if y >= waterH {
 							setPixSafe(buf, w, h, x, y, 160, 130, 75) // sand
 						} else {
 							setPixSafe(buf, w, h, x, y, byte(4+ny*6), byte(28+(1-ny)*48), byte(70+(1-ny)*95))
 						}
 					}
 				}
-				// Swaying seaweed
-				for kx := 2; kx < w-1; kx += maxInt(5, w/4) {
-					kh := maxInt(3, h/3)
+				// Swaying seaweed scaled to panel
+				kelpStep := maxInt(4, w/4)
+				for kx := maxInt(1, w/8); kx < w-1; kx += kelpStep {
+					kh := maxInt(2, waterH/3)
 					for dy := 0; dy < kh; dy++ {
-						sway := int(math.Round(math.Sin(float64(tick)*0.12+float64(dy)*0.5+float64(kx)) * 0.8))
-						setPixSafe(buf, w, h, kx+sway, h-3-dy, 22, 163, 74)
+						sway := int(math.Round(math.Sin(float64(tick)*0.12+float64(dy)*0.5+float64(kx)) * 0.7))
+						setPixSafe(buf, w, h, kx+sway, waterH-1-dy, 22, 163, 74)
 					}
 				}
 				// Rising bubbles
-				for i := 0; i < maxInt(2, w/6); i++ {
+				for i := 0; i < maxInt(1, w/6); i++ {
 					bx := (i*7 + 3) % w
-					by := h - 3 - ((tick/2 + i*5) % maxInt(1, h-3))
+					by := waterH - 1 - ((tick/2 + i*5) % maxInt(1, waterH))
 					setPixSafe(buf, w, h, bx, by, 186, 230, 253)
 				}
-				// Swimming fish
-				for i := range school {
+				// Swimming fish count & sprite size adapted to matrix size
+				fishCount := len(school)
+				if minInt(w, h) <= 8 {
+					fishCount = 2
+				} else if minInt(w, h) <= 16 {
+					fishCount = 3
+				}
+				sc := maxInt(1, minInt(w, h)/20)
+				for i := 0; i < fishCount; i++ {
 					f := &school[i]
-					f.x += f.vx
-					if f.x < 1 {
-						f.x = 1
-						f.vx = 0.18 + rng.Float64()*0.18
+					f.nx += f.vx
+					if f.nx < 0.08 {
+						f.nx = 0.08
+						f.vx = 0.011 + rng.Float64()*0.011
 					}
-					if f.x > float64(w-2) {
-						f.x = float64(w - 2)
-						f.vx = -(0.18 + rng.Float64()*0.18)
+					if f.nx > 0.92 {
+						f.nx = 0.92
+						f.vx = -(0.011 + rng.Float64()*0.011)
 					}
-					fy := int(math.Round(f.y+math.Sin(float64(tick)*0.15+float64(i))*0.7)) % maxInt(1, h-3)
+					fx := int(math.Round(f.nx * float64(w-1)))
+					fy := int(math.Round(f.ny*float64(maxInt(1, waterH-2)) + math.Sin(float64(tick)*0.15+float64(i))*0.6))
 					if fy < 1 {
 						fy = 1
 					}
-					fx := int(math.Round(f.x))
+					if fy >= waterH {
+						fy = waterH - 1
+					}
 					dir := 1
 					if f.vx < 0 {
 						dir = -1
 					}
-					setPixSafe(buf, w, h, fx, fy, f.r, f.g, f.b)
-					setPixSafe(buf, w, h, fx-dir, fy, f.r, f.g, f.b)
-					setPixSafe(buf, w, h, fx-dir*2, fy-((tick/3)%2), f.r/2, f.g/2, f.b/2) // tail
-					setPixSafe(buf, w, h, fx+dir, fy, 255, 255, 255)                       // eye
+					if minInt(w, h) <= 8 {
+						// Crisp 2px fish on 8x8
+						setPixSafe(buf, w, h, fx, fy, f.r, f.g, f.b)
+						setPixSafe(buf, w, h, fx-dir, fy, f.r/2, f.g/2, f.b/2)
+					} else {
+						fillRectSafe(buf, w, h, fx, fy, sc, sc, f.r, f.g, f.b)
+						fillRectSafe(buf, w, h, fx-dir*sc, fy, sc, sc, f.r, f.g, f.b)
+						fillRectSafe(buf, w, h, fx-dir*2*sc, fy-((tick/3)%2)*sc, sc, sc, f.r/2, f.g/2, f.b/2) // tail
+						fillRectSafe(buf, w, h, fx+dir*sc, fy, sc, sc, 255, 255, 255)                           // eye
+					}
 				}
 				e.send(buf, w, h, "aquarium", cfg)
 			}
@@ -206,15 +226,23 @@ func (e *Engine) StartFireworks() {
 				for i := range buf {
 					buf[i] = byte(float64(buf[i]) * 0.72)
 				}
-				// Spawn a new burst every ~18 ticks
+				// Spawn a new burst scaled proportionally to matrix size (8x8 -> gentle, 32x32+ -> grand)
+				scale := float64(minInt(w, h)) / 16.0
+				if scale < 0.45 {
+					scale = 0.45
+				}
 				if tick%18 == 0 {
-					bx := float64(maxInt(2, w/6) + rng.Intn(maxInt(1, w-w/3)))
+					bx := float64(maxInt(1, w/5) + rng.Intn(maxInt(1, w-(w*2)/5)))
 					by := float64(maxInt(1, h/6) + rng.Intn(maxInt(1, h/2)))
 					hue := rng.Float64()
 					cr, cg, cb := hsvToRGB(hue, 0.95, 1.0)
-					for k := 0; k < 22; k++ {
-						ang := (float64(k) / 22.0) * math.Pi * 2.0
-						spd := 0.25 + rng.Float64()*0.55
+					count := maxInt(10, int(20.0*scale))
+					if count > 40 {
+						count = 40
+					}
+					for k := 0; k < count; k++ {
+						ang := (float64(k) / float64(count)) * math.Pi * 2.0
+						spd := (0.22 + rng.Float64()*0.48) * scale
 						sparks = append(sparks, spark{
 							x: bx, y: by,
 							vx: math.Cos(ang) * spd,
@@ -228,7 +256,7 @@ func (e *Engine) StartFireworks() {
 				for _, sp := range sparks {
 					sp.x += sp.vx
 					sp.y += sp.vy
-					sp.vy += 0.035 // gravity
+					sp.vy += 0.032 * scale // proportional gravity
 					sp.life -= 0.055
 					if sp.life > 0 {
 						setPixSafe(buf, w, h, int(math.Round(sp.x)), int(math.Round(sp.y)),
@@ -274,6 +302,7 @@ func (e *Engine) StartScoreboard(nameA, nameB string, scoreA, scoreB int, colorA
 		rB, gB, bB := parseHexColor(colorB)
 		sA := fmt.Sprintf("%d", scoreA)
 		sB := fmt.Sprintf("%d", scoreB)
+		tick := 0
 
 		for {
 			select {
@@ -293,19 +322,43 @@ func (e *Engine) StartScoreboard(nameA, nameB string, scoreA, scoreB int, colorA
 				for x := mid; x < w; x++ {
 					setPixSafe(buf, w, h, x, 0, rB, gB, bB)
 				}
-				// Center divider
-				for y := 2; y < h-1; y += 2 {
-					setPixSafe(buf, w, h, mid, y, 60, 72, 95)
+				// Center divider (skip on ultra-narrow 8px panels so digits have room!)
+				if w >= 12 {
+					for y := 2; y < h-1; y += 2 {
+						setPixSafe(buf, w, h, mid, y, 60, 72, 95)
+					}
 				}
-				sy := maxInt(2, (h-5)/2)
-				drawBitmapText(buf, w, h, sA, maxInt(1, (mid-measureText(sA))/2), sy, rA, gA, bA)
-				drawBitmapText(buf, w, h, sB, mid+maxInt(1, (w-mid-measureText(sB))/2), sy, rB, gB, bB)
+				// Pick largest fitting integer scale for both scores inside each half
+				halfW := mid
+				if w >= 12 {
+					halfW = mid - 1
+				}
+				availH := maxInt(5, h-2)
+				sc := maxInt(1, availH/6)
+				for sc > 1 && (measureCompactText(sA, sc) > halfW || measureCompactText(sB, sc) > halfW) {
+					sc--
+				}
+				wA := measureCompactText(sA, sc)
+				wB := measureCompactText(sB, sc)
+				if wA <= halfW && wB <= halfW {
+					sy := 1 + maxInt(0, (h-1-5*sc)/2)
+					drawCompactText(buf, w, h, sA, maxInt(0, (halfW-wA)/2), sy, sc, rA, gA, bA)
+					drawCompactText(buf, w, h, sB, w-halfW+maxInt(0, (halfW-wB)/2), sy, sc, rB, gB, bB)
+				} else {
+					// If 2-digit scores exceed an 8x8 width, alternate Team A / Team B cleanly
+					if (tick/10)%2 == 0 {
+						drawAutoText(buf, w, h, sA, 1, h-1, tick, rA, gA, bA)
+					} else {
+						drawAutoText(buf, w, h, sB, 1, h-1, tick, rB, gB, bB)
+					}
+				}
 				e.send(buf, w, h, "scoreboard", cfg)
 			}
+			tick++
 			select {
 			case <-stopCh:
 				return
-			case <-time.After(300 * time.Millisecond):
+			case <-time.After(180 * time.Millisecond):
 			}
 		}
 	}()

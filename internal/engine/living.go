@@ -795,31 +795,34 @@ func (e *Engine) StartWeatherWindow() {
 					}
 				}
 
-				// Sun or Moon + Stars
+				// Sun or Moon + Stars (scaled cleanly to matrix size!)
 				if code <= 2 {
-					sx, sy := maxInt(2, w/4), maxInt(2, h/4)
+					sx, sy := maxInt(1, w/4), maxInt(1, h/4)
+					sunR := maxInt(1, minInt(w, h)/8)
 					if isDay {
-						for dy := -2; dy <= 2; dy++ {
-							for dx := -2; dx <= 2; dx++ {
-								if dx*dx+dy*dy <= 4 {
+						for dy := -sunR; dy <= sunR; dy++ {
+							for dx := -sunR; dx <= sunR; dx++ {
+								if dx*dx+dy*dy <= sunR*sunR {
 									setPixSafe(buf, w, h, sx+dx, sy+dy, 253, 224, 71)
 								}
 							}
 						}
 						if (tick/4)%2 == 0 {
-							setPixSafe(buf, w, h, sx-3, sy, 250, 204, 21)
-							setPixSafe(buf, w, h, sx+3, sy, 250, 204, 21)
-							setPixSafe(buf, w, h, sx, sy-3, 250, 204, 21)
-							setPixSafe(buf, w, h, sx, sy+3, 250, 204, 21)
+							ray := sunR + 1
+							setPixSafe(buf, w, h, sx-ray, sy, 250, 204, 21)
+							setPixSafe(buf, w, h, sx+ray, sy, 250, 204, 21)
+							setPixSafe(buf, w, h, sx, sy-ray, 250, 204, 21)
+							setPixSafe(buf, w, h, sx, sy+ray, 250, 204, 21)
 						}
 					} else {
 						// Moon + twinkling stars
-						for dy := -1; dy <= 1; dy++ {
-							for dx := -1; dx <= 1; dx++ {
+						moonR := maxInt(1, sunR-1)
+						for dy := -moonR; dy <= moonR; dy++ {
+							for dx := -moonR; dx <= moonR; dx++ {
 								setPixSafe(buf, w, h, sx+dx, sy+dy, 226, 232, 240)
 							}
 						}
-						for i := 0; i < 8; i++ {
+						for i := 0; i < maxInt(3, w/2); i++ {
 							tw := byte(120 + ((tick+i*7)%3)*45)
 							setPixSafe(buf, w, h, (i*13+5)%w, (i*7+2)%maxInt(1, h-2), tw, tw, 255)
 						}
@@ -930,6 +933,7 @@ func (e *Engine) StartClockStyle(style, colorHex string) {
 
 	go func() {
 		r, g, b := parseHexColor(colorHex)
+		tick := 0
 		for {
 			select {
 			case <-stopCh:
@@ -945,8 +949,12 @@ func (e *Engine) StartClockStyle(style, colorHex string) {
 				case "analog":
 					cx, cy := float64(w-1)/2.0, float64(h-1)/2.0
 					rad := math.Min(cx, cy)
-					// 12 hour markers
-					for m := 0; m < 12; m++ {
+					// 4 cardinal markers on compact 8x8, 12 hour markers on 12x12+
+					step := 1
+					if minInt(w, h) < 12 {
+						step = 3
+					}
+					for m := 0; m < 12; m += step {
 						ang := float64(m)*math.Pi/6.0 - math.Pi/2.0
 						mx := int(math.Round(cx + math.Cos(ang)*rad))
 						my := int(math.Round(cy + math.Sin(ang)*rad))
@@ -966,16 +974,18 @@ func (e *Engine) StartClockStyle(style, colorHex string) {
 					setPixSafe(buf, w, h, int(math.Round(cx)), int(math.Round(cy)), 255, 255, 255)
 
 				case "binary":
-					// 6-column BCD binary clock (H1, H2, M1, M2, S1, S2)
+					// 6-column BCD binary clock centered horizontally & vertically
 					digits := [6]int{now.Hour() / 10, now.Hour() % 10, now.Minute() / 10, now.Minute() % 10, now.Second() / 10, now.Second() % 10}
 					cols := [6][3]byte{{r, g, b}, {r, g, b}, {34, 197, 94}, {34, 197, 94}, {236, 72, 153}, {236, 72, 153}}
 					cellW := maxInt(1, w/6)
 					cellH := maxInt(1, h/4)
+					ox := (w - cellW*6) / 2
+					oy := (h - cellH*4) / 2
 					for c := 0; c < 6; c++ {
 						for bit := 0; bit < 4; bit++ {
 							on := (digits[c]>>bit)&1 == 1
-							x0 := c * cellW
-							y0 := h - (bit+1)*cellH
+							x0 := ox + c*cellW
+							y0 := oy + (3-bit)*cellH
 							for dy := 0; dy < cellH; dy++ {
 								for dx := 0; dx < cellW; dx++ {
 									if cellW >= 3 && dx == cellW-1 {
@@ -994,26 +1004,25 @@ func (e *Engine) StartClockStyle(style, colorHex string) {
 						}
 					}
 
-				default: // "big" full-screen HH:MM
+				default: // "big" full-screen auto-scaled HH / MM
 					top := fmt.Sprintf("%02d", now.Hour())
 					bot := fmt.Sprintf("%02d", now.Minute())
-					if h >= 14 {
-						tw := measureText(top)
-						drawBitmapText(buf, w, h, top, (w-tw)/2, maxInt(1, h/2-6), r, g, b)
-						bw := measureText(bot)
-						drawBitmapText(buf, w, h, bot, (w-bw)/2, minInt(h-6, h/2+1), 248, 250, 252)
+					if h >= 12 {
+						topH := h / 2
+						drawAutoText(buf, w, h, top, 0, topH, tick, r, g, b)
+						drawAutoText(buf, w, h, bot, topH, h-topH, tick, 248, 250, 252)
 					} else {
 						line := top + ":" + bot
-						lw := measureText(line)
-						drawBitmapText(buf, w, h, line, (w-lw)/2, maxInt(0, (h-5)/2), r, g, b)
+						drawAutoText(buf, w, h, line, 0, h, tick, r, g, b)
 					}
 				}
 				e.send(buf, w, h, "clock:"+style, cfg)
 			}
+			tick++
 			select {
 			case <-stopCh:
 				return
-			case <-time.After(250 * time.Millisecond):
+			case <-time.After(180 * time.Millisecond):
 			}
 		}
 	}()

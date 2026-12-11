@@ -109,10 +109,15 @@ func (e *Engine) StartRSSTicker(feedURL, colorHex string) {
 			if w > 0 && h > 0 {
 				buf := make([]byte, w*h*3)
 				if h >= 14 {
-					drawBitmapText(buf, w, h, "NEWS", 1, 1, 248, 113, 113)
-					drawBitmapText(buf, w, h, text, int(math.Round(scrollX)), minInt(h-6, h/2+1), r, g, b)
+					topH := maxInt(6, h/3)
+					drawAutoText(buf, w, h, "NEWS", 0, topH, 0, 248, 113, 113)
+					sc := maxInt(1, (h-topH)/8)
+					tw = measureScaledText(text, sc)
+					ty := topH + maxInt(0, (h-topH-5*sc)/2)
+					drawScaledText(buf, w, h, text, int(math.Round(scrollX)), ty, sc, r, g, b)
 				} else {
-					drawBitmapText(buf, w, h, text, int(math.Round(scrollX)), maxInt(0, (h-5)/2), r, g, b)
+					drawCompactText(buf, w, h, text, int(math.Round(scrollX)), maxInt(0, (h-5)/2), 1, r, g, b)
+					tw = measureCompactText(text, 1)
 				}
 				e.send(buf, w, h, "rss", cfg)
 				scrollX -= 0.48
@@ -228,14 +233,20 @@ func (e *Engine) StartCryptoTicker(coins string) {
 					line = fmt.Sprintf("%s %.2fE %s%.1f%%", q.Symbol, q.Price, sign, q.Change)
 				}
 			}
-			tw := measureText(line)
 			cfg := e.store.Get()
 			w, h := e.targetDimensions(cfg)
 			if w > 0 && h > 0 {
 				buf := make([]byte, w*h*3)
-				drawBitmapText(buf, w, h, line, int(math.Round(scrollX)), maxInt(0, (h-5)/2), r, g, b)
+				sc := maxInt(1, h/10)
+				tw := measureScaledText(line, sc)
+				if h <= 10 {
+					tw = measureCompactText(line, 1)
+					drawCompactText(buf, w, h, line, int(math.Round(scrollX)), maxInt(0, (h-5)/2), 1, r, g, b)
+				} else {
+					drawScaledText(buf, w, h, line, int(math.Round(scrollX)), maxInt(0, (h-5*sc)/2), sc, r, g, b)
+				}
 				e.send(buf, w, h, "crypto", cfg)
-				scrollX -= 0.48
+				scrollX -= 0.48 * float64(sc)
 				if scrollX < float64(-tw-4) {
 					scrollX = float64(w + 2)
 					idx++

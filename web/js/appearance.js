@@ -4,7 +4,7 @@
 const STORAGE_KEY = 'wledStudio.appearance.v2';
 
 const DEFAULTS = {
-  theme: 'dark',   // dark | light
+  theme: 'light',   // light | dark
   accent: 'violet', // violet | blue | emerald | rose | amber | cyan
   ledStyle: 'dots', // dots | glow | pixel
 };
@@ -20,7 +20,7 @@ export class AppearanceManager {
   _load() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-      const theme = saved.theme === 'light' ? 'light' : 'dark';
+      const theme = saved.theme === 'dark' ? 'dark' : 'light';
       return { ...DEFAULTS, ...saved, theme };
     } catch {
       return { ...DEFAULTS };
@@ -37,6 +37,8 @@ export class AppearanceManager {
     html.setAttribute('data-accent', this.state.accent);
     html.setAttribute('data-led-style', this.state.ledStyle);
     html.removeAttribute('data-layout');
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', this.state.theme === 'light' ? '#f8fafc' : '#0b0f19');
 
     if (this.app.pipeline) {
       this.app.pipeline.ledMode = this.state.ledStyle !== 'pixel';

@@ -202,30 +202,33 @@ func (e *Engine) renderClockWeatherFrame(buf []byte, w, h int, wc config.Weather
 	snap := fetchWeatherIfNeeded(wc)
 
 	if h >= 14 {
-		// Top half: Clock centered
-		tw := measureText(timeStr)
-		tx := (w - tw) / 2
-		ty := maxInt(1, h/2-6)
-		drawBitmapText(buf, w, h, timeStr, tx, ty, r, g, b)
+		// Top half: Clock auto-scaled & never clipped (fits 16x16 with compact 3x5, scales 2x on 32x32+)
+		topH := h / 2
+		drawAutoText(buf, w, h, timeStr, 0, topH, frame, r, g, b)
 
 		// Bottom half: Weather icon + temperature
 		if snap.Valid {
 			tempStr := fmt.Sprintf("%d°", int(math.Round(snap.TempC)))
-			totalW := 8 + measureText(tempStr)
-			bx := (w - totalW) / 2
-			by := minInt(h-6, h/2+2)
-			drawWeatherIcon(buf, w, h, snap.WMOCode, bx, by-1, frame/2)
-			drawBitmapText(buf, w, h, tempStr, bx+8, by, 255, 215, 90)
+			botY := topH
+			botH := h - topH
+			if w >= 18 {
+				tw := measureCompactText(tempStr, 1)
+				totalW := 8 + tw
+				bx := (w - totalW) / 2
+				by := botY + maxInt(0, (botH-5)/2)
+				drawWeatherIcon(buf, w, h, snap.WMOCode, bx, by-1, frame/2)
+				drawCompactText(buf, w, h, tempStr, bx+8, by, 1, 255, 215, 90)
+			} else {
+				drawAutoText(buf, w, h, tempStr, botY, botH, frame, 255, 215, 90)
+			}
 		}
 	} else {
-		// Compact 8-row panel: alternate clock and weather every 4 seconds
-		if (frame/16)%2 == 0 || !snap.Valid {
-			tw := measureText(timeStr)
-			drawBitmapText(buf, w, h, timeStr, (w-tw)/2, maxInt(0, (h-5)/2), r, g, b)
+		// Compact 8-row panel: alternate clock and weather (auto-scrolls smoothly on 8x8!)
+		if (frame/24)%2 == 0 || !snap.Valid {
+			drawAutoText(buf, w, h, timeStr, 0, h, frame, r, g, b)
 		} else {
 			tempStr := fmt.Sprintf("%d°", int(math.Round(snap.TempC)))
-			tw := measureText(tempStr)
-			drawBitmapText(buf, w, h, tempStr, (w-tw)/2, maxInt(0, (h-5)/2), 255, 215, 90)
+			drawAutoText(buf, w, h, tempStr, 0, h, frame, 255, 215, 90)
 		}
 	}
 }
@@ -498,30 +501,16 @@ func (e *Engine) StartWidget(label, value, colorHex string) {
 			if w > 0 && h > 0 {
 				buf := make([]byte, w*h*3)
 				if h >= 14 && label != "" {
-					// Top row: label (scroll if wider than panel), Bottom row: bright value
-					lw := measureText(label)
-					lx := (w - lw) / 2
-					if lw > w {
-						lx = w - int(math.Mod(scroll, float64(lw+w+2)))
-					}
-					drawBitmapText(buf, w, h, label, lx, maxInt(1, h/2-6), 165, 180, 210)
-					vw := measureText(value)
-					vx := (w - vw) / 2
-					if vw > w {
-						vx = w - int(math.Mod(scroll, float64(vw+w+2)))
-					}
-					drawBitmapText(buf, w, h, value, vx, minInt(h-6, h/2+2), r, g, b)
+					// Top row: label, Bottom row: bright value (auto-scaled or auto-scrolled)
+					topH := h / 2
+					drawAutoText(buf, w, h, label, 0, topH, int(scroll), 165, 180, 210)
+					drawAutoText(buf, w, h, value, topH, h-topH, int(scroll), r, g, b)
 				} else {
 					combined := value
 					if label != "" {
 						combined = label + " " + value
 					}
-					tw := measureText(combined)
-					x := (w - tw) / 2
-					if tw > w {
-						x = w - int(math.Mod(scroll, float64(tw+w+2)))
-					}
-					drawBitmapText(buf, w, h, combined, x, maxInt(0, (h-5)/2), r, g, b)
+					drawAutoText(buf, w, h, combined, 0, h, int(scroll), r, g, b)
 				}
 				e.send(buf, w, h, "widget:"+label, cfg)
 				scroll += 0.5
@@ -565,6 +554,7 @@ func (e *Engine) StartCountdown(title string, seconds int, targetDate string, co
 
 	go func() {
 		r, g, b := parseHexColor(colorHex)
+		tick := 0
 		for {
 			select {
 			case <-stopCh:
@@ -595,20 +585,19 @@ func (e *Engine) StartCountdown(title string, seconds int, targetDate string, co
 			if w > 0 && h > 0 {
 				buf := make([]byte, w*h*3)
 				if h >= 14 && title != "" {
-					tw := measureText(title)
-					drawBitmapText(buf, w, h, title, (w-tw)/2, maxInt(1, h/2-6), 200, 215, 240)
-					vw := measureText(val)
-					drawBitmapText(buf, w, h, val, (w-vw)/2, minInt(h-6, h/2+2), r, g, b)
+					topH := h / 2
+					drawAutoText(buf, w, h, title, 0, topH, tick, 200, 215, 240)
+					drawAutoText(buf, w, h, val, topH, h-topH, tick, r, g, b)
 				} else {
-					vw := measureText(val)
-					drawBitmapText(buf, w, h, val, (w-vw)/2, maxInt(0, (h-5)/2), r, g, b)
+					drawAutoText(buf, w, h, val, 0, h, tick, r, g, b)
 				}
 				e.send(buf, w, h, "countdown", cfg)
 			}
+			tick++
 			select {
 			case <-stopCh:
 				return
-			case <-time.After(500 * time.Millisecond):
+			case <-time.After(140 * time.Millisecond):
 			}
 		}
 	}()
@@ -635,6 +624,7 @@ func (e *Engine) StartPomodoro(workMin, breakMin int) {
 		isBreak := false
 		phaseTotal := time.Duration(workMin) * time.Minute
 		phaseStart := time.Now()
+		tick := 0
 		for {
 			select {
 			case <-stopCh:
@@ -678,20 +668,19 @@ func (e *Engine) StartPomodoro(workMin, breakMin int) {
 			w, h := e.targetDimensions(cfg)
 			if w > 0 && h > 0 {
 				buf := make([]byte, w*h*3)
-				if h >= 14 {
-					lw := measureText(label)
-					drawBitmapText(buf, w, h, label, (w-lw)/2, 1, r, g, b)
-					tw := measureText(timeStr)
-					drawBitmapText(buf, w, h, timeStr, (w-tw)/2, maxInt(7, h/2-2), 240, 244, 255)
-				} else {
-					tw := measureText(timeStr)
-					drawBitmapText(buf, w, h, timeStr, (w-tw)/2, maxInt(0, (h-6)/2), r, g, b)
-				}
-				// Bottom progress bar (2 rows high if h >= 12)
 				barH := 1
 				if h >= 12 {
 					barH = 2
 				}
+				availH := h - barH
+				if availH >= 12 {
+					topH := availH / 2
+					drawAutoText(buf, w, h, label, 0, topH, tick, r, g, b)
+					drawAutoText(buf, w, h, timeStr, topH, availH-topH, tick, 240, 244, 255)
+				} else {
+					drawAutoText(buf, w, h, timeStr, 0, availH, tick, r, g, b)
+				}
+				// Bottom progress bar
 				filled := int(math.Round(progress * float64(w)))
 				for y := h - barH; y < h; y++ {
 					for x := 0; x < w; x++ {
@@ -705,10 +694,11 @@ func (e *Engine) StartPomodoro(workMin, breakMin int) {
 				}
 				e.send(buf, w, h, "pomodoro", cfg)
 			}
+			tick++
 			select {
 			case <-stopCh:
 				return
-			case <-time.After(250 * time.Millisecond):
+			case <-time.After(140 * time.Millisecond):
 			}
 		}
 	}()
@@ -756,17 +746,14 @@ func (e *Engine) StartAirQuality() {
 					uvStr = "UV --"
 				}
 				if h >= 14 {
-					aw := measureText(aqiStr)
-					drawBitmapText(buf, w, h, aqiStr, (w-aw)/2, maxInt(1, h/2-6), r, g, b)
-					uw := measureText(uvStr)
-					drawBitmapText(buf, w, h, uvStr, (w-uw)/2, minInt(h-6, h/2+2), 250, 204, 21)
+					topH := h / 2
+					drawAutoText(buf, w, h, aqiStr, 0, topH, frame, r, g, b)
+					drawAutoText(buf, w, h, uvStr, topH, h-topH, frame, 250, 204, 21)
 				} else {
-					if (frame/12)%2 == 0 {
-						aw := measureText(aqiStr)
-						drawBitmapText(buf, w, h, aqiStr, (w-aw)/2, maxInt(0, (h-5)/2), r, g, b)
+					if (frame/24)%2 == 0 {
+						drawAutoText(buf, w, h, aqiStr, 0, h, frame, r, g, b)
 					} else {
-						uw := measureText(uvStr)
-						drawBitmapText(buf, w, h, uvStr, (w-uw)/2, maxInt(0, (h-5)/2), 250, 204, 21)
+						drawAutoText(buf, w, h, uvStr, 0, h, frame, 250, 204, 21)
 					}
 				}
 				e.send(buf, w, h, "aqi", cfg)
@@ -775,7 +762,7 @@ func (e *Engine) StartAirQuality() {
 			select {
 			case <-stopCh:
 				return
-			case <-time.After(350 * time.Millisecond):
+			case <-time.After(140 * time.Millisecond):
 			}
 		}
 	}()

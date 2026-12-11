@@ -237,6 +237,12 @@ class WLEDStudioApp {
       // let _pollServerPreview() drive the LED preview with the real frame currently on the LEDs!
       if (this.serverRunning && !this.streaming) return;
 
+      // Mirror real hardware state: if neither server nor live stream is running, show LEDs OFF (no fake demo animation!)
+      if (!this.streaming) {
+        this.pipeline.renderBlack();
+        return;
+      }
+
       const src = this.sources.getFrameSource(this.pipeline.width, this.pipeline.height);
       const packet = this.pipeline.processFrame(src);
 
@@ -1445,6 +1451,11 @@ class WLEDStudioApp {
         label.textContent = `LIVE • ${s.source || 'web'}`;
       } else {
         label.textContent = 'En veille';
+        const sub = document.getElementById('active-source-subtitle');
+        if (sub) sub.textContent = 'Panneau éteint — choisissez un contenu pour le lancer';
+        const mb = document.getElementById('source-mode-badge');
+        if (mb) { mb.textContent = 'Éteint'; mb.className = 'mode-badge'; }
+        this.pipeline.renderBlack();
       }
     } catch {
       const connPill = document.getElementById('conn-status-pill');

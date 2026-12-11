@@ -314,6 +314,12 @@ export class LEDPipeline {
     ctx.restore();
   }
 
+  renderBlack() {
+    const w = this.width;
+    const h = this.height;
+    this._renderPreview(new Uint8ClampedArray(w * h * 4), w, h);
+  }
+
   _renderPreview(rgba, w, h) {
     const pCtx = this.previewCtx;
     const pw = this.previewCanvas.width;

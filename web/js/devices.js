@@ -259,7 +259,7 @@ export class DeviceManager {
         this.discoveredEl.querySelectorAll('[data-run-ps]').forEach((b) => {
           b.addEventListener('click', async () => {
             this.app.stopStream();
-            await fetch(`api/effect/stop?target=all`, { method: 'POST' });
+            await fetch(`api/effect/stop?target=${encodeURIComponent(dev.id)}`, { method: 'POST' });
             const r = await fetch(`api/wled/preset/activate?host=${encodeURIComponent(b.dataset.psHost)}`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -273,6 +273,9 @@ export class DeviceManager {
       }
     } else if (act === 'power-on' || act === 'power-off') {
       const on = act === 'power-on';
+      if (!on) {
+        await fetch(`api/effect/stop?target=${encodeURIComponent(dev.id)}`, { method: 'POST' }).catch(() => {});
+      }
       const resp = await fetch(`api/wled/state?host=${encodeURIComponent(host)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

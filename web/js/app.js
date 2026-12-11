@@ -1202,29 +1202,39 @@ class WLEDStudioApp {
 
     document.getElementById('btn-roll-dice')?.addEventListener('click', async () => {
       this.stopStream();
+      if (this._boardgameTimer) { clearTimeout(this._boardgameTimer); this._boardgameTimer = null; }
       const t = encodeURIComponent(this.targetDevice || 'all');
+      const el = document.getElementById('boardgame-result');
+      if (el) el.textContent = '🎲 Le dé roule…';
       const resp = await fetch(`api/dice/roll?target=${t}`, { method: 'POST' });
       if (resp.ok) {
         const res = await resp.json();
         this.serverRunning = true;
         this._updateStreamButton();
-        const el = document.getElementById('boardgame-result');
-        if (el) el.textContent = `🎲 Résultat du dé : ${res.result} !`;
-        this.toast(`🎲 Le dé tombe sur ${res.result} !`, 'ok');
+        this._boardgameTimer = setTimeout(() => {
+          this._boardgameTimer = null;
+          if (el) el.textContent = `🎲 Résultat du dé : ${res.result} !`;
+          this.toast(`🎲 Le dé tombe sur ${res.result} !`, 'ok');
+        }, 2250);
       }
     });
 
     document.getElementById('btn-flip-coin')?.addEventListener('click', async () => {
       this.stopStream();
+      if (this._boardgameTimer) { clearTimeout(this._boardgameTimer); this._boardgameTimer = null; }
       const t = encodeURIComponent(this.targetDevice || 'all');
+      const el = document.getElementById('boardgame-result');
+      if (el) el.textContent = '🪙 La pièce tourne…';
       const resp = await fetch(`api/coin/flip?target=${t}`, { method: 'POST' });
       if (resp.ok) {
         const res = await resp.json();
         this.serverRunning = true;
         this._updateStreamButton();
-        const el = document.getElementById('boardgame-result');
-        if (el) el.textContent = `🪙 Résultat : ${res.result} !`;
-        this.toast(`🪙 C’est ${res.result} !`, 'ok');
+        this._boardgameTimer = setTimeout(() => {
+          this._boardgameTimer = null;
+          if (el) el.textContent = `🪙 Résultat : ${res.result} !`;
+          this.toast(`🪙 C’est ${res.result} !`, 'ok');
+        }, 1000);
       }
     });
 
@@ -2254,7 +2264,10 @@ action:
     } else if (/(météo|meteo|weather)/.test(q)) {
       await fetch(`api/weather-window/start?target=${encodeURIComponent(t)}`, { method: 'POST' });
     } else if (/(tamagotchi|compagnon|chat|dragon|pet)/.test(q)) {
-      await fetch('api/pet/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target: t }) });
+      const resp = await fetch('api/pet/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target: t }) });
+      if (!resp.ok) {
+        return this.toast('🥚 Aucun compagnon actif : faites d’abord éclore un œuf dans Outils !', 'err');
+      }
     } else if (/(respir|cohérence|coherence|breath)/.test(q)) {
       await fetch('api/breathing/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ inhale: 5, exhale: 5, target: t }) });
     } else if (/(dé|dice)/.test(q)) {
@@ -2324,9 +2337,14 @@ action:
         await fetch(`api/weather-window/start?target=${encodeURIComponent(t)}`, { method: 'POST' });
         this.serverRunning = true; this._updateStreamButton();
       } else if (m.action === 'pet') {
+        const resp = await fetch('api/pet/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target: t }) });
+        if (!resp.ok) {
+          this.toast('🥚 Aucun compagnon actif : faites d’abord éclore un œuf dans Outils !', 'err');
+          return;
+        }
         this.stopStream();
-        await fetch('api/pet/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target: t }) });
         this.serverRunning = true; this._updateStreamButton();
+        this.toast('🐾 Compagnon affiché sur le panneau !', 'ok');
       } else if (m.action === 'blackout') {
         this.blackout();
       } else {

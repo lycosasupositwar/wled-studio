@@ -59,12 +59,19 @@ export class PlaylistManager {
     await this.save();
     const t = encodeURIComponent(this.app.targetDevice || 'all');
     const resp = await fetch(`api/playlist/start?target=${t}`, { method: 'POST' });
-    if (resp.ok) this.app.toast('Playlist 24/7 lancée sur le serveur !', 'ok');
+    if (resp.ok) {
+      this.app.serverRunning = true;
+      this.app._updateStreamButton();
+      this.app.toast('Playlist 24/7 lancée sur le serveur !', 'ok');
+    }
   }
 
   async stopServer() {
-    const t = encodeURIComponent(this.app.targetDevice || 'all');
+    const rawTarget = this.app.targetDevice || 'all';
+    const t = encodeURIComponent(rawTarget);
     await fetch(`api/playlist/stop?target=${t}`, { method: 'POST' });
+    if (rawTarget === 'all') this.app.serverRunning = false;
+    this.app._updateStreamButton();
     this.app.toast('Playlist serveur arrêtée', 'ok');
   }
 

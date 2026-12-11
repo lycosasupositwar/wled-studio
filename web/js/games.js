@@ -86,10 +86,11 @@ export class ArcadeManager {
       }
     });
 
-    // Keyboard controls when Arcade view is active
+    // Keyboard controls when Arcade subpanel is active inside Afficher
     window.addEventListener('keydown', (e) => {
-      const view = document.getElementById('view-arcade');
-      if (!view || !view.classList.contains('active')) return;
+      const view = document.getElementById('view-display');
+      const playPanel = document.querySelector('[data-subpanel="disp-play"]');
+      if (!view?.classList.contains('active') || !playPanel?.classList.contains('active')) return;
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
       if (this.game === 'pong2p' && this.pong2p) {
         if (e.code === 'KeyW') { e.preventDefault(); this.pong2p.p1 = Math.max(0, this.pong2p.p1 - 1); return; }

@@ -72,8 +72,8 @@ class WLEDStudioApp {
 
   async _pollServerPreview() {
     if (!this.serverRunning || this.streaming || this._previewBusy) return;
-    const studioView = document.getElementById('view-studio');
-    if (!studioView || !studioView.classList.contains('active')) return;
+    const displayView = document.getElementById('view-display');
+    if (!displayView || !displayView.classList.contains('active')) return;
     this._previewBusy = true;
     try {
       const t = encodeURIComponent(this.targetDevice || 'all');
@@ -132,6 +132,12 @@ class WLEDStudioApp {
         if (infoEl && ad.sunrise && ad.sunset) {
           infoEl.textContent = `☀️ Lever : ${ad.sunrise} • 🌙 Coucher : ${ad.sunset} (Open-Meteo)`;
         }
+      }
+
+      // First-launch guided banner (shown when 0 controllers exist)
+      const onboarding = document.getElementById('first-launch-banner');
+      if (onboarding) {
+        onboarding.classList.toggle('hidden', (this.config.devices || []).length > 0);
       }
 
       // Sync Multi-Panel Scenes UI, MQTT, Rooms, Uptime, Events, Macros, Tamadex & Kiosk
@@ -258,9 +264,11 @@ class WLEDStudioApp {
     requestAnimationFrame(tick);
   }
 
-  /* ---- Navigation ---- */
+  /* ---- Navigation (5 action-oriented views + backwards-compatible aliases) ---- */
   _initNavigation() {
-    const switchView = (name) => {
+    const alias = { studio: 'display', effects: 'display', arcade: 'display', connect: 'settings' };
+    const switchView = (rawName) => {
+      const name = alias[rawName] || rawName;
       document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
       document.querySelectorAll('.nav-item, .mnav-item').forEach((b) =>
         b.classList.toggle('active', b.dataset.view === name)
@@ -271,6 +279,22 @@ class WLEDStudioApp {
     document.querySelectorAll('[data-view]').forEach((btn) => {
       btn.addEventListener('click', () => switchView(btn.dataset.view));
     });
+
+    // First-launch onboarding CTA -> jump to Panneaux & scan network
+    document.getElementById('btn-onboarding-add')?.addEventListener('click', () => {
+      switchView('devices');
+      this.devices.discoverLAN();
+    });
+
+    // Unified File dropdown menu in Pixel Art Editor
+    const fBtn = document.getElementById('btn-file-menu');
+    const fPop = document.getElementById('file-menu-pop');
+    fBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      fPop?.classList.toggle('hidden');
+    });
+    fPop?.addEventListener('click', () => fPop.classList.add('hidden'));
+    window.addEventListener('click', () => fPop?.classList.add('hidden'));
   }
 
   /* ---- Controls & Events ---- */
@@ -1286,7 +1310,20 @@ class WLEDStudioApp {
 
   _markActiveSource(type, label) {
     document.querySelectorAll('.source-card').forEach((c) => c.classList.toggle('active', c.dataset.source === type));
-    document.getElementById('active-source-subtitle').textContent = label;
+    const sub = document.getElementById('active-source-label') || document.getElementById('active-source-subtitle');
+    if (sub) sub.textContent = label;
+
+    // Reveal Image Tuning & Ambilight only when a device source (screen/media/camera) is active!
+    const tuneCard = document.getElementById('device-tuning-card');
+    if (tuneCard) {
+      tuneCard.classList.toggle('hidden', !['screen', 'media', 'camera'].includes(type));
+    }
+    const runBadge = document.getElementById('active-run-badge');
+    if (runBadge) {
+      const isLocal = ['screen', 'media', 'camera', 'game', 'audio', 'text'].includes(type);
+      runBadge.textContent = isLocal ? 'Cet appareil' : 'Serveur';
+      runBadge.className = `mode-badge ${isLocal ? 'live' : 'server'}`;
+    }
   }
 
   async _startServerEffect(effect, silent = false) {

@@ -273,10 +273,9 @@ export class DeviceManager {
     document.getElementById('dev-ox').value = dev?.offsetX ?? 0;
     document.getElementById('dev-oy').value = dev?.offsetY ?? 0;
     document.getElementById('dev-rot').value = dev?.rotation ?? 0;
-    document.getElementById('dev-serp-dir').value = dev?.serpentineDir || 'horizontal';
+    document.getElementById('dev-serp-dir').value = dev ? (dev.serpentine ? (dev.serpentineDir || 'horizontal') : 'none') : 'horizontal';
     document.getElementById('dev-univ').value = dev?.startUniverse ?? 1;
     document.getElementById('dev-enabled').checked = dev ? dev.enabled : true;
-    document.getElementById('dev-serp').checked = dev ? dev.serpentine : true;
     document.getElementById('dev-flipx').checked = Boolean(dev?.flipX);
     document.getElementById('dev-flipy').checked = Boolean(dev?.flipY);
     document.getElementById('dev-mcast').checked = Boolean(dev?.multicast);
@@ -290,6 +289,7 @@ export class DeviceManager {
   async saveForm(e) {
     e.preventDefault();
     const id = document.getElementById('dev-id').value;
+    const serpVal = document.getElementById('dev-serp-dir').value;
     const payload = {
       id,
       name: document.getElementById('dev-name').value.trim(),
@@ -302,10 +302,10 @@ export class DeviceManager {
       offsetX: Number(document.getElementById('dev-ox').value) || 0,
       offsetY: Number(document.getElementById('dev-oy').value) || 0,
       rotation: Number(document.getElementById('dev-rot').value) || 0,
-      serpentineDir: document.getElementById('dev-serp-dir').value,
+      serpentineDir: serpVal === 'none' ? 'horizontal' : serpVal,
       startUniverse: Number(document.getElementById('dev-univ').value) || 1,
       enabled: document.getElementById('dev-enabled').checked,
-      serpentine: document.getElementById('dev-serp').checked,
+      serpentine: serpVal !== 'none',
       flipX: document.getElementById('dev-flipx').checked,
       flipY: document.getElementById('dev-flipy').checked,
       multicast: document.getElementById('dev-mcast').checked,

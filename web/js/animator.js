@@ -252,7 +252,7 @@ export class AnimationStudio {
 
     // Import Image or Animated GIF -> Editable Pixel Art Frames
     const importInput = document.getElementById('anim-import-file');
-    document.getElementById('btn-anim-import').addEventListener('click', () => importInput.click());
+    document.getElementById('btn-anim-import')?.addEventListener('click', () => importInput?.click());
     importInput.addEventListener('change', (e) => {
       if (e.target.files[0]) {
         this.importMediaToFrames(e.target.files[0]);

@@ -12,7 +12,7 @@ const remoteWallHTML = `<!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>WLED Studio — Télécommande Murale</title>
 <style>
   *{box-sizing:border-box}
@@ -41,7 +41,7 @@ const remoteWallHTML = `<!DOCTYPE html>
   <div>
     <div class="sec">Ambiances rapides</div>
     <div class="grid">
-      <button class="pad" style="background:linear-gradient(135deg,#ea580c,#dc2626)" onclick="fx('fire')">🔥<span>Feu DOOM</span></button>
+      <button class="pad" style="background:linear-gradient(135deg,#ea580c,#dc2626)" onclick="fx('fire')">🔥<span>Feu</span></button>
       <button class="pad" style="background:linear-gradient(135deg,#0284c7,#06b6d4)" onclick="post('api/clock/style',{style:'digital',color:'#22d3ee'})">🕒<span>Horloge</span></button>
       <button class="pad" style="background:linear-gradient(135deg,#0d9488,#0284c7)" onclick="post('api/zen/start',{mode:'aquarium'})">🐠<span>Aquarium</span></button>
       <button class="pad" style="background:linear-gradient(135deg,#7c3aed,#10b981)" onclick="post('api/zen/start',{mode:'aurora'})">🌌<span>Aurores</span></button>

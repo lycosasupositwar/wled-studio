@@ -1,84 +1,69 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-theme="dark" data-accent="violet" data-led-style="dots">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0f131d" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b0f19" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="WLED Studio" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <title>WLED Studio — LED Matrix Live &amp; Animation Controller</title>
-  <link rel="stylesheet" href="css/style.css?v=38" />
-  <link rel="stylesheet" href="css/themes.css?v=38" />
+  <title>WLED Studio</title>
+  <link rel="stylesheet" href="css/style.css?v=46" />
+  <link rel="stylesheet" href="css/themes.css?v=46" />
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- Desktop Sidebar Navigation -->
+    <!-- Desktop Sidebar Navigation (5 action-oriented sections, identical on mobile) -->
     <aside class="sidebar">
       <div class="brand">
         <img src="icons/icon.svg" alt="WLED Studio" class="brand-logo" />
         <div>
           <div class="brand-name">WLED Studio</div>
-          <div class="brand-sub">Live &amp; Matrix Studio</div>
+          <div class="brand-sub">Contrôleur LED</div>
         </div>
       </div>
 
-      <nav class="nav-list">
-        <button class="nav-item active" data-view="studio">
+      <nav class="nav-list" aria-label="Navigation principale">
+        <button class="nav-item active" data-view="display">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-          <span data-i18n="nav.studio">Studio Live</span>
-        </button>
-        <button class="nav-item" data-view="effects">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
-          <span data-i18n="nav.server">Mode Serveur 24/7</span>
+          <span data-i18n="nav.display">Afficher</span>
         </button>
         <button class="nav-item" data-view="create">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
-          <span data-i18n="nav.create">Studio Animation</span>
+          <span data-i18n="nav.create">Créer</span>
         </button>
-        <button class="nav-item" data-view="arcade">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/></svg>
-          <span data-i18n="nav.arcade">Arcade LED</span>
+        <button class="nav-item" data-view="automate">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+          <span data-i18n="nav.automate">Automatiser</span>
         </button>
         <button class="nav-item" data-view="devices">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-          <span data-i18n="nav.devices">Contrôleurs &amp; Mur</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <span data-i18n="nav.devices">Panneaux</span>
         </button>
-        <button class="nav-item" data-view="connect">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
-          <span data-i18n="nav.connect">Mobile PWA &amp; QR</span>
+        <button class="nav-item" data-view="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+          <span data-i18n="nav.settings">Réglages</span>
         </button>
       </nav>
 
       <div class="sidebar-footer">
-        <div class="master-box">
+        <div class="master-bri">
           <div class="row-between">
-            <span class="label-sm" data-i18n="sidebar.bri">Luminosité globale</span>
+            <span class="label-sm" data-i18n="sidebar.bri">Luminosité</span>
             <span id="sidebar-bri-val" class="mono-sm">100%</span>
           </div>
-          <input type="range" id="master-brightness" min="0" max="100" value="100" class="slider" />
+          <input type="range" id="master-brightness" min="0" max="100" value="100" class="slider" aria-label="Luminosité globale" />
         </div>
-        <div class="row-between">
-          <span class="label-sm" data-i18n="sidebar.lang">Langue</span>
-          <select class="select-sm lang-select" aria-label="Language">
-            <option value="fr">🇫🇷 Français</option>
-            <option value="en">🇬🇧 English</option>
-            <option value="de">🇩🇪 Deutsch</option>
-            <option value="es">🇪🇸 Español</option>
-          </select>
-        </div>
-        <button id="btn-install-pwa" class="btn btn-soft btn-full hidden" data-i18n="sidebar.install">
-          Installer l'app (PWA)
-        </button>
+        <button id="btn-install-pwa" class="btn btn-soft btn-full hidden" data-i18n="sidebar.install">Installer l'application</button>
       </div>
     </aside>
 
     <!-- Main Workspace -->
     <div class="main-area">
-      <!-- Top Status / Telemetry Bar -->
+      <!-- Permanent "Now Playing" Top Bar -->
       <header class="topbar">
         <div class="topbar-left">
           <img src="icons/icon.svg" alt="" class="mobile-logo" />
@@ -88,224 +73,583 @@
           </div>
           <div class="telemetry-chips">
             <span class="chip"><strong id="stat-fps">0</strong> FPS</span>
-            <span class="chip"><strong id="stat-kbps">0</strong> kbps</span>
+            <span class="chip hide-sm"><strong id="stat-kbps">0</strong> kbps</span>
             <span class="chip hide-xs"><strong id="stat-devs">0</strong> WLED</span>
             <span class="chip hide-sm" id="stat-size">32×32</span>
           </div>
         </div>
         <div class="topbar-actions">
-          <button id="btn-voice-cmd" class="btn btn-soft btn-icon" title="Assistant Vocal (ex: 'Mets le feu', 'Horloge', 'Aquarium', 'Luminosité 30%', 'Éteins')">🎙️</button>
-          <button id="btn-open-appearance" class="btn btn-soft btn-icon" title="Apparence : Thèmes &amp; 6 Dispositions UI">🎨</button>
-          <select id="target-device-select" class="select-sm" title="Cible : Mur Virtuel ou contrôle indépendant d'une matrice">
-            <option value="all">🧩 Toutes (Mur)</option>
+          <button id="btn-voice-cmd" class="btn btn-soft btn-sm" aria-label="Commande vocale" title="Dicter une commande vocale">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg>
+            <span class="hide-xs">Voix</span>
+          </button>
+          <select id="target-device-select" class="select-sm" aria-label="Panneau cible">
+            <option value="all">Tous les panneaux</option>
           </select>
           <button id="btn-stream-toggle" class="btn btn-primary">
-            <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-            <span>Diffuser</span>
+            <svg viewBox="0 0 24 24" fill="currentColor" width="15" height="15"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            <span>Lancer</span>
           </button>
-          <button id="btn-blackout" class="btn btn-danger" title="Éteindre toutes les LEDs">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
-            <span class="hide-xs">Blackout</span>
+          <button id="btn-blackout" class="btn btn-danger" aria-label="Éteindre les LEDs">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+            <span>Éteindre</span>
           </button>
         </div>
       </header>
 
       <!-- Scrollable Content Views -->
       <main class="content">
-        <!-- ================= VIEW 1: STUDIO LIVE ================= -->
-        <section id="view-studio" class="view active">
-          <div class="studio-grid">
-            <!-- Left/Center: Live LED Preview Stage -->
-            <div class="stage-column">
-              <div class="card stage-card">
-                <div class="card-header">
-                  <div>
-                    <h2 data-i18n="studio.preview">Aperçu Matrice LED</h2>
-                    <p class="muted" id="active-source-subtitle" data-i18n="studio.preview_sub">Sélectionnez une source pour démarrer</p>
-                  </div>
-                  <div class="stage-tools">
-                    <button id="btn-led-mode" class="btn btn-ghost btn-sm" title="Basculer rendu LED / Pixels">
-                      Rendu LED
-                    </button>
-                    <button id="btn-record-gif" class="btn btn-ghost btn-sm" title="Enregistrer un GIF animé pour WLED">
-                      <span class="rec-dot"></span> GIF
-                    </button>
-                  </div>
-                </div>
 
-                <div class="led-bezel">
-                  <canvas id="led-preview" width="480" height="480"></canvas>
-                </div>
+        <!-- First-Launch Guided Onboarding (auto-hidden once 1+ controller exists) -->
+        <div id="first-launch-banner" class="onboarding-card hidden">
+          <div>
+            <h2>Bienvenue sur WLED Studio</h2>
+            <p class="muted">Ajoutez votre premier panneau WLED pour commencer à afficher des effets, widgets, jeux ou vidéos.</p>
+          </div>
+          <button id="btn-onboarding-add" class="btn btn-primary">+ Ajouter mon premier panneau</button>
+        </div>
 
-                <!-- Media Transport Bar (shown when video source active) -->
-                <div id="media-controls" class="media-bar hidden">
-                  <button id="btn-media-play" class="btn btn-ghost btn-icon" title="Lecture / Pause">⏯</button>
-                  <input type="range" id="media-seek" min="0" max="1000" value="0" class="slider flex-1" />
-                  <span id="media-time" class="mono-sm">0:00 / 0:00</span>
-                  <label class="toggle-inline">
-                    <input type="checkbox" id="media-loop" checked />
-                    <span>Boucle</span>
-                  </label>
+        <!-- ================= VIEW 1: AFFICHER (GALERIE UNIFIÉE) ================= -->
+        <section id="view-display" class="view active">
+          <!-- Live Preview + Quick Favorites Row -->
+          <div class="display-hero">
+            <div class="card stage-card">
+              <div class="card-header compact">
+                <div>
+                  <div class="row-gap">
+                    <h2 data-i18n="studio.preview">Aperçu LED</h2>
+                    <span id="active-run-badge" class="mode-badge server">Serveur</span>
+                  </div>
+                  <p id="active-source-subtitle" class="muted-sm">Choisissez un contenu ci-dessous pour le lancer</p>
+                </div>
+                <div class="stage-actions">
+                  <button id="btn-led-mode" class="btn btn-soft btn-sm">Rendu LED</button>
+                  <button id="btn-record-gif" class="btn btn-soft btn-sm">Enregistrer GIF</button>
                 </div>
               </div>
 
-              <!-- Quick Matrix Resolution & FPS -->
+              <div class="led-bezel">
+                <canvas id="led-preview" width="480" height="480"></canvas>
+              </div>
+            </div>
+
+            <!-- Favorites (Custom 1-Tap Quick Macros) -->
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h3>Favoris</h3>
+                  <p class="muted-sm">Vos raccourcis 1 clic (également visibles sur /remote).</p>
+                </div>
+                <button id="btn-macro-toggle-add" class="btn btn-soft btn-sm">+ Ajouter</button>
+              </div>
+              <div id="macros-grid" class="row-gap" style="flex-wrap:wrap;"></div>
+              <div id="macro-add-form" class="form-stack mt-12 hidden">
+                <input type="text" id="macro-label" placeholder="Nom du favori (ex: EN RÉUNION)" />
+                <div class="form-grid-2">
+                  <select id="macro-action" class="select-sm">
+                    <option value="notify">Notification Flash</option>
+                    <option value="effect">Effet</option>
+                    <option value="weather-window">Fenêtre Météo</option>
+                    <option value="pet">Compagnon LED</option>
+                    <option value="blackout">Éteindre</option>
+                  </select>
+                  <div class="input-with-btn">
+                    <input type="text" id="macro-value" placeholder="Message ou effet..." />
+                    <input type="color" id="macro-color" value="#ef4444" aria-label="Couleur favori" style="width:36px;height:36px;border:none;background:none;" />
+                    <button id="btn-macro-save" class="btn btn-primary btn-sm">OK</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Content Category Filter Bar -->
+          <div class="subtabs-bar mt-16" data-subtabs="display">
+            <button type="button" class="subtab-btn active" data-subtab="disp-fx">Effets</button>
+            <button type="button" class="subtab-btn" data-subtab="disp-music">Musique</button>
+            <button type="button" class="subtab-btn" data-subtab="disp-info">Infos &amp; Temps</button>
+            <button type="button" class="subtab-btn" data-subtab="disp-play">Jeux &amp; Détente</button>
+            <button type="button" class="subtab-btn" data-subtab="disp-device">Depuis l'appareil</button>
+          </div>
+
+          <!-- SUBTAB 1: EFFETS -->
+          <div class="subpanel active" data-subpanel="disp-fx">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="row-gap">
+                    <h2>Galerie d'effets</h2>
+                    <span class="mode-badge server">Serveur</span>
+                  </div>
+                  <p class="muted">Cliquez sur un effet pour le lancer immédiatement. Il continue même page fermée.</p>
+                </div>
+                <div class="row-gap">
+                  <button id="btn-start-autovj" class="btn btn-primary btn-sm">Lancer Auto-VJ</button>
+                  <select id="autovj-interval" class="select-sm" aria-label="Intervalle Auto-VJ">
+                    <option value="10">10 s</option>
+                    <option value="20" selected>20 s</option>
+                    <option value="45">45 s</option>
+                    <option value="90">90 s</option>
+                  </select>
+                  <button id="btn-stop-server-fx" class="btn btn-soft btn-sm">Éteindre</button>
+                </div>
+              </div>
+
+              <div class="fx-grid" id="server-fx-grid">
+                <button class="fx-tile" data-server-fx="plasma"><strong>Plasma</strong></button>
+                <button class="fx-tile" data-server-fx="fire"><strong>Feu</strong></button>
+                <button class="fx-tile" data-server-fx="rainbow"><strong>Arc-en-Ciel</strong></button>
+                <button class="fx-tile" data-server-fx="matrix"><strong>Matrix</strong></button>
+                <button class="fx-tile" data-server-fx="gradient"><strong>Dégradé</strong></button>
+                <button class="fx-tile" data-server-fx="solid"><strong>Couleur fixe</strong></button>
+                <button class="fx-tile" data-server-fx="strobe"><strong>Stroboscope</strong></button>
+                <button class="fx-tile" data-server-fx="starfield"><strong>Étoiles 3D</strong></button>
+                <button class="fx-tile" data-server-fx="lavalamp"><strong>Lampe à Lave</strong></button>
+                <button class="fx-tile" data-server-fx="ocean"><strong>Océan</strong></button>
+                <button class="fx-tile" data-server-fx="confetti"><strong>Confettis</strong></button>
+                <button class="fx-tile" data-zen-mode="aquarium"><strong>Aquarium</strong></button>
+                <button class="fx-tile" data-zen-mode="aurora"><strong>Aurores</strong></button>
+                <button class="fx-tile" data-zen-mode="fireworks"><strong>Feu d'Artifice</strong></button>
+                <button class="fx-tile" data-spatial-fx="vortex"><strong>Vortex 360°</strong></button>
+                <button class="fx-tile" data-spatial-fx="radar"><strong>Radar 360°</strong></button>
+                <button class="fx-tile" data-spatial-fx="snowfall"><strong>Neige</strong></button>
+                <button class="fx-tile" data-spatial-fx="supernova"><strong>Supernova</strong></button>
+              </div>
+
+              <!-- Common Effect Tuning Panel -->
+              <div class="tuning-list mt-16">
+                <div class="grid-2">
+                  <div class="slider-row">
+                    <div class="row-between"><span>Vitesse</span><span id="val-fx-speed" class="mono-sm">1.0×</span></div>
+                    <input type="range" id="fx-speed" min="10" max="300" value="100" class="slider" />
+                  </div>
+                  <div class="slider-row">
+                    <div class="row-between"><span>Échelle</span><span id="val-fx-scale" class="mono-sm">1.0×</span></div>
+                    <input type="range" id="fx-scale" min="30" max="250" value="100" class="slider" />
+                  </div>
+                </div>
+                <div class="row-between" style="flex-wrap:wrap;gap:10px;">
+                  <div class="color-row">
+                    <label class="field inline"><span>Couleur 1</span><input type="color" id="fx-color1" value="#7c3aed" /></label>
+                    <label class="field inline"><span>Couleur 2</span><input type="color" id="fx-color2" value="#06b6d4" /></label>
+                    <input type="file" id="palette-photo-input" accept="image/*" class="hidden" />
+                    <button id="btn-extract-palette" class="btn btn-soft btn-sm">Palette depuis photo</button>
+                    <div id="extracted-swatches" class="row-gap"></div>
+                  </div>
+                  <div class="row-gap">
+                    <button id="btn-tap-tempo" class="btn btn-soft btn-sm">Tap Tempo <span id="val-tap-bpm" class="mono-sm"></span></button>
+                    <label class="toggle-inline"><input type="checkbox" id="spatial-tree-star" /><span>Étoile au sommet (Sapin)</span></label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUBTAB 2: MUSIQUE -->
+          <div class="subpanel" data-subpanel="disp-music">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Visualiseur audio</h2>
+                  <p class="muted">Réagit au micro de votre matrice WLED (serveur) ou au micro de cet appareil.</p>
+                </div>
+              </div>
+              <div class="segmented mb-8" id="audio-source-group" style="grid-template-columns: 1fr 1fr;">
+                <button class="seg-btn active" data-audio-src="wled">Micro WLED (Serveur)</button>
+                <button class="seg-btn" data-audio-src="browser">Micro de cet appareil</button>
+              </div>
+              <div id="audiosync-status" class="muted-sm mb-8" style="padding:8px 10px;border-radius:9px;background:var(--bg-soft);">
+                En attente de paquets WLED AudioSync (UDP 11988) — activez <em>AudioReactive → UDP Sync: Send</em> dans WLED.
+              </div>
+              <div class="fx-grid" id="audio-mode-grid">
+                <button class="fx-tile active" data-audio-mode="bars"><strong>Barres Spectre</strong></button>
+                <button class="fx-tile" data-audio-mode="mirror"><strong>Spectre Miroir</strong></button>
+                <button class="fx-tile" data-audio-mode="radial"><strong>Onde Radiale</strong></button>
+                <button class="fx-tile" data-audio-mode="vu"><strong>VU-Mètre</strong></button>
+                <button class="fx-tile" data-audio-mode="3band"><strong>3 Bandes B/M/A</strong></button>
+                <button class="fx-tile" data-audio-mode="kick"><strong>Kick Basses</strong></button>
+              </div>
+              <div class="tuning-list mt-16">
+                <div class="slider-row">
+                  <div class="row-between"><span>Sensibilité Audio</span><span id="val-audio-gain" class="mono-sm">1.5×</span></div>
+                  <input type="range" id="audio-gain" min="50" max="400" value="150" class="slider" />
+                </div>
+                <button id="btn-start-audio" class="btn btn-primary">Lancer le visualiseur</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUBTAB 3: INFOS & TEMPS -->
+          <div class="subpanel" data-subpanel="disp-info">
+            <div class="grid-2">
               <div class="card">
                 <div class="card-header compact">
-                  <h3>Matrice Virtuelle</h3>
-                  <span class="badge" id="matrix-pixel-count">1024 LEDs</span>
+                  <div>
+                    <div class="row-gap"><h3>Horloge &amp; Météo</h3><span class="mode-badge server">Serveur</span></div>
+                    <p class="muted-sm">Heure, météo Open-Meteo et scène Fenêtre Météo vivante.</p>
+                  </div>
+                  <button id="btn-start-clock" class="btn btn-primary btn-sm">Lancer</button>
                 </div>
-                <div class="form-grid-4">
-                  <label class="field">
-                    <span>Largeur (px)</span>
-                    <input type="number" id="matrix-w" min="1" max="256" value="32" />
-                  </label>
-                  <label class="field">
-                    <span>Hauteur (px)</span>
-                    <input type="number" id="matrix-h" min="1" max="256" value="32" />
-                  </label>
-                  <label class="field">
-                    <span>FPS Cible</span>
-                    <input type="number" id="matrix-fps" min="1" max="60" value="30" />
-                  </label>
-                  <label class="field">
-                    <span>Gamma</span>
-                    <input type="number" id="matrix-gamma" min="1.0" max="3.0" step="0.1" value="2.2" />
-                  </label>
+                <div class="row-gap mb-8">
+                  <select id="clock-style" class="select-sm" style="flex:1;">
+                    <option value="digital">Numérique + Météo</option>
+                    <option value="analog">Analogique</option>
+                    <option value="binary">Binaire</option>
+                    <option value="big">Gros chiffres</option>
+                  </select>
+                  <button id="btn-start-weather-win" class="btn btn-soft btn-sm">Fenêtre Météo</button>
                 </div>
-                <div class="preset-chips">
-                  <button class="chip-btn" data-size="8x8">8×8</button>
-                  <button class="chip-btn" data-size="16x16">16×16</button>
-                  <button class="chip-btn" data-size="32x8">32×8</button>
-                  <button class="chip-btn" data-size="32x16">32×16</button>
-                  <button class="chip-btn" data-size="32x32">32×32</button>
-                  <button class="chip-btn" data-size="64x32">64×32</button>
-                  <button class="chip-btn" data-size="64x64">64×64</button>
+                <div class="form-grid-3">
+                  <label class="field"><span>Ville</span><input type="text" id="weather-city" value="Paris" /></label>
+                  <label class="field"><span>Latitude</span><input type="number" step="0.0001" id="weather-lat" value="48.8566" /></label>
+                  <label class="field"><span>Longitude</span><input type="number" step="0.0001" id="weather-lon" value="2.3522" /></label>
+                </div>
+                <div class="row-between mt-12">
+                  <label class="field inline"><span>Couleur</span><input type="color" id="clock-color" value="#22d3ee" /></label>
+                  <button id="btn-save-weather" class="btn btn-soft btn-sm">Enregistrer la ville</button>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header compact">
+                  <div>
+                    <div class="row-gap"><h3>Pomodoro, Air/UV &amp; Aube</h3><span class="mode-badge server">Serveur</span></div>
+                    <p class="muted-sm">Minuteur focus, qualité de l'air Open-Meteo et lever de soleil.</p>
+                  </div>
+                </div>
+                <div class="form-grid-3 mb-8">
+                  <label class="field"><span>Focus (min)</span><input type="number" id="pomo-work" min="1" max="120" value="25" /></label>
+                  <label class="field"><span>Pause (min)</span><input type="number" id="pomo-break" min="1" max="60" value="5" /></label>
+                  <label class="field"><span>Aube (min)</span><input type="number" id="sunrise-min" min="1" max="90" value="15" /></label>
+                </div>
+                <div class="row-gap">
+                  <button id="btn-start-pomodoro" class="btn btn-primary btn-sm">Lancer Pomodoro</button>
+                  <button id="btn-start-aqi" class="btn btn-soft btn-sm">Air (AQI) &amp; UV</button>
+                  <button id="btn-start-sunrise" class="btn btn-soft btn-sm">Aube</button>
                 </div>
               </div>
             </div>
 
-            <!-- Right: Quick Server Launch & Live Capture -->
-            <div class="controls-column">
-              <!-- Quick Autonomous Server Actions (1-click, browser can be closed) -->
-              <div class="card card-server">
+            <div class="grid-2 mt-16">
+              <div class="card">
                 <div class="card-header compact">
-                  <div class="row-gap">
-                    <h3 data-i18n="studio.srv_title">Lancer sur le Serveur</h3>
-                    <span class="mode-badge server">24/7 AUTONOME</span>
+                  <div>
+                    <h3>Capteur / Compteur</h3>
+                    <p class="muted-sm">Affiche une valeur en direct (solaire, température, compteur).</p>
                   </div>
+                  <button id="btn-start-widget" class="btn btn-primary btn-sm">Lancer</button>
                 </div>
-                <p class="muted-sm mb-8" data-i18n="studio.srv_desc">Tourne directement sur votre serveur (Docker / Home Assistant) : vous pouvez fermer cette page.</p>
-                <div class="quick-server-grid">
-                  <button class="quick-srv-btn" data-quick-server="fire"><span>🔥</span><strong>Feu</strong></button>
-                  <button class="quick-srv-btn" data-quick-server="plasma"><span>🌈</span><strong>Plasma</strong></button>
-                  <button class="quick-srv-btn" data-quick-server="clock"><span>🕒</span><strong>Horloge</strong></button>
-                  <button class="quick-srv-btn" data-quick-server="playlist"><span>🔁</span><strong>Playlist</strong></button>
+                <div class="form-grid-3">
+                  <label class="field"><span>Étiquette</span><input type="text" id="widget-label" value="SOLAIRE" /></label>
+                  <label class="field"><span>Valeur</span><input type="text" id="widget-value" value="1850W" /></label>
+                  <label class="field"><span>Couleur</span><input type="color" id="widget-color" value="#34d399" /></label>
                 </div>
               </div>
 
-              <!-- Direct Live Device Sources -->
               <div class="card">
                 <div class="card-header compact">
-                  <div class="row-gap">
-                    <h3 data-i18n="studio.live_title">Diffuser depuis cet appareil</h3>
-                    <span class="mode-badge live">LIVE</span>
+                  <div>
+                    <h3>Compte à Rebours</h3>
+                    <p class="muted-sm">Lance un feu d'artifice automatique à 00:00.</p>
                   </div>
+                  <button id="btn-start-countdown" class="btn btn-primary btn-sm">Lancer</button>
                 </div>
-                <p class="muted-sm mb-8" data-i18n="studio.live_desc">Cliquez sur une source pour démarrer immédiatement la diffusion en direct.</p>
-                <div class="source-grid">
-                  <button class="source-card" data-source="screen">
-                    <div class="source-icon bg-violet">🖥️</div>
-                    <div class="source-title" data-i18n="studio.src_screen">Écran / Fenêtre</div>
-                    <div class="source-desc" data-i18n="studio.src_screen_d">Partage bureau en direct</div>
-                  </button>
-                  <button class="source-card" data-source="media">
-                    <div class="source-icon bg-pink">🎬</div>
-                    <div class="source-title" data-i18n="studio.src_media">Vidéo / Image / GIF</div>
-                    <div class="source-desc" data-i18n="studio.src_media_d">Fichier local ou glisser-déposer</div>
-                  </button>
-                  <button class="source-card" data-source="camera">
-                    <div class="source-icon bg-cyan">📷</div>
-                    <div class="source-title" data-i18n="studio.src_cam">Caméra</div>
-                    <div class="source-desc" data-i18n="studio.src_cam_d">Webcam ou smartphone</div>
-                  </button>
-                  <button class="source-card" data-source="animation">
-                    <div class="source-icon bg-indigo">🎨</div>
-                    <div class="source-title" data-i18n="studio.src_anim">Studio Animation</div>
-                    <div class="source-desc" data-i18n="studio.src_anim_d">Créer &amp; diffuser Pixel Art</div>
-                  </button>
+                <div class="form-grid-3">
+                  <label class="field"><span>Titre</span><input type="text" id="cd-title" value="NOEL" /></label>
+                  <label class="field"><span>Date cible</span><input type="date" id="cd-date" value="2026-12-25" /></label>
+                  <label class="field"><span>Ou Secondes</span><input type="number" id="cd-seconds" min="0" placeholder="ex: 300" /></label>
                 </div>
+              </div>
+            </div>
 
-                <!-- Mini Stream Deck: Custom 1-Tap Quick Macros -->
-                <div class="mt-16" style="padding-top:12px;border-top:1px solid var(--border);">
-                  <div class="row-between mb-8">
-                    <span class="label-sm">🎛️ Boutons Rapides (Mini Stream Deck)</span>
-                    <button id="btn-macro-toggle-add" class="btn btn-soft btn-sm">+ Ajouter</button>
+            <div class="grid-2 mt-16">
+              <div class="card">
+                <div class="card-header compact">
+                  <div>
+                    <h3>Graphique Sparkline</h3>
+                    <p class="muted-sm">Courbe LED animée pour valeurs numériques.</p>
                   </div>
-                  <div id="macros-grid" class="row-gap" style="flex-wrap:wrap;"></div>
-                  <div id="macro-add-form" class="form-grid-3 mt-12 hidden">
-                    <input type="text" id="macro-label" placeholder="Ex: 🔴 EN RÉUNION" />
-                    <select id="macro-action" class="select-sm">
-                      <option value="notify">⚡ Notification Flash</option>
-                      <option value="effect">✨ Effet Serveur</option>
-                      <option value="weather-window">🪟 Fenêtre Météo</option>
-                      <option value="pet">🐾 Compagnon LED</option>
-                      <option value="blackout">🌑 Blackout</option>
-                    </select>
-                    <div class="input-with-btn">
-                      <input type="text" id="macro-value" placeholder="Message ou effet..." />
-                      <input type="color" id="macro-color" value="#ef4444" style="width:36px;height:34px;border:none;background:none;" />
-                      <button id="btn-macro-save" class="btn btn-primary btn-sm">OK</button>
-                    </div>
-                  </div>
+                  <button id="btn-start-sparkline" class="btn btn-primary btn-sm">Lancer</button>
                 </div>
-
-                <!-- Hidden file input + Dropzone -->
-                <input type="file" id="media-file-input" accept="video/*,image/*" class="hidden" />
-                <div id="media-dropzone" class="dropzone">
-                  Déposez une vidéo (MP4/WebM), une image ou un GIF ici, ou <strong>cliquez pour choisir</strong>
-                </div>
-
-                <!-- Camera switcher (visible when camera active) -->
-                <div id="camera-controls" class="inline-bar hidden">
-                  <button id="btn-flip-camera" class="btn btn-soft btn-sm">🔄 Changer de caméra (Avant / Arrière)</button>
+                <div class="form-grid-3">
+                  <label class="field"><span>Étiquette</span><input type="text" id="spark-label" value="SOLAIRE" /></label>
+                  <label class="field"><span>Valeurs</span><input type="text" id="spark-values" value="10,22,35,58,72,90,84,95,78,60,42,30" /></label>
+                  <label class="field"><span>Couleur</span><input type="color" id="spark-color" value="#34d399" /></label>
                 </div>
               </div>
 
-              <!-- Image / Color Processing -->
               <div class="card">
                 <div class="card-header compact">
-                  <h3>Traitement Image &amp; Cadrage</h3>
-                  <button id="btn-reset-tuning" class="btn btn-ghost btn-sm">Réinitialiser</button>
+                  <div>
+                    <h3>Titre en cours (Now Playing)</h3>
+                    <p class="muted-sm">Pochette pixelisée + titre défilant.</p>
+                  </div>
+                  <button id="btn-start-nowplaying" class="btn btn-primary btn-sm">Lancer</button>
                 </div>
+                <div class="form-grid-3">
+                  <label class="field"><span>Artiste</span><input type="text" id="np-artist" value="Daft Punk" /></label>
+                  <label class="field"><span>Titre</span><input type="text" id="np-title" value="Around The World" /></label>
+                  <label class="field"><span>URL Pochette</span><input type="url" id="np-image" placeholder="https://..." /></label>
+                </div>
+              </div>
+            </div>
 
-                <div class="tuning-list">
-                  <div class="slider-row">
-                    <div class="row-between"><span>Cadrage</span></div>
-                    <div class="segmented" id="fit-mode-group">
-                      <button class="seg-btn active" data-fit="cover">Remplir</button>
-                      <button class="seg-btn" data-fit="contain">Adapter</button>
-                      <button class="seg-btn" data-fit="stretch">Étirer</button>
+            <div class="card mt-16">
+              <div class="card-header compact">
+                <div>
+                  <h3>Actualités (RSS) &amp; Crypto</h3>
+                  <p class="muted-sm">Fait défiler un flux RSS ou les cours Crypto gratuits.</p>
+                </div>
+              </div>
+              <div class="grid-2">
+                <div class="input-with-btn">
+                  <input type="url" id="rss-url" value="https://www.francetvinfo.fr/titres.rss" placeholder="URL flux RSS..." />
+                  <button id="btn-start-rss" class="btn btn-primary btn-sm">Lancer RSS</button>
+                </div>
+                <div class="input-with-btn">
+                  <input type="text" id="crypto-coins" value="bitcoin,ethereum,solana" placeholder="bitcoin,ethereum,solana" />
+                  <button id="btn-start-crypto" class="btn btn-soft btn-sm">Lancer Crypto</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUBTAB 4: JEUX & DÉTENTE -->
+          <div class="subpanel" data-subpanel="disp-play">
+            <!-- Arcade LED (7 Games) -->
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <div class="row-gap"><h3>Mini-jeux Arcade LED</h3><span class="mode-badge live">Cet appareil</span></div>
+                  <p class="muted-sm">Clavier (flèches + Espace) ou pavé tactile sur smartphone.</p>
+                </div>
+                <div class="row-gap">
+                  <span id="game-score" class="badge">Score : 0</span>
+                  <button id="btn-game-start" class="btn btn-primary btn-sm">Lancer</button>
+                </div>
+              </div>
+              <div class="fx-grid mb-8" style="grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));">
+                <button class="fx-tile active" data-game="snake"><strong>Snake</strong></button>
+                <button class="fx-tile" data-game="tetris"><strong>Tetris</strong></button>
+                <button class="fx-tile" data-game="invaders"><strong>Space Invaders</strong></button>
+                <button class="fx-tile" data-game="pong"><strong>Pong</strong></button>
+                <button class="fx-tile" data-game="pong2p"><strong>Pong 2J</strong></button>
+                <button class="fx-tile" data-game="tictactoe"><strong>Morpion 2J</strong></button>
+                <button class="fx-tile" data-game="breakout"><strong>Casse-Briques</strong></button>
+              </div>
+              <div class="arcade-grid mt-12">
+                <div class="paint-wrap"><canvas id="game-preview" width="320" height="320"></canvas></div>
+                <div class="arcade-pad-wrap">
+                  <div class="dpad-grid">
+                    <div></div>
+                    <button class="dpad-btn" data-pad="up" aria-label="Haut">▲</button>
+                    <div></div>
+                    <button class="dpad-btn" data-pad="left" aria-label="Gauche">◀</button>
+                    <button class="dpad-btn dpad-action" data-pad="action" aria-label="Action">●</button>
+                    <button class="dpad-btn" data-pad="right" aria-label="Droite">▶</button>
+                    <div></div>
+                    <button class="dpad-btn" data-pad="down" aria-label="Bas">▼</button>
+                    <div></div>
+                  </div>
+                  <button class="btn btn-primary btn-full mt-12" data-pad="action">Action / Tirer / Tourner</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tamagotchi + Tamadex -->
+            <div class="card mt-16">
+              <div class="card-header compact">
+                <div>
+                  <div class="row-gap"><h3>Compagnon LED (Tamagotchi)</h3><span class="mode-badge server">Serveur</span></div>
+                  <p class="muted-sm" id="pet-status-line">6 espèces, 5 raretés (jusqu'au Shiny 1 %), évolution et survie.</p>
+                </div>
+                <div class="row-gap">
+                  <select id="pet-species" class="select-sm">
+                    <option value="cat">Chat</option>
+                    <option value="robot">Robot</option>
+                    <option value="alien">Alien</option>
+                    <option value="dragon">Dragon</option>
+                    <option value="dino">Dino</option>
+                    <option value="ghost">Fantôme</option>
+                  </select>
+                  <button id="btn-pet-start" class="btn btn-primary btn-sm">Lancer</button>
+                </div>
+              </div>
+              <div class="row-gap" style="flex-wrap:wrap;">
+                <button class="btn btn-soft btn-sm" data-pet-act="feed">Nourrir</button>
+                <button class="btn btn-soft btn-sm" data-pet-act="pet">Caresser</button>
+                <button class="btn btn-soft btn-sm" data-pet-act="play">Jouer</button>
+                <button class="btn btn-soft btn-sm" data-pet-act="clean">Nettoyer</button>
+                <button class="btn btn-soft btn-sm" data-pet-act="heal">Soigner</button>
+                <button class="btn btn-soft btn-sm" data-pet-act="revive">Nouvel Œuf</button>
+              </div>
+              <div class="mt-12" style="padding-top:10px;border-top:1px solid var(--border);">
+                <div class="row-between mb-8">
+                  <span class="label-sm">Tamadex (<span id="tamadex-count">0</span> / 30)</span>
+                  <span class="muted-sm">Cliquez pour rappeler un compagnon débloqué</span>
+                </div>
+                <div id="tamadex-list" class="row-gap" style="flex-wrap:wrap;"></div>
+              </div>
+            </div>
+
+            <!-- Scoreboard + Launchpad -->
+            <div class="grid-2 mt-16">
+              <div class="card">
+                <div class="card-header compact">
+                  <div>
+                    <h3>Tableau de score</h3>
+                    <p class="muted-sm">Match en direct sur la matrice LED.</p>
+                  </div>
+                  <button id="btn-score-reset" class="btn btn-soft btn-sm">Réinitialiser</button>
+                </div>
+                <div class="grid-2" style="gap:12px;">
+                  <div style="text-align:center;padding:10px;border-radius:12px;background:var(--bg-soft);">
+                    <div class="row-between mb-8">
+                      <strong>Équipe A</strong>
+                      <input type="color" id="score-col-a" value="#22d3ee" aria-label="Couleur équipe A" style="width:28px;height:24px;border:none;background:none;" />
+                    </div>
+                    <div id="score-val-a" style="font-size:28px;font-weight:800;margin:4px 0;">0</div>
+                    <div class="row-gap" style="justify-content:center;">
+                      <button class="btn btn-soft btn-sm" data-score-btn="a,-1">-1</button>
+                      <button class="btn btn-primary btn-sm" data-score-btn="a,1">+1</button>
                     </div>
                   </div>
+                  <div style="text-align:center;padding:10px;border-radius:12px;background:var(--bg-soft);">
+                    <div class="row-between mb-8">
+                      <strong>Équipe B</strong>
+                      <input type="color" id="score-col-b" value="#ec4899" aria-label="Couleur équipe B" style="width:28px;height:24px;border:none;background:none;" />
+                    </div>
+                    <div id="score-val-b" style="font-size:28px;font-weight:800;margin:4px 0;">0</div>
+                    <div class="row-gap" style="justify-content:center;">
+                      <button class="btn btn-soft btn-sm" data-score-btn="b,-1">-1</button>
+                      <button class="btn btn-primary btn-sm" data-score-btn="b,1">+1</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header compact">
+                  <div>
+                    <h3>Launchpad visuel</h3>
+                    <p class="muted-sm">Ondes, lasers et flashs en direct sur vos LEDs.</p>
+                  </div>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
+                  <button class="btn btn-sm" data-lp="ripple,#22d3ee" style="background:#0891b2;color:#fff;padding:14px 4px;">Onde</button>
+                  <button class="btn btn-sm" data-lp="ripple,#ec4899" style="background:#db2777;color:#fff;padding:14px 4px;">Pulse</button>
+                  <button class="btn btn-sm" data-lp="ripple,#facc15" style="background:#ca8a04;color:#fff;padding:14px 4px;">Nova</button>
+                  <button class="btn btn-sm" data-lp="ripple,#22c55e" style="background:#16a34a;color:#fff;padding:14px 4px;">Sonar</button>
+                  <button class="btn btn-sm" data-lp="sweep-h,#3b82f6" style="background:#2563eb;color:#fff;padding:14px 4px;">Laser H</button>
+                  <button class="btn btn-sm" data-lp="sweep-v,#a855f7" style="background:#9333ea;color:#fff;padding:14px 4px;">Laser V</button>
+                  <button class="btn btn-sm" data-lp="cross,#f97316" style="background:#ea580c;color:#fff;padding:14px 4px;">Croix</button>
+                  <button class="btn btn-sm" data-lp="flash,#ffffff" style="background:#475569;color:#fff;padding:14px 4px;">Strobe</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Dice/Coin + Guided Breathing -->
+            <div class="grid-2 mt-16">
+              <div class="card">
+                <div class="card-header compact">
+                  <div>
+                    <h3>Dé (1–6) &amp; Pile ou Face</h3>
+                    <p class="muted-sm" id="boardgame-result">Pour vos soirées jeux de société sur la matrice LED.</p>
+                  </div>
+                  <div class="row-gap">
+                    <button id="btn-roll-dice" class="btn btn-primary btn-sm">Lancer le dé</button>
+                    <button id="btn-flip-coin" class="btn btn-soft btn-sm">Pile ou Face</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header compact">
+                  <div>
+                    <h3>Respiration guidée</h3>
+                    <p class="muted-sm">Cohérence cardiaque (5 s inspirer / 5 s expirer).</p>
+                  </div>
+                  <button id="btn-start-breathing" class="btn btn-primary btn-sm">Lancer</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUBTAB 5: DEPUIS L'APPAREIL -->
+          <div class="subpanel" data-subpanel="disp-device">
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <div class="row-gap"><h3>Diffuser depuis cet appareil</h3><span class="mode-badge live">Cet appareil</span></div>
+                  <p class="muted-sm">Partage d'écran, vidéo locale, image/GIF ou caméra en direct.</p>
+                </div>
+              </div>
+              <div class="source-grid" style="grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));">
+                <button class="source-card" data-source="screen">
+                  <div class="source-title">Écran / Fenêtre</div>
+                  <div class="source-desc">Partage bureau en direct</div>
+                </button>
+                <button class="source-card" data-source="media" id="media-dropzone">
+                  <div class="source-title">Vidéo / Image / GIF</div>
+                  <div class="source-desc">Cliquer ou déposer un fichier ici</div>
+                </button>
+                <button class="source-card" data-source="camera">
+                  <div class="source-title">Caméra</div>
+                  <div class="source-desc">Webcam ou smartphone</div>
+                </button>
+              </div>
+              <input type="file" id="media-file-input" accept="video/*,image/*" class="hidden" />
+
+              <!-- Media Transport (only visible when video active) -->
+              <div id="media-controls" class="media-bar mt-12 hidden">
+                <button id="btn-media-play" class="btn btn-soft btn-sm">Lecture / Pause</button>
+                <input type="range" id="media-seek" min="0" max="100" value="0" class="slider" />
+                <span id="media-time" class="mono-sm">0:00</span>
+                <label class="toggle-inline"><input type="checkbox" id="media-loop" checked /><span>Boucle</span></label>
+              </div>
+
+              <!-- Camera switcher (only visible when camera active) -->
+              <div id="camera-controls" class="mt-12 hidden">
+                <button id="btn-flip-camera" class="btn btn-soft btn-sm">Changer de caméra (Avant / Arrière)</button>
+              </div>
+            </div>
+
+            <!-- Image Tuning & Ambilight (only shown when a device source is active!) -->
+            <div id="device-tuning-card" class="card mt-16 hidden">
+              <div class="card-header compact">
+                <h3>Réglages d'image &amp; Ambilight</h3>
+                <button id="btn-reset-tuning" class="btn btn-ghost btn-sm">Réinitialiser</button>
+              </div>
+              <div class="tuning-list">
+                <div class="row-between">
+                  <span>Cadrage</span>
+                  <div class="segmented" id="fit-mode-group">
+                    <button class="seg-btn active" data-fit="cover">Remplir</button>
+                    <button class="seg-btn" data-fit="contain">Adapter</button>
+                    <button class="seg-btn" data-fit="stretch">Étirer</button>
+                  </div>
+                </div>
+                <div class="grid-2">
                   <div class="slider-row">
-                    <div class="row-between"><span>Luminosité Source</span><span id="val-bright" class="mono-sm">100%</span></div>
-                    <input type="range" id="tune-brightness" min="10" max="200" value="100" class="slider" />
+                    <div class="row-between"><span>Luminosité source</span><span id="val-bright" class="mono-sm">100%</span></div>
+                    <input type="range" id="tune-brightness" min="20" max="200" value="100" class="slider" />
                   </div>
                   <div class="slider-row">
                     <div class="row-between"><span>Contraste</span><span id="val-contrast" class="mono-sm">100%</span></div>
-                    <input type="range" id="tune-contrast" min="50" max="220" value="100" class="slider" />
+                    <input type="range" id="tune-contrast" min="20" max="250" value="100" class="slider" />
                   </div>
                   <div class="slider-row">
-                    <div class="row-between"><span>Saturation</span><span id="val-sat" class="mono-sm">115%</span></div>
-                    <input type="range" id="tune-saturation" min="0" max="250" value="115" class="slider" />
+                    <div class="row-between"><span>Saturation</span><span id="val-sat" class="mono-sm">110%</span></div>
+                    <input type="range" id="tune-saturation" min="0" max="250" value="110" class="slider" />
                   </div>
                   <div class="slider-row">
-                    <div class="row-between"><span>Zoom / Crop</span><span id="val-zoom" class="mono-sm">1.0×</span></div>
+                    <div class="row-between"><span>Zoom / Crop</span><span id="val-zoom" class="mono-sm">100%</span></div>
                     <input type="range" id="tune-zoom" min="100" max="300" value="100" class="slider" />
                   </div>
+                </div>
+                <div class="grid-2">
                   <div class="slider-row">
-                    <div class="row-between"><span>📺 Mode Ambilight</span></div>
+                    <div class="row-between"><span>Mode Ambilight</span></div>
                     <div class="segmented" id="ambilight-mode-group">
                       <button class="seg-btn active" data-ambi="off">Normal</button>
                       <button class="seg-btn" data-ambi="ambient">Ambiance</button>
@@ -316,15 +660,353 @@
                     <div class="row-between"><span>Lissage Ambilight</span><span id="val-smooth" class="mono-sm">0%</span></div>
                     <input type="range" id="tune-smoothing" min="0" max="90" value="0" class="slider" />
                   </div>
+                </div>
+                <div class="slider-row">
+                  <div class="row-between"><span>Filtre artistique</span></div>
+                  <select id="tune-art-filter" class="select-sm" style="width:100%;">
+                    <option value="none">Normal (Couleurs réelles)</option>
+                    <option value="gameboy">GameBoy (4 nuances)</option>
+                    <option value="thermal">Caméra Thermique (FLIR)</option>
+                    <option value="cyberpunk">Néon Cyberpunk</option>
+                    <option value="dither">Tramage Rétro (N&amp;B)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= VIEW 2: CRÉER ================= -->
+        <section id="view-create" class="view">
+          <div class="subtabs-bar" data-subtabs="create">
+            <button type="button" class="subtab-btn active" data-subtab="cr-editor">Éditeur Pixel Art</button>
+            <button type="button" class="subtab-btn" data-subtab="cr-story">Storyboard</button>
+            <button type="button" class="subtab-btn" data-subtab="cr-lib">Bibliothèque &amp; Texte</button>
+          </div>
+
+          <div class="subpanel active" data-subpanel="cr-editor">
+            <div class="card">
+              <div class="card-header">
+                <div class="row-gap">
+                  <input type="text" id="anim-name" class="input-inline" value="Mon Animation" placeholder="Nom de l'animation" />
+                  <!-- Single unified File dropdown menu (replaces scattered import/export buttons) -->
+                  <div class="dropdown-wrap">
+                    <button type="button" id="btn-file-menu" class="btn btn-soft btn-sm">Fichier ▾</button>
+                    <div id="file-menu-pop" class="dropdown-menu hidden">
+                      <button type="button" id="btn-anim-save">Enregistrer sur le serveur</button>
+                      <button type="button" id="btn-anim-import-media">Importer GIF / Image</button>
+                      <button type="button" id="btn-anim-import-sheet">Importer Sprite Sheet PNG</button>
+                      <button type="button" id="btn-anim-import-json">Importer JSON</button>
+                      <hr />
+                      <button type="button" id="btn-anim-gif">Exporter en GIF</button>
+                      <button type="button" id="btn-anim-export-sheet">Exporter Sprite Sheet PNG</button>
+                      <button type="button" id="btn-anim-export-json">Exporter en JSON</button>
+                      <button type="button" id="btn-anim-export-cpp">Exporter C++ / FastLED</button>
+                    </div>
+                  </div>
+                  <input type="file" id="anim-import-file" accept="image/*" class="hidden" />
+                  <input type="file" id="anim-import-json" accept="application/json" class="hidden" />
+                  <input type="file" id="anim-import-media" accept="image/gif,image/png,image/jpeg,image/webp" class="hidden" />
+                  <input type="file" id="anim-import-sheet" accept="image/png,image/webp" class="hidden" />
+                </div>
+                <div class="row-gap">
+                  <button id="btn-anim-stream" class="btn btn-soft btn-sm">Aperçu en direct</button>
+                  <select id="anim-flash-slot" class="select-sm" aria-label="Slot mémoire WLED">
+                    <option value="100">Slot #100</option>
+                    <option value="125">Slot #125</option>
+                    <option value="150">Slot #150</option>
+                    <option value="175">Slot #175</option>
+                    <option value="200">Slot #200</option>
+                  </select>
+                  <button id="btn-anim-push-wled" class="btn btn-soft btn-sm">Flasher WLED</button>
+                  <button id="btn-anim-clean-slot" class="btn btn-ghost btn-sm">Effacer slot</button>
+                  <button id="btn-anim-send-server" class="btn btn-primary btn-sm">Lancer</button>
+                </div>
+              </div>
+
+              <div class="anim-studio-grid">
+                <!-- Left: Canvas + Timeline -->
+                <div class="anim-canvas-col">
+                  <div class="paint-wrap">
+                    <canvas id="anim-canvas" width="416" height="416"></canvas>
+                  </div>
+                  <div class="timeline-header">
+                    <div class="row-gap">
+                      <button id="btn-anim-play" class="btn btn-primary btn-sm">Lire</button>
+                      <button id="btn-frame-add" class="btn btn-soft btn-sm">+ Image</button>
+                      <button id="btn-frame-dup" class="btn btn-soft btn-sm">Dupliquer</button>
+                      <button id="btn-frame-del" class="btn btn-danger btn-sm">Supprimer</button>
+                    </div>
+                    <div class="row-gap">
+                      <span id="anim-frame-count" class="badge">1 image(s)</span>
+                      <span id="val-anim-fps" class="mono-sm">8 FPS</span>
+                      <input type="range" id="anim-fps" min="1" max="30" value="8" class="slider slider-sm" aria-label="Images par seconde" />
+                    </div>
+                  </div>
+                  <div id="anim-timeline" class="timeline-strip"></div>
+                </div>
+
+                <!-- Right: Grouped Drawing Tools -->
+                <div class="anim-tools-col">
+                  <div class="tool-section">
+                    <div class="label-sm mb-8">Dessin</div>
+                    <div class="tool-grid">
+                      <button class="tool-btn active" data-anim-tool="brush">Pinceau</button>
+                      <button class="tool-btn" data-anim-tool="eraser">Gomme</button>
+                      <button class="tool-btn" data-anim-tool="fill">Remplir</button>
+                      <button class="tool-btn" data-anim-tool="picker">Pipette</button>
+                      <button class="tool-btn" data-anim-tool="line">Ligne</button>
+                      <button class="tool-btn" data-anim-tool="rect">Rectangle</button>
+                      <button class="tool-btn" data-anim-tool="circle">Cercle</button>
+                      <button class="tool-btn" id="btn-anim-clear">Tout effacer</button>
+                    </div>
+                  </div>
+
+                  <div class="tool-section">
+                    <div class="label-sm mb-8">Couleur &amp; Épaisseur</div>
+                    <div class="row-gap">
+                      <input type="color" id="anim-color" value="#06b6d4" aria-label="Couleur active" />
+                      <select id="anim-brush-size" class="select-sm" aria-label="Taille du pinceau">
+                        <option value="1">1 px</option>
+                        <option value="2">2 px</option>
+                        <option value="3">3 px</option>
+                      </select>
+                      <div class="swatches" id="anim-swatches">
+                        <button class="swatch" style="background:#ef4444" data-color="#ef4444" aria-label="Rouge"></button>
+                        <button class="swatch" style="background:#f97316" data-color="#f97316" aria-label="Orange"></button>
+                        <button class="swatch" style="background:#facc15" data-color="#facc15" aria-label="Jaune"></button>
+                        <button class="swatch" style="background:#22c55e" data-color="#22c55e" aria-label="Vert"></button>
+                        <button class="swatch" style="background:#06b6d4" data-color="#06b6d4" aria-label="Cyan"></button>
+                        <button class="swatch" style="background:#3b82f6" data-color="#3b82f6" aria-label="Bleu"></button>
+                        <button class="swatch" style="background:#8b5cf6" data-color="#8b5cf6" aria-label="Violet"></button>
+                        <button class="swatch" style="background:#ec4899" data-color="#ec4899" aria-label="Rose"></button>
+                        <button class="swatch" style="background:#ffffff" data-color="#ffffff" aria-label="Blanc"></button>
+                        <button class="swatch" style="background:#000000" data-color="#000000" aria-label="Noir"></button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="tool-section">
+                    <div class="label-sm mb-8">Aides &amp; Transformations</div>
+                    <div class="checkbox-row">
+                      <label class="toggle-inline"><input type="checkbox" id="anim-onion" checked /><span>Pelure d'oignon</span></label>
+                      <label class="toggle-inline"><input type="checkbox" id="anim-mirror-x" /><span>Miroir H</span></label>
+                      <label class="toggle-inline"><input type="checkbox" id="anim-mirror-y" /><span>Miroir V</span></label>
+                      <label class="toggle-inline"><input type="checkbox" id="anim-fill-shape" /><span>Forme pleine</span></label>
+                    </div>
+                    <div class="row-gap mt-12">
+                      <button class="btn btn-soft btn-sm" id="btn-anim-undo">Annuler</button>
+                      <button class="btn btn-soft btn-sm" id="btn-anim-redo">Rétablir</button>
+                      <button class="btn btn-soft btn-sm" id="btn-anim-apply-bg">Décor → Toutes</button>
+                      <button class="btn btn-soft btn-sm" id="btn-anim-morph">Fondu</button>
+                    </div>
+                    <div class="row-gap mt-12">
+                      <button class="btn btn-soft btn-sm" data-shift="-1,0" aria-label="Décaler à gauche">←</button>
+                      <button class="btn btn-soft btn-sm" data-shift="0,-1" aria-label="Décaler en haut">↑</button>
+                      <button class="btn btn-soft btn-sm" data-shift="0,1" aria-label="Décaler en bas">↓</button>
+                      <button class="btn btn-soft btn-sm" data-shift="1,0" aria-label="Décaler à droite">→</button>
+                      <button class="btn btn-soft btn-sm" id="btn-frame-rot90">Tourner 90°</button>
+                      <button class="btn btn-soft btn-sm" id="btn-frame-fliph">Miroir</button>
+                      <button class="btn btn-soft btn-sm" id="btn-frame-invert">Inverser</button>
+                    </div>
+                  </div>
+
+                  <details class="adv-details">
+                    <summary>Générateurs, Auto-Animation &amp; Modèles (16)</summary>
+                    <div class="adv-body">
+                      <div class="label-sm mb-8">Auto-Animation</div>
+                      <div class="row-gap">
+                        <select id="auto-anim-style" class="select-sm" style="flex:1;">
+                          <option value="scroll-x">Défilement Horizontal</option>
+                          <option value="scroll-y">Défilement Vertical</option>
+                          <option value="pulse">Pulsation</option>
+                          <option value="hue-cycle">Cycle Arc-en-Ciel</option>
+                          <option value="bounce">Rebond</option>
+                          <option value="sparkle">Scintillement</option>
+                          <option value="rotate">Rotation 90°</option>
+                          <option value="glitch">Glitch Néon</option>
+                        </select>
+                        <button id="btn-auto-anim" class="btn btn-primary btn-sm">Animer</button>
+                      </div>
+                      <div class="input-with-btn mt-12">
+                        <input type="text" id="anim-text-input" placeholder="Texte → Frames Pixel Art..." />
+                        <button id="btn-anim-gen-text" class="btn btn-soft btn-sm">Générer</button>
+                      </div>
+                      <div class="row-gap mt-12">
+                        <select id="anim-capture-fx" class="select-sm" style="flex:1;">
+                          <option value="fire">Feu</option>
+                          <option value="plasma">Plasma</option>
+                          <option value="matrix">Matrix</option>
+                          <option value="ocean">Océan</option>
+                          <option value="starfield">Étoiles 3D</option>
+                          <option value="lavalamp">Lampe à Lave</option>
+                          <option value="rainbow">Arc-en-Ciel</option>
+                          <option value="confetti">Confettis</option>
+                        </select>
+                        <button id="btn-anim-capture-fx" class="btn btn-soft btn-sm">Capturer 16 images</button>
+                      </div>
+
+                      <div class="label-sm mt-12 mb-8">Compositeur de scène</div>
+                      <div class="form-grid-3">
+                        <select id="comp-bg" class="select-sm">
+                          <option value="stars">Ciel étoilé</option>
+                          <option value="city">Ville nuit</option>
+                          <option value="sea">Mer</option>
+                          <option value="forest">Forêt</option>
+                        </select>
+                        <select id="comp-weather" class="select-sm">
+                          <option value="none">Sans météo</option>
+                          <option value="rain">Pluie</option>
+                          <option value="snow">Neige</option>
+                          <option value="lightning">Éclairs</option>
+                        </select>
+                        <select id="comp-subject" class="select-sm">
+                          <option value="rocket">Fusée</option>
+                          <option value="ghost">Fantôme</option>
+                          <option value="cat">Chat</option>
+                          <option value="sun">Soleil</option>
+                          <option value="none">Aucun</option>
+                        </select>
+                      </div>
+                      <button id="btn-anim-compose" class="btn btn-soft btn-sm btn-full mt-12">Composer 12 images</button>
+
+                      <div class="label-sm mt-12 mb-8">Modèles prêts à l'emploi</div>
+                      <div class="row-gap">
+                        <button class="btn btn-soft btn-sm" data-anim-template="santa">Traîneau Noël</button>
+                        <button class="btn btn-soft btn-sm" data-anim-template="tree">Sapin</button>
+                        <button class="btn btn-soft btn-sm" data-anim-template="snowman">Bonhomme Neige</button>
+                        <button class="btn btn-soft btn-sm" data-anim-template="halloween">Halloween</button>
+                        <button class="btn btn-soft btn-sm" data-anim-template="fireworks">Feu d'Artifice</button>
+                        <button class="btn btn-soft btn-sm" data-anim-template="synthwave">Synthwave</button>
+                        <button class="btn btn-soft btn-sm" data-anim-template="storm">Orage</button>
+                        <button class="btn btn-soft btn-sm" data-anim-template="campfire">Feu de Camp</button>
+                        <button class="btn btn-soft btn-sm" data-anim-template="rocket">Fusée</button>
+                        <button class="btn btn-soft btn-sm" data-anim-template="ufo">OVNI</button>
+                        <button class="btn btn-soft btn-sm" data-anim-template="pacman">Pac-Man</button>
+                        <button class="btn btn-soft btn-sm" data-anim-template="dino">Dino Runner</button>
+                        <button class="btn btn-soft btn-sm" data-anim-template="nyan">Nyan Cat</button>
+                        <button class="btn btn-soft btn-sm" data-anim-template="aquarium">Aquarium</button>
+                        <button class="btn btn-soft btn-sm" data-anim-template="heart">Cœur</button>
+                        <button class="btn btn-soft btn-sm" data-anim-template="invader">Invader</button>
+                      </div>
+                    </div>
+                  </details>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Storyboard Subtab -->
+          <div class="subpanel" data-subpanel="cr-story">
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h3>Storyboard &amp; Parcours Multi-Matrices</h3>
+                  <p class="muted-sm">Faites passer une histoire ou une animation de panneau en panneau.</p>
+                </div>
+                <div class="row-gap">
+                  <button id="btn-relay-demo" class="btn btn-soft btn-sm">Démo Aventurier</button>
+                  <button id="btn-relay-run" class="btn btn-primary btn-sm">Lancer</button>
+                </div>
+              </div>
+              <div class="form-grid-3 mb-8">
+                <label class="field"><span>Animation principale</span><select id="relay-anim-select"></select></label>
+                <label class="field"><span>Panneau cible</span><select id="relay-step-device"></select></label>
+                <label class="field">
+                  <span>Mode / Direction</span>
+                  <select id="relay-step-dir">
+                    <option value="play">Scène / Frames (sur place)</option>
+                    <option value="right">Glisser Gauche → Droite</option>
+                    <option value="left">Glisser Droite → Gauche</option>
+                    <option value="down">Glisser Haut → Bas</option>
+                    <option value="up">Glisser Bas → Haut</option>
+                  </select>
+                </label>
+              </div>
+              <div class="form-grid-3 mb-8">
+                <label class="field"><span>Animation de l'étape</span><select id="relay-step-anim"><option value="">(Animation principale)</option></select></label>
+                <label class="field">
+                  <span>Images (ex: 1 à 12)</span>
+                  <div class="row-gap">
+                    <input type="number" id="relay-step-start" min="0" placeholder="Début" style="width:50%;" />
+                    <input type="number" id="relay-step-end" min="0" placeholder="Fin" style="width:50%;" />
+                  </div>
+                </label>
+                <label class="field"><span>Pause / Gap</span><input type="number" id="relay-step-gap" min="0" max="64" value="0" /></label>
+              </div>
+              <div class="row-between mb-8" style="flex-wrap:wrap;gap:10px;">
+                <label class="toggle-inline"><input type="checkbox" id="relay-step-keep" checked /><span>Garder le décor allumé après sortie</span></label>
+                <div class="row-gap">
+                  <span class="muted-sm">Vitesse : <strong id="val-relay-speed">1.0×</strong></span>
+                  <input type="range" id="relay-speed" min="30" max="250" value="100" class="slider slider-sm" aria-label="Vitesse storyboard" />
+                  <button id="btn-relay-add-step" class="btn btn-soft btn-sm">+ Ajouter l'étape</button>
+                </div>
+              </div>
+              <div id="relay-steps-list" class="pl-list"></div>
+              <div class="input-with-btn mt-12">
+                <input type="text" id="relay-sb-name" placeholder="Nom du storyboard (ex: L'Aventurier)" />
+                <button id="btn-relay-save" class="btn btn-soft btn-sm">Enregistrer Storyboard</button>
+              </div>
+              <div id="saved-storyboards-list" class="pl-list mt-12"></div>
+            </div>
+          </div>
+
+          <!-- Library & Scrolling Text Subtab -->
+          <div class="subpanel" data-subpanel="cr-lib">
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-header compact">
+                  <div>
+                    <h3>Bibliothèque d'animations</h3>
+                    <p class="muted-sm">Vos animations sauvegardées sur le serveur.</p>
+                  </div>
+                </div>
+                <div id="anim-library" class="devices-list"></div>
+              </div>
+
+              <div class="card">
+                <div class="card-header compact">
+                  <div>
+                    <h3>Texte défilant</h3>
+                    <p class="muted-sm">En surimpression sur un flux, ou seul en 1 clic.</p>
+                  </div>
+                  <button id="btn-stream-text" class="btn btn-primary btn-sm">Lancer</button>
+                </div>
+                <div class="form-stack">
+                  <label class="toggle-row">
+                    <span>Activer la surimpression texte</span>
+                    <input type="checkbox" id="overlay-enabled" />
+                  </label>
+                  <label class="field">
+                    <div class="row-between"><span>Message ({TIME}, {DATE})</span><button type="button" id="btn-dictate-overlay" class="btn btn-soft btn-sm">Dicter</button></div>
+                    <textarea id="overlay-text" rows="2">WLED STUDIO • {TIME}</textarea>
+                  </label>
+                  <div class="form-grid-3">
+                    <label class="field"><span>Couleur</span><input type="color" id="overlay-color" value="#ffffff" /></label>
+                    <label class="field">
+                      <span>Fond</span>
+                      <select id="overlay-bg">
+                        <option value="none">Transparent</option>
+                        <option value="band">Bandeau sombre</option>
+                        <option value="solid">Fond plein</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span>Police</span>
+                      <select id="overlay-font">
+                        <option value="monospace">Pixel / Mono</option>
+                        <option value="sans-serif">Moderne</option>
+                        <option value="serif">Classique</option>
+                      </select>
+                    </label>
+                  </div>
                   <div class="slider-row">
-                    <div class="row-between"><span>🎨 Filtre Artistique Live</span></div>
-                    <select id="tune-art-filter" class="select-sm" style="width:100%;">
-                      <option value="none">Normal (Couleurs réelles)</option>
-                      <option value="gameboy">🟢 GameBoy (4 nuances)</option>
-                      <option value="thermal">🌡️ Caméra Thermique (FLIR)</option>
-                      <option value="cyberpunk">⚡ Néon Cyberpunk</option>
-                      <option value="dither">🏁 Tramage Rétro (N&amp;B)</option>
-                    </select>
+                    <div class="row-between"><span>Vitesse (0 = centré)</span><span id="val-overlay-speed" class="mono-sm">40</span></div>
+                    <input type="range" id="overlay-speed" min="0" max="120" value="40" class="slider" />
+                  </div>
+                  <div class="slider-row">
+                    <div class="row-between"><span>Taille police</span><span id="val-overlay-size" class="mono-sm">10 px</span></div>
+                    <input type="range" id="overlay-size" min="6" max="32" value="10" class="slider" />
                   </div>
                 </div>
               </div>
@@ -332,540 +1014,356 @@
           </div>
         </section>
 
-        <!-- ================= VIEW 2: MODE SERVEUR 24/7 ================= -->
-        <section id="view-effects" class="view">
-          <div class="info-banner mb-8">
-            <span class="mode-badge server">SERVEUR 24/7</span>
-            <span data-i18n="srv.banner">Tout ce que vous lancez ici tourne directement sur votre serveur (Docker / Linux / Home Assistant). Vous pouvez fermer cette page, vos LEDs continuent !</span>
+        <!-- ================= VIEW 3: AUTOMATISER ================= -->
+        <section id="view-automate" class="view">
+          <div class="subtabs-bar" data-subtabs="automate">
+            <button type="button" class="subtab-btn active" data-subtab="auto-plan">Scènes &amp; Planning</button>
+            <button type="button" class="subtab-btn" data-subtab="auto-sleep">Luminosité &amp; Sommeil</button>
+            <button type="button" class="subtab-btn" data-subtab="auto-alerts">Alertes</button>
           </div>
 
-          <!-- Clean Category Sub-Tabs for Server Mode -->
-          <div class="subtabs-bar" data-subtabs="srv">
-            <button type="button" class="subtab-btn active" data-subtab="srv-fx">✨ Effets &amp; Audio</button>
-            <button type="button" class="subtab-btn" data-subtab="srv-widgets">🕒 Widgets &amp; Infos</button>
-            <button type="button" class="subtab-btn" data-subtab="srv-fun">🐾 Fun &amp; Alertes</button>
-            <button type="button" class="subtab-btn" data-subtab="srv-auto">🔁 Scènes &amp; Auto</button>
-            <button type="button" class="subtab-btn" data-subtab="srv-sys">📡 Domotique &amp; Système</button>
-          </div>
-
-          <!-- SUBTAB 1: EFFETS & AUDIO -->
-          <div class="subpanel active" data-subpanel="srv-fx">
-          <div class="grid-2">
-            <div class="card">
-              <div class="card-header">
-                <div>
-                  <h2>Effets Autonomes (Serveur Linux / Docker)</h2>
-                  <p class="muted">Tournent directement sur le serveur Go : vous pouvez fermer votre navigateur ou téléphone !</p>
-                </div>
-                <button id="btn-stop-server-fx" class="btn btn-soft btn-sm">Arrêter</button>
-              </div>
-              <div class="row-between mb-8" style="gap:8px;flex-wrap:wrap;">
-                <div class="row-gap">
-                  <button id="btn-start-autovj" class="btn btn-server btn-sm" title="Alterne automatiquement les effets et palettes en soirée">🎲 Auto-VJ (Soirée)</button>
-                  <select id="autovj-interval" class="select-sm" title="Intervalle de changement">
-                    <option value="10">10s</option>
-                    <option value="20" selected>20s</option>
-                    <option value="45">45s</option>
-                    <option value="90">90s</option>
-                  </select>
-                </div>
-                <div class="row-gap">
-                  <input type="file" id="palette-photo-input" accept="image/*" class="hidden" />
-                  <button id="btn-extract-palette" class="btn btn-soft btn-sm" title="Extraire 5 couleurs dominantes d'une photo">🎨 Palette depuis Photo</button>
-                  <div id="extracted-swatches" class="row-gap"></div>
-                </div>
-              </div>
-              <div class="fx-grid" id="server-fx-grid">
-                <button class="fx-tile" data-server-fx="plasma"><span>🌈</span><strong>Plasma Néon</strong></button>
-                <button class="fx-tile" data-server-fx="fire"><span>🔥</span><strong>Feu Réaliste</strong></button>
-                <button class="fx-tile" data-server-fx="rainbow"><span>🌀</span><strong>Arc-en-Ciel</strong></button>
-                <button class="fx-tile" data-server-fx="matrix"><span>💚</span><strong>Pluie Matrix</strong></button>
-                <button class="fx-tile" data-server-fx="gradient"><span>🎨</span><strong>Dégradé Fluide</strong></button>
-                <button class="fx-tile" data-server-fx="solid"><span>💡</span><strong>Couleur Fixe</strong></button>
-                <button class="fx-tile" data-server-fx="strobe"><span>⚡</span><strong>Stroboscope</strong></button>
-                <button class="fx-tile" data-server-fx="starfield"><span>🌌</span><strong>Starfield 3D</strong></button>
-                <button class="fx-tile" data-server-fx="lavalamp"><span>🫧</span><strong>Lampe à Lave</strong></button>
-                <button class="fx-tile" data-server-fx="ocean"><span>🌊</span><strong>Océan</strong></button>
-                <button class="fx-tile" data-server-fx="confetti"><span>🎆</span><strong>Confettis</strong></button>
-                <button class="fx-tile" data-zen-mode="aquarium"><span>🐠</span><strong>Aquarium</strong></button>
-                <button class="fx-tile" data-zen-mode="aurora"><span>🌌</span><strong>Aurores</strong></button>
-                <button class="fx-tile" data-zen-mode="fireworks"><span>🎇</span><strong>Feu d'Artifice</strong></button>
-                <button class="fx-tile" data-spatial-fx="vortex"><span>🌀</span><strong>Vortex 360°</strong></button>
-                <button class="fx-tile" data-spatial-fx="radar"><span>📡</span><strong>Radar 360°</strong></button>
-                <button class="fx-tile" data-spatial-fx="snowfall"><span>❄️</span><strong>Neige Spatiale</strong></button>
-                <button class="fx-tile" data-spatial-fx="supernova"><span>💥</span><strong>Supernova</strong></button>
-                <button class="fx-tile" data-server-fx="testgrid"><span>📐</span><strong>Mire Calibration</strong></button>
-              </div>
-              <div class="row-between mt-12">
-                <label class="toggle-inline"><input type="checkbox" id="spatial-tree-star" /><span>⭐ Étoile dorée au sommet (Multi-Zones Sapin)</span></label>
-              </div>
-
-              <div class="tuning-list mt-16">
-                <div class="slider-row">
-                  <div class="row-between"><span>Vitesse</span><span id="val-fx-speed" class="mono-sm">1.0×</span></div>
-                  <input type="range" id="fx-speed" min="10" max="300" value="100" class="slider" />
-                </div>
-                <div class="slider-row">
-                  <div class="row-between"><span>Échelle</span><span id="val-fx-scale" class="mono-sm">1.0×</span></div>
-                  <input type="range" id="fx-scale" min="30" max="250" value="100" class="slider" />
-                </div>
-                <div class="color-row">
-                  <label class="field inline"><span>Couleur 1</span><input type="color" id="fx-color1" value="#7c3aed" /></label>
-                  <label class="field inline"><span>Couleur 2</span><input type="color" id="fx-color2" value="#06b6d4" /></label>
-                  <button id="btn-tap-tempo" class="btn btn-soft btn-sm" title="Tapez en rythme pour synchroniser la vitesse au BPM de la musique">🥁 Tap Tempo <span id="val-tap-bpm" class="mono-sm"></span></button>
-                </div>
-              </div>
-            </div>
-
-            <div class="card">
-              <div class="card-header">
-                <div>
-                  <h2>Visualiseur Audio Temps Réel</h2>
-                  <p class="muted">Utilisez le micro de votre matrice WLED (AudioSync UDP 11988, autonome) ou le micro du navigateur.</p>
-                </div>
-              </div>
-              <div class="segmented mb-8" id="audio-source-group" style="grid-template-columns: 1fr 1fr;">
-                <button class="seg-btn active" data-audio-src="wled">📡 Micro WLED (Autonome)</button>
-                <button class="seg-btn" data-audio-src="browser">🎤 Micro PC / Mobile</button>
-              </div>
-              <div id="audiosync-status" class="muted-sm mb-8" style="padding:8px 10px;border-radius:9px;background:var(--bg-soft);">
-                ⏳ En attente de paquets WLED AudioSync (UDP 11988) — activez <em>AudioReactive → UDP Sync: Send</em> dans WLED.
-              </div>
-              <div class="fx-grid" id="audio-mode-grid">
-                <button class="fx-tile active" data-audio-mode="bars"><span>📊</span><strong>Barres Spectre</strong></button>
-                <button class="fx-tile" data-audio-mode="mirror"><span>🪞</span><strong>Spectre Miroir</strong></button>
-                <button class="fx-tile" data-audio-mode="radial"><span>⭕</span><strong>Onde Radiale</strong></button>
-                <button class="fx-tile" data-audio-mode="vu"><span>🎚️</span><strong>VU-Mètre Plasma</strong></button>
-                <button class="fx-tile" data-audio-mode="3band"><span>🎛️</span><strong>3 Bandes B/M/A</strong></button>
-                <button class="fx-tile" data-audio-mode="kick"><span>💥</span><strong>Kick Basses</strong></button>
-              </div>
-              <div class="tuning-list mt-16">
-                <div class="slider-row">
-                  <div class="row-between"><span>Sensibilité Audio</span><span id="val-audio-gain" class="mono-sm">1.5×</span></div>
-                  <input type="range" id="audio-gain" min="50" max="400" value="150" class="slider" />
-                </div>
-                <button id="btn-start-audio" class="btn btn-primary btn-full">📡 Activer le Visualiseur Audio</button>
-              </div>
-            </div>
-          </div>
-          </div><!-- /srv-fx -->
-
-          <!-- SUBTAB 2: WIDGETS & INFOS -->
-          <div class="subpanel" data-subpanel="srv-widgets">
-          <div class="grid-2">
+          <!-- Scenes, Playlist, Scheduler -->
+          <div class="subpanel active" data-subpanel="auto-plan">
             <div class="card">
               <div class="card-header compact">
                 <div>
-                  <h3>🕒 Horloge &amp; Météo Autonome</h3>
-                  <p class="muted-sm">Affiche l'heure + météo Open-Meteo (gratuit, sans clé API) même navigateur fermé.</p>
+                  <h3>Scènes multi-panneaux</h3>
+                  <p class="muted-sm">Lance un contenu différent sur chaque panneau simultanément.</p>
                 </div>
-                <button id="btn-start-clock" class="btn btn-primary btn-sm">▶ Lancer</button>
-              </div>
-              <div class="row-gap mb-8">
-                <select id="clock-style" class="select-sm" style="flex:1;">
-                  <option value="digital">🕒 Numérique + Météo</option>
-                  <option value="analog">🕰️ Horloge Analogique</option>
-                  <option value="binary">💻 Horloge Binaire (Geek)</option>
-                  <option value="big">🔢 Gros Chiffres Plein Écran</option>
-                </select>
-                <button id="btn-start-weather-win" class="btn btn-soft btn-sm" title="Scène plein écran synchronisée sur la vraie météo">🪟 Fenêtre Météo</button>
-              </div>
-              <div class="form-grid-3">
-                <label class="field"><span>Ville</span><input type="text" id="weather-city" value="Paris" /></label>
-                <label class="field"><span>Latitude</span><input type="number" step="0.0001" id="weather-lat" value="48.8566" /></label>
-                <label class="field"><span>Longitude</span><input type="number" step="0.0001" id="weather-lon" value="2.3522" /></label>
-              </div>
-              <div class="row-between mt-12">
-                <label class="field inline"><span>Couleur Horloge</span><input type="color" id="clock-color" value="#22d3ee" /></label>
-                <button id="btn-save-weather" class="btn btn-soft btn-sm">Enregistrer position</button>
-              </div>
-            </div>
-
-            <div class="card">
-              <div class="card-header compact">
-                <div>
-                  <h3>🍅 Pomodoro, 🍃 Qualité Air/UV &amp; 🌅 Aube</h3>
-                  <p class="muted-sm">Modes bien-être &amp; environnement 100 % autonomes sur le serveur (Open-Meteo gratuit).</p>
-                </div>
-              </div>
-              <div class="form-grid-3 mb-8">
-                <label class="field"><span>Focus (min)</span><input type="number" id="pomo-work" min="1" max="120" value="25" /></label>
-                <label class="field"><span>Pause (min)</span><input type="number" id="pomo-break" min="1" max="60" value="5" /></label>
-                <label class="field"><span>Aube (min)</span><input type="number" id="sunrise-min" min="1" max="90" value="15" /></label>
-              </div>
-              <div class="row-gap">
-                <button id="btn-start-pomodoro" class="btn btn-primary btn-sm">🍅 Pomodoro</button>
-                <button id="btn-start-aqi" class="btn btn-soft btn-sm">🍃 Air (AQI) &amp; UV</button>
-                <button id="btn-start-sunrise" class="btn btn-soft btn-sm">🌅 Simulation Aube</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="grid-2 mt-16">
-            <div class="card">
-              <div class="card-header compact">
-                <div>
-                  <h3>📊 Widget Capteur / Compteur</h3>
-                  <p class="muted-sm">Affiche une valeur en direct (solaire, température, compteur HA) sur le serveur.</p>
-                </div>
-                <button id="btn-start-widget" class="btn btn-primary btn-sm">▶ Afficher</button>
-              </div>
-              <div class="form-grid-3">
-                <label class="field"><span>Étiquette</span><input type="text" id="widget-label" value="SOLAIRE" /></label>
-                <label class="field"><span>Valeur</span><input type="text" id="widget-value" value="1850W" /></label>
-                <label class="field"><span>Couleur</span><input type="color" id="widget-color" value="#34d399" /></label>
-              </div>
-            </div>
-
-            <div class="card">
-              <div class="card-header compact">
-                <div>
-                  <h3>⏳ Compte à Rebours / Minuteur</h3>
-                  <p class="muted-sm">Minuteur (secondes) ou compte à rebours jusqu'à une date (Noël, anniversaire...).</p>
-                </div>
-                <button id="btn-start-countdown" class="btn btn-primary btn-sm">▶ Lancer</button>
-              </div>
-              <div class="form-grid-3">
-                <label class="field"><span>Titre</span><input type="text" id="cd-title" value="NOEL" /></label>
-                <label class="field"><span>Date cible</span><input type="date" id="cd-date" value="2026-12-25" /></label>
-                <label class="field"><span>Ou Secondes</span><input type="number" id="cd-seconds" min="0" placeholder="ex: 300" /></label>
-              </div>
-            </div>
-          </div>
-
-          <div class="grid-2 mt-16">
-            <div class="card">
-              <div class="card-header compact">
-                <div>
-                  <h3>📈 Graphique Sparkline Live</h3>
-                  <p class="muted-sm">Trace une courbe LED animée (solaire, conso, température, ping) via l'API ou MQTT.</p>
-                </div>
-                <button id="btn-start-sparkline" class="btn btn-primary btn-sm">▶ Afficher</button>
-              </div>
-              <div class="form-grid-3">
-                <label class="field"><span>Étiquette</span><input type="text" id="spark-label" value="SOLAIRE" /></label>
-                <label class="field"><span>Valeurs (virgules)</span><input type="text" id="spark-values" value="10,22,35,58,72,90,84,95,78,60,42,30" /></label>
-                <label class="field"><span>Couleur</span><input type="color" id="spark-color" value="#34d399" /></label>
-              </div>
-            </div>
-
-            <div class="card">
-              <div class="card-header compact">
-                <div>
-                  <h3>🎵 Now Playing (Pochette + Titre)</h3>
-                  <p class="muted-sm">Affiche la pochette d'album pixelisée + titre défilant (Spotify / HA Media Player).</p>
-                </div>
-                <button id="btn-start-nowplaying" class="btn btn-primary btn-sm">▶ Afficher</button>
-              </div>
-              <div class="form-grid-3">
-                <label class="field"><span>Artiste</span><input type="text" id="np-artist" value="Daft Punk" /></label>
-                <label class="field"><span>Titre</span><input type="text" id="np-title" value="Around The World" /></label>
-                <label class="field"><span>URL Pochette (optionnel)</span><input type="url" id="np-image" placeholder="https://..." /></label>
-              </div>
-            </div>
-          </div>
-
-          <div class="card mt-16">
-            <div class="card-header compact">
-              <div>
-                <h3>📰 Bandeau Infos (RSS) &amp; Ticker Crypto</h3>
-                <p class="muted-sm">Fait défiler en autonomie vos actualités RSS ou les cours Crypto gratuits (sans clé API).</p>
-              </div>
-            </div>
-            <div class="grid-2">
-              <div class="input-with-btn">
-                <input type="url" id="rss-url" value="https://www.francetvinfo.fr/titres.rss" placeholder="URL flux RSS..." />
-                <button id="btn-start-rss" class="btn btn-primary btn-sm">📰 RSS</button>
-              </div>
-              <div class="input-with-btn">
-                <input type="text" id="crypto-coins" value="bitcoin,ethereum,solana" placeholder="bitcoin,ethereum,solana" />
-                <button id="btn-start-crypto" class="btn btn-soft btn-sm">₿ Crypto</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Breathing Coherence & Gentle Sleep Timer -->
-          <div class="grid-2 mt-16">
-            <div class="card">
-              <div class="card-header compact">
-                <div>
-                  <h3>🧘 Cohérence Cardiaque (Respiration Guidée)</h3>
-                  <p class="muted-sm">Un halo apaisant qui gonfle (inspirer 5 s) et se rétracte (expirer 5 s) pour se détendre.</p>
-                </div>
-                <button id="btn-start-breathing" class="btn btn-primary btn-sm">🧘 Lancer</button>
-              </div>
-            </div>
-
-            <div class="card">
-              <div class="card-header compact">
-                <div>
-                  <h3>😴 Sleep Timer (Extinction Progressive)</h3>
-                  <p class="muted-sm">Baisse doucement la luminosité jusqu'à 0 % puis éteint automatiquement les LEDs.</p>
-                </div>
-              </div>
-              <div class="row-gap">
-                <button class="btn btn-soft btn-sm" data-sleep-min="15">😴 15 min</button>
-                <button class="btn btn-soft btn-sm" data-sleep-min="30">😴 30 min</button>
-                <button class="btn btn-soft btn-sm" data-sleep-min="60">😴 60 min</button>
-                <button class="btn btn-ghost btn-sm" data-sleep-min="0">✕ Annuler</button>
-              </div>
-            </div>
-          </div>
-          </div><!-- /srv-widgets -->
-
-          <!-- SUBTAB 3: FUN & ALERTES -->
-          <div class="subpanel" data-subpanel="srv-fun">
-          <div class="grid-2">
-            <div class="card">
-              <div class="card-header compact">
-                <div>
-                  <h3>🐾 Compagnon LED / Tamagotchi (Autonome 24/7)</h3>
-                  <p class="muted-sm" id="pet-status-line">Un compagnon pixel art qui vit sur votre matrice, dort la nuit et réagit à vos soins !</p>
-                </div>
-                <div class="row-gap">
-                  <select id="pet-species" class="select-sm">
-                    <option value="cat">🐱 Chat Pixel</option>
-                    <option value="robot">🤖 Robot</option>
-                    <option value="alien">👽 Alien</option>
-                    <option value="dragon">🐉 Dragon</option>
-                    <option value="dino">🦖 Dino</option>
-                    <option value="ghost">👻 Fantôme</option>
-                  </select>
-                  <button id="btn-pet-start" class="btn btn-server btn-sm">▶ Adopter / Lancer</button>
-                </div>
-              </div>
-              <div class="row-gap" style="flex-wrap:wrap;">
-                <button class="btn btn-soft btn-sm" data-pet-act="feed">🍖 Nourrir</button>
-                <button class="btn btn-soft btn-sm" data-pet-act="pet">❤️ Caresser</button>
-                <button class="btn btn-soft btn-sm" data-pet-act="play">🎾 Jouer</button>
-                <button class="btn btn-soft btn-sm" data-pet-act="clean">🧹 Nettoyer</button>
-                <button class="btn btn-soft btn-sm" data-pet-act="heal">💊 Soigner</button>
-                <button class="btn btn-soft btn-sm" data-pet-act="revive">🥚 Nouvel Œuf</button>
-              </div>
-              <div class="mt-12" style="padding-top:10px;border-top:1px solid var(--border);">
-                <div class="row-between mb-8">
-                  <span class="label-sm">📖 Mon Tamadex (<span id="tamadex-count">0</span> / 30)</span>
-                  <span class="muted-sm">Cliquez pour rappeler un compagnon débloqué</span>
-                </div>
-                <div id="tamadex-list" class="row-gap" style="flex-wrap:wrap;"></div>
-              </div>
-            </div>
-
-            <div class="card">
-              <div class="card-header compact">
-                <div>
-                  <h3>🔔 Notification Flash (API / HA)</h3>
-                  <p class="muted-sm">Interrompt brièvement la matrice pour afficher une alerte puis reprend automatiquement.</p>
-                </div>
-              </div>
-              <div class="form-stack">
-                <div class="input-with-btn">
-                  <input type="text" id="notify-text" placeholder="Ex: SONNETTE ! ou LIVRAISON" value="HELLO WLED !" />
-                  <button id="btn-dictate-notify" class="btn btn-soft btn-sm" title="Dicter le message à la voix">🎙️</button>
-                  <input type="color" id="notify-color" value="#facc15" style="width:44px;height:36px;border-radius:8px;border:1px solid var(--border);background:transparent;" />
-                </div>
-                <div class="row-between">
-                  <label class="field inline"><span>Durée (s)</span><input type="number" id="notify-duration" min="2" max="60" value="8" style="width:72px;" /></label>
-                  <button id="btn-send-notify" class="btn btn-primary btn-sm">⚡ Envoyer Flash</button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Sport Scoreboard & Visual DJ Launchpad -->
-          <div class="grid-2 mt-16">
-            <div class="card">
-              <div class="card-header compact">
-                <div>
-                  <h3>🏆 Tableau de Score Sport / Jeux</h3>
-                  <p class="muted-sm">Affiche le score en direct sur votre matrice LED (baby-foot, ping-pong, fléchettes…).</p>
-                </div>
-                <button id="btn-score-reset" class="btn btn-soft btn-sm">↺ 0-0</button>
-              </div>
-              <div class="grid-2" style="gap:12px;">
-                <div style="text-align:center;padding:10px;border-radius:12px;background:var(--bg-soft);">
-                  <div class="row-between mb-8">
-                    <strong>Équipe A</strong>
-                    <input type="color" id="score-col-a" value="#22d3ee" style="width:28px;height:24px;border:none;background:none;" />
-                  </div>
-                  <div id="score-val-a" style="font-size:28px;font-weight:800;margin:4px 0;">0</div>
-                  <div class="row-gap" style="justify-content:center;">
-                    <button class="btn btn-soft btn-sm" data-score-btn="a,-1">-1</button>
-                    <button class="btn btn-primary btn-sm" data-score-btn="a,1">+1</button>
-                  </div>
-                </div>
-                <div style="text-align:center;padding:10px;border-radius:12px;background:var(--bg-soft);">
-                  <div class="row-between mb-8">
-                    <strong>Équipe B</strong>
-                    <input type="color" id="score-col-b" value="#ec4899" style="width:28px;height:24px;border:none;background:none;" />
-                  </div>
-                  <div id="score-val-b" style="font-size:28px;font-weight:800;margin:4px 0;">0</div>
-                  <div class="row-gap" style="justify-content:center;">
-                    <button class="btn btn-soft btn-sm" data-score-btn="b,-1">-1</button>
-                    <button class="btn btn-primary btn-sm" data-score-btn="b,1">+1</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="card">
-              <div class="card-header compact">
-                <div>
-                  <h3>🎹 Mini Launchpad Visuel (Pads DJ)</h3>
-                  <p class="muted-sm">Tapez sur les pads pour envoyer des ondes, lasers et flashs en direct sur vos LEDs !</p>
-                </div>
-              </div>
-              <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
-                <button class="btn btn-sm" data-lp="ripple,#22d3ee" style="background:#0891b2;color:#fff;padding:14px 4px;">⭕ Onde</button>
-                <button class="btn btn-sm" data-lp="ripple,#ec4899" style="background:#db2777;color:#fff;padding:14px 4px;">💗 Pulse</button>
-                <button class="btn btn-sm" data-lp="ripple,#facc15" style="background:#ca8a04;color:#fff;padding:14px 4px;">🌟 Nova</button>
-                <button class="btn btn-sm" data-lp="ripple,#22c55e" style="background:#16a34a;color:#fff;padding:14px 4px;">🟢 Sonar</button>
-                <button class="btn btn-sm" data-lp="sweep-h,#3b82f6" style="background:#2563eb;color:#fff;padding:14px 4px;">➡ Laser H</button>
-                <button class="btn btn-sm" data-lp="sweep-v,#a855f7" style="background:#9333ea;color:#fff;padding:14px 4px;">⬇ Laser V</button>
-                <button class="btn btn-sm" data-lp="cross,#f97316" style="background:#ea580c;color:#fff;padding:14px 4px;">✚ Croix</button>
-                <button class="btn btn-sm" data-lp="flash,#ffffff" style="background:#475569;color:#fff;padding:14px 4px;">⚡ Strobe</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Board Game Night: Animated LED Dice & Coin Flip -->
-          <div class="card mt-16">
-            <div class="card-header compact">
-              <div>
-                <h3>🎲 Soirée Jeux de Société (Dé 1–6 &amp; Pile ou Face)</h3>
-                <p class="muted-sm" id="boardgame-result">Lancez un gros dé pixelisé animé ou un Pile ou Face directement sur votre matrice LED !</p>
-              </div>
-              <div class="row-gap">
-                <button id="btn-roll-dice" class="btn btn-primary btn-sm">🎲 Lancer le Dé</button>
-                <button id="btn-flip-coin" class="btn btn-soft btn-sm">🪙 Pile ou Face</button>
-              </div>
-            </div>
-          </div>
-          </div><!-- /srv-fun -->
-
-          <!-- SUBTAB 4: SCENES & AUTOMATISATION -->
-          <div class="subpanel" data-subpanel="srv-auto">
-          <div class="grid-2">
-            <div class="card">
-              <div class="card-header compact">
-                <div>
-                  <h3>🎭 Scènes Multi-Panneaux (1 clic)</h3>
-                  <p class="muted-sm">Lance un effet ou une animation différente sur chaque panneau simultanément.</p>
-                </div>
-                <button id="btn-scene-save" class="btn btn-primary btn-sm">💾 Enregistrer Scène</button>
+                <button id="btn-scene-save" class="btn btn-primary btn-sm">Enregistrer la scène</button>
               </div>
               <div class="form-grid-3 mb-8">
                 <label class="field"><span>Nom de la scène</span><input type="text" id="scene-name" value="Soirée Cosy" /></label>
                 <label class="field"><span>Panneau</span><select id="scene-item-dev"></select></label>
-                <label class="field"><span>Mode / Effet</span>
+                <label class="field">
+                  <span>Contenu</span>
                   <select id="scene-item-mode">
-                    <option value="effect:fire">🔥 Feu Réaliste</option>
-                    <option value="effect:plasma">🌈 Plasma Néon</option>
-                    <option value="effect:starfield">🌌 Starfield 3D</option>
-                    <option value="effect:lavalamp">🫧 Lampe à Lave</option>
-                    <option value="effect:ocean">🌊 Océan</option>
-                    <option value="effect:matrix">💚 Pluie Matrix</option>
-                    <option value="clock:">🕒 Horloge &amp; Météo</option>
-                    <option value="aqi:">🍃 Air (AQI) &amp; UV</option>
-                    <option value="sunrise:">🌅 Simulation Aube</option>
-                    <option value="blackout:">🌑 Blackout (éteindre)</option>
+                    <option value="effect:fire">Feu</option>
+                    <option value="effect:plasma">Plasma</option>
+                    <option value="effect:starfield">Étoiles 3D</option>
+                    <option value="effect:lavalamp">Lampe à Lave</option>
+                    <option value="effect:ocean">Océan</option>
+                    <option value="effect:matrix">Matrix</option>
+                    <option value="clock:">Horloge &amp; Météo</option>
+                    <option value="aqi:">Air (AQI) &amp; UV</option>
+                    <option value="sunrise:">Aube</option>
+                    <option value="blackout:">Éteindre</option>
                   </select>
                 </label>
               </div>
               <div class="row-between mb-8">
                 <div id="scene-draft-pills" class="row-gap"></div>
-                <button id="btn-scene-add-item" class="btn btn-soft btn-sm">+ Associer Panneau</button>
+                <button id="btn-scene-add-item" class="btn btn-soft btn-sm">+ Associer panneau</button>
               </div>
               <div id="scenes-list" class="pl-list"></div>
             </div>
 
-            <div class="card">
-              <div class="card-header compact">
-                <div>
-                  <h3>🌙 Luminosité Adaptative Jour / Nuit</h3>
-                  <p class="muted-sm" id="autodim-solar-info">Adapte la luminosité au lever/coucher du soleil (Open-Meteo).</p>
+            <div class="grid-2 mt-16">
+              <div class="card">
+                <div class="card-header compact">
+                  <div>
+                    <h3>Playlist 24/7</h3>
+                    <p class="muted-sm">Enchaîne automatiquement plusieurs contenus sur le serveur.</p>
+                  </div>
+                  <div class="row-gap">
+                    <button id="btn-pl-toggle" class="btn btn-primary btn-sm">Lancer</button>
+                    <button id="btn-pl-stop" class="btn btn-soft btn-sm">Éteindre</button>
+                  </div>
                 </div>
-                <label class="toggle-inline"><input type="checkbox" id="autodim-enabled" /><span>Actif</span></label>
+                <div class="pl-add-bar">
+                  <select id="pl-type">
+                    <option value="effect">Effet (plasma, fire…)</option>
+                    <option value="clock">Horloge &amp; Météo</option>
+                    <option value="text">Texte défilant</option>
+                    <option value="animation">Animation Pixel Art</option>
+                  </select>
+                  <input type="text" id="pl-value" placeholder="Nom effet, texte ou animation..." />
+                  <input type="number" id="pl-duration" min="2" max="600" value="15" aria-label="Durée en secondes" />
+                  <button id="btn-pl-add" class="btn btn-soft btn-sm">Ajouter</button>
+                </div>
+                <div id="playlist-items" class="pl-list"></div>
               </div>
-              <div class="form-grid-2">
-                <label class="field"><span>Luminosité Jour (%)</span><input type="number" id="autodim-day" min="5" max="100" value="100" /></label>
-                <label class="field"><span>Luminosité Nuit (%)</span><input type="number" id="autodim-night" min="5" max="100" value="20" /></label>
-              </div>
-              <div class="row-between mt-12">
-                <span class="muted-sm">Basé sur votre ville météo (onglet Widgets)</span>
-                <button id="btn-save-autodim" class="btn btn-primary btn-sm">Enregistrer Jour/Nuit</button>
+
+              <div class="card">
+                <div class="card-header compact">
+                  <div>
+                    <h3>Planificateur quotidien</h3>
+                    <p class="muted-sm">Déclenche une action chaque jour à l'heure choisie.</p>
+                  </div>
+                </div>
+                <div class="pl-add-bar">
+                  <input type="time" id="sched-time" value="18:00" aria-label="Heure" />
+                  <select id="sched-action">
+                    <option value="playlist">Playlist 24/7</option>
+                    <option value="clock">Horloge &amp; Météo</option>
+                    <option value="sunrise">Aube</option>
+                    <option value="effect">Effet (ex: fire)</option>
+                    <option value="blackout">Éteindre</option>
+                  </select>
+                  <input type="text" id="sched-target" placeholder="Cible (ex: fire)" />
+                  <button id="btn-sched-add" class="btn btn-soft btn-sm">Ajouter</button>
+                </div>
+                <div id="schedules-list" class="pl-list"></div>
               </div>
             </div>
           </div>
 
+          <!-- Day/Night Auto-Dim & Sleep Timer -->
+          <div class="subpanel" data-subpanel="auto-sleep">
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-header compact">
+                  <div>
+                    <h3>Luminosité jour / nuit</h3>
+                    <p class="muted-sm" id="autodim-solar-info">S'adapte au lever et coucher du soleil (Open-Meteo).</p>
+                  </div>
+                  <label class="toggle-inline"><input type="checkbox" id="autodim-enabled" /><span>Actif</span></label>
+                </div>
+                <div class="form-grid-2">
+                  <label class="field"><span>Luminosité Jour (%)</span><input type="number" id="autodim-day" min="5" max="100" value="100" /></label>
+                  <label class="field"><span>Luminosité Nuit (%)</span><input type="number" id="autodim-night" min="5" max="100" value="20" /></label>
+                </div>
+                <div class="row-between mt-12">
+                  <span class="muted-sm">Basé sur votre ville (Afficher › Infos &amp; Temps)</span>
+                  <button id="btn-save-autodim" class="btn btn-primary btn-sm">Enregistrer</button>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header compact">
+                  <div>
+                    <h3>Minuterie de sommeil (Sleep Timer)</h3>
+                    <p class="muted-sm">Baisse doucement la luminosité jusqu'à 0 % puis éteint les LEDs.</p>
+                  </div>
+                </div>
+                <div class="row-gap">
+                  <button class="btn btn-soft btn-sm" data-sleep-min="15">15 min</button>
+                  <button class="btn btn-soft btn-sm" data-sleep-min="30">30 min</button>
+                  <button class="btn btn-soft btn-sm" data-sleep-min="60">60 min</button>
+                  <button class="btn btn-ghost btn-sm" data-sleep-min="0">Annuler</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Alerts: Flash Notification & Uptime Monitor -->
+          <div class="subpanel" data-subpanel="auto-alerts">
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-header compact">
+                  <div>
+                    <h3>Notification flash</h3>
+                    <p class="muted-sm">Interrompt brièvement la matrice pour afficher une alerte puis reprend.</p>
+                  </div>
+                </div>
+                <div class="form-stack">
+                  <div class="input-with-btn">
+                    <input type="text" id="notify-text" placeholder="Ex: SONNETTE ! ou LIVRAISON" value="HELLO WLED !" />
+                    <button id="btn-dictate-notify" class="btn btn-soft btn-sm">Dicter</button>
+                    <input type="color" id="notify-color" value="#facc15" aria-label="Couleur alerte" style="width:44px;height:36px;border-radius:8px;border:1px solid var(--border);background:transparent;" />
+                  </div>
+                  <div class="row-between">
+                    <label class="field inline"><span>Durée (s)</span><input type="number" id="notify-duration" min="2" max="60" value="8" style="width:72px;" /></label>
+                    <button id="btn-send-notify" class="btn btn-primary btn-sm">Lancer l'alerte</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header compact">
+                  <div>
+                    <h3>Moniteur de disponibilité (Uptime)</h3>
+                    <p class="muted-sm">Vérifie vos services toutes les 60 s et flashe une alerte rouge si un service tombe.</p>
+                  </div>
+                </div>
+                <div class="form-grid-3 mb-8">
+                  <input type="text" id="up-name" placeholder="Nom (ex: NAS)" />
+                  <input type="text" id="up-url" placeholder="http://192.168.1.50 ou IP:Port" />
+                  <button id="btn-up-add" class="btn btn-primary btn-sm">Surveiller</button>
+                </div>
+                <div id="uptime-list" class="pl-list"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= VIEW 4: PANNEAUX ================= -->
+        <section id="view-devices" class="view">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Panneaux WLED</h2>
+                <p class="muted">Détectez vos contrôleurs, calibrez les couleurs/caméra ou assemblez un mur vidéo.</p>
+              </div>
+              <div class="row-gap">
+                <span id="devices-total-power" class="badge">0.0 W</span>
+                <button id="btn-discover-wled" class="btn btn-soft">Scanner le réseau</button>
+                <button id="btn-add-device" class="btn btn-primary">+ Ajouter</button>
+              </div>
+            </div>
+
+            <div id="discovered-panel" class="discovered-panel hidden"></div>
+
+            <!-- Devices List -->
+            <div id="devices-list" class="devices-list mb-8"></div>
+
+            <!-- 2D Video Wall Mosaic -->
+            <div class="wall-preview-wrap mt-16">
+              <div class="row-between mb-8" style="flex-wrap:wrap;gap:8px;">
+                <span class="label-sm">Mur vidéo / Mosaïque 2D (<span id="wall-dims-label">32×32</span>)</span>
+                <div class="row-gap">
+                  <button class="btn btn-soft btn-sm" data-mosaic="row">Ligne (N×1)</button>
+                  <button class="btn btn-soft btn-sm" data-mosaic="col">Colonne (1×N)</button>
+                  <button class="btn btn-soft btn-sm" data-mosaic="grid2x2">Grille 2×2</button>
+                  <button class="btn btn-soft btn-sm" data-mosaic="reset">Superposer</button>
+                </div>
+              </div>
+              <canvas id="wall-map-canvas" width="640" height="220"></canvas>
+            </div>
+
+            <!-- Advanced Virtual Matrix Settings (folded by default per audit) -->
+            <details class="adv-details mt-16">
+              <summary>Réglages avancés de la matrice virtuelle (<span id="matrix-pixel-count">1024 LEDs</span>)</summary>
+              <div class="adv-body">
+                <div class="form-grid-4">
+                  <label class="field"><span>Largeur (px)</span><input type="number" id="matrix-w" min="1" max="512" value="32" /></label>
+                  <label class="field"><span>Hauteur (px)</span><input type="number" id="matrix-h" min="1" max="512" value="32" /></label>
+                  <label class="field"><span>FPS cible</span><input type="number" id="matrix-fps" min="1" max="60" value="30" /></label>
+                  <label class="field"><span>Gamma global</span><input type="number" id="matrix-gamma" min="1.0" max="3.0" step="0.1" value="1.0" /></label>
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <!-- Room Groups -->
+          <div class="card mt-16">
+            <div class="card-header compact">
+              <div>
+                <h3>Groupes / Pièces</h3>
+                <p class="muted-sm">Regroupez plusieurs panneaux par pièce (Salon, Bureau…) pour les cibler ensemble.</p>
+              </div>
+            </div>
+            <div class="row-gap mb-8" style="flex-wrap:wrap;">
+              <input type="text" id="room-name" class="input-inline" placeholder="Nom de la pièce (ex: Salon)" />
+              <div id="room-dev-checks" class="row-gap"></div>
+              <button id="btn-room-save" class="btn btn-primary btn-sm">+ Créer la pièce</button>
+            </div>
+            <div id="rooms-list" class="pl-list"></div>
+          </div>
+        </section>
+
+        <!-- ================= VIEW 5: RÉGLAGES ================= -->
+        <section id="view-settings" class="view">
+          <div class="grid-2">
+            <!-- Appearance & Language (single place!) -->
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h2>Apparence &amp; Langue</h2>
+                  <p class="muted-sm">Thème, couleur d'accent, rendu LED et langue de l'interface.</p>
+                </div>
+                <select class="select-sm lang-select" aria-label="Langue">
+                  <option value="fr">Français</option>
+                  <option value="en">English</option>
+                  <option value="de">Deutsch</option>
+                  <option value="es">Español</option>
+                </select>
+              </div>
+
+              <div class="form-stack">
+                <div>
+                  <div class="label-sm mb-8">Thème</div>
+                  <div class="segmented" style="grid-template-columns:1fr 1fr;">
+                    <button type="button" class="seg-btn active" data-pick-theme="dark">Sombre</button>
+                    <button type="button" class="seg-btn" data-pick-theme="light">Clair</button>
+                  </div>
+                </div>
+                <div>
+                  <div class="label-sm mb-8">Couleur d'accent</div>
+                  <div class="accent-row">
+                    <button type="button" class="accent-dot active" data-pick-accent="violet" style="--dot:#8b5cf6" aria-label="Violet"></button>
+                    <button type="button" class="accent-dot" data-pick-accent="blue" style="--dot:#3b82f6" aria-label="Bleu"></button>
+                    <button type="button" class="accent-dot" data-pick-accent="emerald" style="--dot:#10b981" aria-label="Émeraude"></button>
+                    <button type="button" class="accent-dot" data-pick-accent="rose" style="--dot:#f43f5e" aria-label="Rose"></button>
+                    <button type="button" class="accent-dot" data-pick-accent="amber" style="--dot:#f59e0b" aria-label="Ambre"></button>
+                    <button type="button" class="accent-dot" data-pick-accent="cyan" style="--dot:#06b6d4" aria-label="Cyan"></button>
+                  </div>
+                </div>
+                <div>
+                  <div class="label-sm mb-8">Style aperçu LED</div>
+                  <div class="segmented">
+                    <button type="button" class="seg-btn active" data-pick-led="dots">Diodes</button>
+                    <button type="button" class="seg-btn" data-pick-led="glow">Halo</button>
+                    <button type="button" class="seg-btn" data-pick-led="pixel">Pixels</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Mobile PWA, QR, /draw & /remote -->
+            <div class="card center-card">
+              <h2>Mobile, QR &amp; Accès rapides</h2>
+              <p class="muted-sm">Scannez avec votre smartphone sur le même Wi-Fi pour ouvrir WLED Studio, le dessin collaboratif ou la télécommande murale.</p>
+              <div id="qr-container" class="qr-box"></div>
+              <div id="lan-urls" class="lan-urls"></div>
+              <div class="row-gap mt-12" style="flex-wrap:wrap;justify-content:center;">
+                <a href="remote" target="_blank" class="btn btn-primary btn-sm">Télécommande murale (/remote)</a>
+                <a href="draw" target="_blank" class="btn btn-soft btn-sm">Tableau blanc (/draw)</a>
+                <button id="btn-copy-draw" class="btn btn-soft btn-sm">Copier lien /draw</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Backup & Kiosk PIN -->
           <div class="grid-2 mt-16">
             <div class="card">
               <div class="card-header compact">
                 <div>
-                  <h3>🔁 Playlist Serveur 24/7</h3>
-                  <p class="muted-sm">Tourne directement sur le serveur Go (navigateur fermé).</p>
-                </div>
-                <div class="row-gap">
-                  <button id="btn-pl-toggle" class="btn btn-primary btn-sm">▶ Serveur 24/7</button>
-                  <button id="btn-pl-stop" class="btn btn-soft btn-sm">⏹</button>
+                  <h3>Sauvegarde &amp; Restauration</h3>
+                  <p class="muted-sm">Exporte ou restaure toute votre configuration et vos animations Pixel Art.</p>
                 </div>
               </div>
-              <div class="pl-add-bar">
-                <select id="pl-type">
-                  <option value="effect">Effet (plasma, fire, matrix...)</option>
-                  <option value="clock">Horloge &amp; Météo</option>
-                  <option value="text">Texte défilant</option>
-                  <option value="animation">Animation Pixel Art</option>
-                </select>
-                <input type="text" id="pl-value" placeholder="Nom effet, texte ou animation..." />
-                <input type="number" id="pl-duration" min="2" max="600" value="15" title="Durée (secondes)" />
-                <button id="btn-pl-add" class="btn btn-soft btn-sm">+</button>
+              <div class="row-gap">
+                <button id="btn-export-config" class="btn btn-primary btn-sm">Télécharger sauvegarde</button>
+                <label class="btn btn-soft btn-sm">
+                  Restaurer sauvegarde
+                  <input type="file" id="import-config-input" accept="application/json" class="hidden" />
+                </label>
               </div>
-              <div id="playlist-items" class="pl-list"></div>
             </div>
 
             <div class="card">
               <div class="card-header compact">
                 <div>
-                  <h3>📅 Planificateur Quotidien</h3>
-                  <p class="muted-sm">Déclenche automatiquement une action chaque jour à l'heure choisie.</p>
+                  <h3>Mode Kiosque (Code PIN)</h3>
+                  <p class="muted-sm" id="kiosk-status-lbl">Verrouille les réglages Panneaux &amp; Sauvegarde sur une tablette murale.</p>
                 </div>
               </div>
-              <div class="pl-add-bar">
-                <input type="time" id="sched-time" value="18:00" />
-                <select id="sched-action">
-                  <option value="playlist">Lancer Playlist 24/7</option>
-                  <option value="clock">Horloge &amp; Météo</option>
-                  <option value="effect">Effet (ex: fire)</option>
-                  <option value="blackout">Blackout (Éteindre)</option>
-                </select>
-                <input type="text" id="sched-target" placeholder="Cible (ex: fire)" />
-                <button id="btn-sched-add" class="btn btn-soft btn-sm">+</button>
+              <div class="row-gap">
+                <input type="password" id="kiosk-pin-input" maxlength="4" placeholder="PIN (4 chiffres)" style="width:140px;" />
+                <button id="btn-kiosk-toggle" class="btn btn-soft btn-sm">Verrouiller</button>
               </div>
-              <div id="schedules-list" class="pl-list"></div>
             </div>
           </div>
-          </div><!-- /srv-auto -->
 
-          <!-- SUBTAB 5: DOMOTIQUE & SYSTEME -->
-          <div class="subpanel" data-subpanel="srv-sys">
-          <div class="grid-2">
+          <!-- Integrations (MQTT + Home Assistant YAML) -->
+          <div class="grid-2 mt-16">
             <div class="card">
               <div class="card-header compact">
                 <div>
-                  <h3>📡 Pont MQTT Natif (Domotique)</h3>
-                  <p class="muted-sm" id="mqtt-status-line">Connectez Mosquitto / Zigbee2MQTT / Node-RED (topics : notify, effect, scene, widget, sparkline, nowplaying, brightness, blackout).</p>
+                  <h3>Intégration MQTT</h3>
+                  <p class="muted-sm" id="mqtt-status-line">Connectez Mosquitto / Zigbee2MQTT / Node-RED.</p>
                 </div>
                 <label class="toggle-inline"><input type="checkbox" id="mqtt-enabled" /><span>Actif</span></label>
               </div>
               <div class="form-grid-2">
                 <label class="field"><span>Broker (IP:Port)</span><input type="text" id="mqtt-broker" placeholder="192.168.1.10:1883" /></label>
                 <label class="field"><span>Préfixe Topic</span><input type="text" id="mqtt-prefix" value="wled-studio" /></label>
-                <label class="field"><span>Utilisateur (optionnel)</span><input type="text" id="mqtt-user" /></label>
+                <label class="field"><span>Utilisateur</span><input type="text" id="mqtt-user" /></label>
                 <label class="field"><span>Mot de passe</span><input type="password" id="mqtt-pass" placeholder="••••••" /></label>
               </div>
               <div class="row-between mt-12">
-                <span class="muted-sm">Ex: <code>wled-studio/notify</code></span>
+                <span class="muted-sm">Ex : <code>wled-studio/notify</code></span>
                 <button id="btn-save-mqtt" class="btn btn-primary btn-sm">Enregistrer MQTT</button>
               </div>
             </div>
@@ -873,756 +1371,140 @@
             <div class="card">
               <div class="card-header compact">
                 <div>
-                  <h3>🩺 Moniteur Uptime / Ping (Alerte Down)</h3>
-                  <p class="muted-sm">Vérifie vos services toutes les 60s et flashe une alerte rouge si un service tombe.</p>
+                  <h3>Home Assistant (YAML)</h3>
+                  <p class="muted-sm">Exemple d'automatisation prêt à coller dans Home Assistant.</p>
                 </div>
-              </div>
-              <div class="form-grid-3 mb-8">
-                <input type="text" id="up-name" placeholder="Nom (ex: NAS)" />
-                <input type="text" id="up-url" placeholder="http://192.168.1.50 ou IP:Port" />
-                <button id="btn-up-add" class="btn btn-primary btn-sm">+ Surveiller</button>
-              </div>
-              <div id="uptime-list" class="pl-list"></div>
-            </div>
-          </div>
-
-          <div class="grid-2 mt-16">
-            <div class="card">
-              <div class="card-header compact">
-                <div>
-                  <h3>📜 Journal d'Événements Live</h3>
-                  <p class="muted-sm">Historique temps réel (MQTT, alertes Uptime, Auto-VJ, notifications).</p>
-                </div>
-                <button id="btn-refresh-events" class="btn btn-soft btn-sm">🔄 Actualiser</button>
-              </div>
-              <div id="events-log-list" class="pl-list" style="max-height:170px;overflow-y:auto;"></div>
-            </div>
-
-            <div class="card">
-              <div class="card-header compact">
-                <div>
-                  <h3>🏠 Générateur YAML Home Assistant</h3>
-                  <p class="muted-sm">Copiez en 1 clic une automatisation prête à coller dans Home Assistant.</p>
-                </div>
-                <button id="btn-copy-ha-yaml" class="btn btn-primary btn-sm">📋 Copier YAML</button>
+                <button id="btn-copy-ha-yaml" class="btn btn-primary btn-sm">Copier YAML</button>
               </div>
               <pre id="ha-yaml-preview" style="margin:0;padding:10px;border-radius:10px;background:var(--bg-soft);font-size:11px;overflow-x:auto;white-space:pre-wrap;"></pre>
             </div>
           </div>
-          </div><!-- /srv-sys -->
-        </section>
 
-        <!-- ================= VIEW 3: STUDIO ANIMATION & TEXTE ================= -->
-        <section id="view-create" class="view">
-          <div class="subtabs-bar" data-subtabs="create">
-            <button type="button" class="subtab-btn active" data-subtab="cr-editor">🎨 Éditeur Pixel Art</button>
-            <button type="button" class="subtab-btn" data-subtab="cr-story">🌉 Storyboard Multi-Matrices</button>
-            <button type="button" class="subtab-btn" data-subtab="cr-lib">💬 Bibliothèque &amp; Texte</button>
-          </div>
-
-          <div class="subpanel active" data-subpanel="cr-editor">
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h2>Studio d'Animation Pixel Art</h2>
-                <p class="muted">Créez des animations image par image intuitives, diffusez-les en direct ou lancez-les en mode autonome sur le serveur.</p>
-              </div>
-              <div class="row-gap">
-                <input type="text" id="anim-name" class="input-inline" value="Mon Animation" placeholder="Nom de l'animation" />
-                <input type="file" id="anim-import-file" accept="image/*" class="hidden" />
-                <button id="btn-anim-send-server" class="btn btn-server btn-sm" title="Sauvegarde et lance immédiatement sur le serveur (navigateur fermé)">🚀 Lancer sur le Serveur</button>
-                <select id="anim-flash-slot" class="select-sm" title="Slot Preset WLED (permet de stocker plusieurs animations hors-ligne)">
-                  <option value="100">Slot #100</option>
-                  <option value="125">Slot #125</option>
-                  <option value="150">Slot #150</option>
-                  <option value="175">Slot #175</option>
-                  <option value="200">Slot #200</option>
-                </select>
-                <button id="btn-anim-push-wled" class="btn btn-soft btn-sm" title="Flashe l'image ou l'animation en Playlist Preset native dans la mémoire flash du WLED (100 % hors-ligne) !">📤 Flasher WLED</button>
-                <button id="btn-anim-clean-slot" class="btn btn-soft btn-sm" title="Supprimer les presets de ce slot dans WLED">🧹</button>
-                <button id="btn-anim-stream" class="btn btn-primary btn-sm" title="Voir en direct pendant que vous dessinez">📡 Aperçu Live</button>
-                <button id="btn-anim-save" class="btn btn-soft btn-sm">💾 Sauvegarder</button>
-                <button id="btn-anim-import" class="btn btn-soft btn-sm" title="Importer une image ou un GIF animé en frames éditables">📥 Import</button>
-                <button id="btn-anim-gif" class="btn btn-soft btn-sm">🎞️ GIF</button>
-              </div>
-            </div>
-
-            <div class="anim-studio-grid">
-              <!-- Left: Canvas + Timeline -->
-              <div class="anim-canvas-col">
-                <div class="paint-wrap">
-                  <canvas id="anim-canvas" width="416" height="416"></canvas>
-                </div>
-
-                <!-- Timeline Bar -->
-                <div class="timeline-header">
-                  <div class="row-gap">
-                    <button id="btn-anim-play" class="btn btn-primary btn-sm">▶ Lire</button>
-                    <button id="btn-frame-add" class="btn btn-soft btn-sm">+ Frame</button>
-                    <button id="btn-frame-dup" class="btn btn-soft btn-sm">⧉ Dupliquer</button>
-                    <button id="btn-frame-del" class="btn btn-danger btn-sm">🗑</button>
-                  </div>
-                  <div class="row-gap">
-                    <span id="anim-frame-count" class="badge">1 image(s)</span>
-                    <span id="val-anim-fps" class="mono-sm">8 FPS</span>
-                    <input type="range" id="anim-fps" min="1" max="30" value="8" class="slider slider-sm" />
-                  </div>
-                </div>
-                <div id="anim-timeline" class="timeline-strip"></div>
-              </div>
-
-              <!-- Right: Drawing Tools, Symmetry, Generators, Templates -->
-              <div class="anim-tools-col">
-                <div class="tool-section">
-                  <div class="label-sm mb-8">Outils de dessin</div>
-                  <div class="tool-grid">
-                    <button class="tool-btn active" data-anim-tool="brush" title="Pinceau">✏️ Pinceau</button>
-                    <button class="tool-btn" data-anim-tool="eraser" title="Gomme">🧹 Gomme</button>
-                    <button class="tool-btn" data-anim-tool="fill" title="Pot de peinture">🪣 Remplir</button>
-                    <button class="tool-btn" data-anim-tool="picker" title="Pipette">💉 Pipette</button>
-                    <button class="tool-btn" data-anim-tool="line" title="Ligne">📏 Ligne</button>
-                    <button class="tool-btn" data-anim-tool="rect" title="Rectangle">⬜ Rect</button>
-                    <button class="tool-btn" data-anim-tool="circle" title="Cercle">⭕ Cercle</button>
-                    <button class="tool-btn" id="btn-anim-clear" title="Effacer l'image">✨ Vider</button>
-                  </div>
-                </div>
-
-                <div class="tool-section">
-                  <div class="row-between mb-8">
-                    <span class="label-sm">Couleur &amp; Taille</span>
-                    <select id="anim-brush-size" class="select-sm">
-                      <option value="1">1 px</option>
-                      <option value="2">2 px</option>
-                      <option value="3">3 px</option>
-                    </select>
-                  </div>
-                  <div class="paint-toolbar">
-                    <input type="color" id="anim-color" value="#06b6d4" />
-                    <div class="swatches" id="anim-swatches">
-                      <button class="swatch" style="background:#ef4444" data-color="#ef4444"></button>
-                      <button class="swatch" style="background:#f97316" data-color="#f97316"></button>
-                      <button class="swatch" style="background:#eab308" data-color="#eab308"></button>
-                      <button class="swatch" style="background:#22c55e" data-color="#22c55e"></button>
-                      <button class="swatch" style="background:#06b6d4" data-color="#06b6d4"></button>
-                      <button class="swatch" style="background:#3b82f6" data-color="#3b82f6"></button>
-                      <button class="swatch" style="background:#8b5cf6" data-color="#8b5cf6"></button>
-                      <button class="swatch" style="background:#ec4899" data-color="#ec4899"></button>
-                      <button class="swatch" style="background:#ffffff" data-color="#ffffff"></button>
-                      <button class="swatch" style="background:#000000" data-color="#000000"></button>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="tool-section">
-                  <div class="label-sm mb-8">Aides &amp; Décalage</div>
-                  <div class="checkbox-row">
-                    <label class="toggle-inline"><input type="checkbox" id="anim-onion" checked /><span>Pelure d'oignon</span></label>
-                    <label class="toggle-inline"><input type="checkbox" id="anim-mirror-x" /><span>Miroir H</span></label>
-                    <label class="toggle-inline"><input type="checkbox" id="anim-mirror-y" /><span>Miroir V</span></label>
-                    <label class="toggle-inline"><input type="checkbox" id="anim-fill-shape" /><span>Forme pleine</span></label>
-                  </div>
-                  <div class="row-gap mt-12">
-                    <input type="file" id="anim-import-json" accept="application/json" class="hidden" />
-                    <input type="file" id="anim-import-media" accept="image/gif,image/png,image/jpeg,image/webp" class="hidden" />
-                    <input type="file" id="anim-import-sheet" accept="image/png,image/webp" class="hidden" />
-                    <button class="btn btn-soft btn-sm" id="btn-anim-import-media" title="Importer un GIF animé ou une image dans la timeline pour éditer ou flasher">🖼️ Import GIF/Img</button>
-                    <button class="btn btn-soft btn-sm" id="btn-anim-export-sheet" title="Exporter toute l'animation en Sprite Sheet PNG">🎞️ Export Sheet</button>
-                    <button class="btn btn-soft btn-sm" id="btn-anim-import-sheet" title="Découper un Sprite Sheet PNG en frames">📥 Import Sheet</button>
-                    <button class="btn btn-soft btn-sm" id="btn-anim-export-cpp" title="Exporter en tableau C++ PROGMEM pour Arduino / FastLED / ESPHome">💻 C++ FastLED</button>
-                    <button class="btn btn-soft btn-sm" id="btn-anim-apply-bg" title="Appliquer la frame actuelle comme décor de fond sur toutes les autres frames">🎨 Décor → Toutes</button>
-                    <button class="btn btn-soft btn-sm" id="btn-anim-morph" title="Générer un fondu fluide de 3 frames vers la frame suivante">✨ Fondu (Morph)</button>
-                    <button class="btn btn-soft btn-sm" id="btn-anim-export-json" title="Exporter en JSON pour partager">📤 JSON</button>
-                    <button class="btn btn-soft btn-sm" id="btn-anim-import-json" title="Importer une animation .json">📥 JSON</button>
-                  </div>
-                  <div class="row-gap mt-12">
-                    <button class="btn btn-soft btn-sm" data-shift="-1,0" title="Décaler à gauche">←</button>
-                    <button class="btn btn-soft btn-sm" data-shift="0,-1" title="Décaler en haut">↑</button>
-                    <button class="btn btn-soft btn-sm" data-shift="0,1" title="Décaler en bas">↓</button>
-                    <button class="btn btn-soft btn-sm" data-shift="1,0" title="Décaler à droite">→</button>
-                    <button class="btn btn-soft btn-sm" id="btn-frame-rot90" title="Tourner la frame de 90°">↻ 90°</button>
-                    <button class="btn btn-soft btn-sm" id="btn-frame-fliph" title="Retourner horizontalement">⇄</button>
-                    <button class="btn btn-soft btn-sm" id="btn-frame-invert" title="Inverser les couleurs">◐</button>
-                    <button class="btn btn-soft btn-sm" id="btn-anim-undo">↩ Annuler</button>
-                    <button class="btn btn-soft btn-sm" id="btn-anim-redo">↪ Rétablir</button>
-                  </div>
-                </div>
-
-                <div class="tool-section">
-                  <div class="label-sm mb-8">Auto-Animation depuis la frame actuelle</div>
-                  <div class="row-gap">
-                    <select id="auto-anim-style" class="select-sm" style="flex:1;padding:7px 8px;">
-                      <option value="scroll-x">➡ Défilement Horizontal</option>
-                      <option value="scroll-y">⬆ Défilement Vertical</option>
-                      <option value="pulse">💓 Pulsation / Respiration</option>
-                      <option value="hue-cycle">🌈 Cycle Arc-en-Ciel (Couleurs)</option>
-                      <option value="bounce">🏀 Flottement / Rebond</option>
-                      <option value="sparkle">✨ Scintillement Étoilé</option>
-                      <option value="rotate">🔄 Rotation 90°</option>
-                      <option value="glitch">⚡ Glitch Néon</option>
-                    </select>
-                    <button id="btn-auto-anim" class="btn btn-primary btn-sm">✨ Auto-Animer</button>
-                  </div>
-                  <div class="input-with-btn mt-12">
-                    <input type="text" id="anim-text-input" placeholder="Texte → Frames Pixel Art..." />
-                    <button id="btn-anim-gen-text" class="btn btn-soft btn-sm">💬 Générer</button>
-                  </div>
-                  <div class="row-gap mt-12">
-                    <select id="anim-capture-fx" class="select-sm" style="flex:1;padding:7px 8px;">
-                      <option value="fire">🔥 Feu Réaliste</option>
-                      <option value="plasma">🌈 Plasma Néon</option>
-                      <option value="matrix">💚 Pluie Matrix</option>
-                      <option value="ocean">🌊 Océan</option>
-                      <option value="starfield">🌌 Starfield 3D</option>
-                      <option value="lavalamp">🫧 Lampe à Lave</option>
-                      <option value="rainbow">✨ Arc-en-Ciel</option>
-                      <option value="confetti">🎆 Confettis</option>
-                    </select>
-                    <button id="btn-anim-capture-fx" class="btn btn-soft btn-sm" title="Capture 16 frames de cet effet serveur dans la timeline pour éditer ou flasher hors-ligne">🧪 Capturer → Frames</button>
-                  </div>
-                  <div class="label-sm mt-12 mb-8">🧩 Compositeur de Scènes Pixel Art</div>
-                  <div class="form-grid-3">
-                    <select id="comp-bg" class="select-sm">
-                      <option value="stars">🌌 Ciel étoilé</option>
-                      <option value="city">🏙️ Ville nuit</option>
-                      <option value="sea">🌊 Mer</option>
-                      <option value="forest">🌲 Forêt</option>
-                    </select>
-                    <select id="comp-weather" class="select-sm">
-                      <option value="none">☀️ Sans météo</option>
-                      <option value="rain">🌧️ Pluie</option>
-                      <option value="snow">❄️ Neige</option>
-                      <option value="lightning">⚡ Éclairs</option>
-                    </select>
-                    <select id="comp-subject" class="select-sm">
-                      <option value="rocket">🚀 Fusée</option>
-                      <option value="ghost">👻 Fantôme</option>
-                      <option value="cat">🐱 Chat</option>
-                      <option value="sun">☀️ Soleil</option>
-                      <option value="none">— Aucun</option>
-                    </select>
-                  </div>
-                  <button id="btn-anim-compose" class="btn btn-soft btn-sm btn-full mt-12">🧩 Composer 12 Frames</button>
-                </div>
-
-                <div class="tool-section">
-                  <div class="label-sm mb-8">Modèles animés prêts à l'emploi (16 scènes)</div>
-                  <div class="row-gap">
-                    <button class="btn btn-soft btn-sm" data-anim-template="santa">🎅 Traîneau Noël</button>
-                    <button class="btn btn-soft btn-sm" data-anim-template="tree">🎄 Sapin Noël</button>
-                    <button class="btn btn-soft btn-sm" data-anim-template="snowman">⛄ Bonhomme Neige</button>
-                    <button class="btn btn-soft btn-sm" data-anim-template="halloween">🎃 Halloween</button>
-                    <button class="btn btn-soft btn-sm" data-anim-template="fireworks">🎆 Feu d'Artifice</button>
-                    <button class="btn btn-soft btn-sm" data-anim-template="synthwave">🌅 Synthwave</button>
-                    <button class="btn btn-soft btn-sm" data-anim-template="storm">⛈️ Orage</button>
-                    <button class="btn btn-soft btn-sm" data-anim-template="campfire">🔥 Feu de Camp</button>
-                    <button class="btn btn-soft btn-sm" data-anim-template="rocket">🚀 Fusée</button>
-                    <button class="btn btn-soft btn-sm" data-anim-template="ufo">🛸 OVNI</button>
-                    <button class="btn btn-soft btn-sm" data-anim-template="pacman">🟡 Pac-Man</button>
-                    <button class="btn btn-soft btn-sm" data-anim-template="dino">🦕 Dino Runner</button>
-                    <button class="btn btn-soft btn-sm" data-anim-template="nyan">🌈 Nyan Cat</button>
-                    <button class="btn btn-soft btn-sm" data-anim-template="aquarium">🐠 Aquarium</button>
-                    <button class="btn btn-soft btn-sm" data-anim-template="heart">❤️ Cœur</button>
-                    <button class="btn btn-soft btn-sm" data-anim-template="invader">👾 Invader</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          </div><!-- /cr-editor -->
-
-          <!-- Customizable Multi-Matrix Choreography / Storyboard Builder -->
-          <div class="subpanel" data-subpanel="cr-story">
-          <div class="card">
-            <div class="card-header compact">
-              <div>
-                <h3>🌉 Storyboard &amp; Parcours Multi-Matrices</h3>
-                <p class="muted-sm">Attribuez une animation ou une plage de frames précise à chaque panneau (ex: Panneau 1 frames #1–12 grimpe la liane → Panneau 2 frames #13–28 court sur le pont → Panneau 3 frames #29–40 !), ou faites glisser librement dans n'importe quelle direction.</p>
-              </div>
-              <div class="row-gap">
-                <button id="btn-relay-demo" class="btn btn-soft btn-sm" title="Crée automatiquement 3 scènes de l'Aventurier adaptées aux tailles de vos panneaux !">🧙‍♂️ Démo Aventurier</button>
-                <button id="btn-relay-run" class="btn btn-primary btn-sm">🚀 Lancer l'Histoire</button>
-              </div>
-            </div>
-            <div class="form-grid-3 mb-8">
-              <label class="field">
-                <span>Animation principale</span>
-                <select id="relay-anim-select"></select>
-              </label>
-              <label class="field">
-                <span>Vitesse</span>
-                <input type="range" id="relay-speed" min="30" max="300" value="100" class="slider" />
-              </label>
-              <div class="field" style="justify-content:flex-end;">
-                <span id="val-relay-speed" class="mono-sm">1.0×</span>
-              </div>
-            </div>
-            <div class="form-grid-4 mb-8">
-              <label class="field">
-                <span>Panneau cible</span>
-                <select id="relay-step-device"></select>
-              </label>
-              <label class="field">
-                <span>Mode / Direction</span>
-                <select id="relay-step-dir">
-                  <option value="play">🎬 Scène / Frames (sur place)</option>
-                  <option value="right">→ Glisser Gauche → Droite</option>
-                  <option value="left">← Glisser Droite → Gauche</option>
-                  <option value="down">↓ Glisser Haut → Bas</option>
-                  <option value="up">↑ Glisser Bas → Haut</option>
-                </select>
-              </label>
-              <label class="field">
-                <span>Animation de l'étape</span>
-                <select id="relay-step-anim"></select>
-              </label>
-              <label class="field">
-                <span>Frames (ex: 1 à 12, vide = tout)</span>
-                <div class="input-with-btn">
-                  <input type="number" id="relay-step-start" min="1" placeholder="Début" />
-                  <input type="number" id="relay-step-end" min="1" placeholder="Fin" />
-                </div>
-              </label>
-            </div>
-            <div class="row-between mb-8" style="flex-wrap:wrap;gap:8px;">
-              <div class="row-gap">
-                <label class="toggle-inline">
-                  <input type="checkbox" id="relay-step-keep" checked />
-                  <span>Garder le décor (dernière frame) allumé après sortie</span>
-                </label>
-                <label class="field inline">
-                  <span>Pause / Gap</span>
-                  <input type="number" id="relay-step-gap" min="0" max="64" value="0" style="width:64px;" />
-                </label>
-              </div>
-              <button id="btn-relay-add-step" class="btn btn-soft btn-sm">+ Ajouter l'étape</button>
-            </div>
-            <div id="relay-steps-list" class="pl-list"></div>
-            <div class="row-gap mt-12">
-              <input type="text" id="relay-sb-name" class="input-inline" placeholder="Nom du Storyboard..." value="Mon Histoire" />
-              <button id="btn-relay-save" class="btn btn-soft btn-sm">💾 Sauvegarder Storyboard (HA)</button>
-            </div>
-            <div id="saved-storyboards-list" class="pl-list mt-12"></div>
-          </div>
-          </div><!-- /cr-story -->
-
-          <div class="subpanel" data-subpanel="cr-lib">
-          <div class="grid-2">
-            <!-- Saved Animations Library -->
-            <div class="card">
-              <div class="card-header compact">
-                <div>
-                  <h3>Bibliothèque d'Animations (Serveur)</h3>
-                  <p class="muted-sm">Cliquez sur <strong>▶ Autonome</strong> pour diffuser même navigateur fermé.</p>
-                </div>
-              </div>
-              <div id="anim-library" class="devices-list"></div>
-            </div>
-
-            <!-- Enhanced Text & Clock Overlay -->
-            <div class="card">
-              <div class="card-header compact">
-                <div>
-                  <h3>Texte Défilant &amp; Horloge</h3>
-                  <p class="muted-sm">En surimpression sur une vidéo/effet, ou seul en 1 clic.</p>
-                </div>
-                <button id="btn-stream-text" class="btn btn-primary btn-sm">▶ Diffuser le texte</button>
-              </div>
-              <div class="form-stack">
-                <label class="toggle-row">
-                  <span>Activer l'overlay texte / horloge</span>
-                  <input type="checkbox" id="overlay-enabled" />
-                </label>
-                <label class="field">
-                  <div class="row-between"><span>Message (jetons : {TIME}, {DATE} • retour à la ligne pour multi-lignes)</span><button type="button" id="btn-dictate-overlay" class="btn btn-soft btn-sm">🎙️ Dicter</button></div>
-                  <textarea id="overlay-text" rows="2">WLED STUDIO • {TIME}</textarea>
-                </label>
-                <div class="form-grid-3">
-                  <label class="field">
-                    <span>Couleur texte</span>
-                    <input type="color" id="overlay-color" value="#ffffff" />
-                  </label>
-                  <label class="field">
-                    <span>Fond</span>
-                    <select id="overlay-bg">
-                      <option value="none">Transparent</option>
-                      <option value="band">Bandeau sombre</option>
-                      <option value="solid">Fond plein</option>
-                    </select>
-                  </label>
-                  <label class="field">
-                    <span>Police</span>
-                    <select id="overlay-font">
-                      <option value="monospace">Pixel / Mono</option>
-                      <option value="sans-serif">Moderne</option>
-                      <option value="serif">Classique</option>
-                    </select>
-                  </label>
-                </div>
-                <div class="slider-row">
-                  <div class="row-between"><span>Vitesse défilement (0 = centré)</span><span id="val-overlay-speed" class="mono-sm">40</span></div>
-                  <input type="range" id="overlay-speed" min="0" max="120" value="40" class="slider" />
-                </div>
-                <div class="slider-row">
-                  <div class="row-between"><span>Taille police</span><span id="val-overlay-size" class="mono-sm">10 px</span></div>
-                  <input type="range" id="overlay-size" min="6" max="32" value="10" class="slider" />
-                </div>
-              </div>
-            </div>
-          </div>
-          </div><!-- /cr-lib -->
-        </section>
-
-        <!-- ================= VIEW 6: ARCADE LED GAMES ================= -->
-        <section id="view-arcade" class="view">
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h2>🎮 Arcade LED — Mini-Jeux sur Matrice WLED</h2>
-                <p class="muted">Jouez au clavier (flèches + Espace) ou au pavé tactile sur votre smartphone directement sur votre panneau LED !</p>
-              </div>
-              <div class="row-gap">
-                <span id="game-score" class="badge">Score : 0</span>
-                <button id="btn-game-start" class="btn btn-primary btn-sm">▶ Rejouer</button>
-              </div>
-            </div>
-
-            <div class="fx-grid mb-8" style="grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));">
-              <button class="fx-tile active" data-game="snake"><span>🐍</span><strong>Snake</strong></button>
-              <button class="fx-tile" data-game="tetris"><span>🧱</span><strong>Tetris</strong></button>
-              <button class="fx-tile" data-game="invaders"><span>👾</span><strong>Space Invaders</strong></button>
-              <button class="fx-tile" data-game="pong"><span>🏓</span><strong>Pong</strong></button>
-              <button class="fx-tile" data-game="pong2p"><span>🏓</span><strong>Pong 2J</strong></button>
-              <button class="fx-tile" data-game="tictactoe"><span>⭕</span><strong>Morpion 2J</strong></button>
-              <button class="fx-tile" data-game="breakout"><span>💥</span><strong>Casse-Briques</strong></button>
-            </div>
-
-            <div class="arcade-grid mt-16">
-              <div class="paint-wrap">
-                <canvas id="game-preview" width="320" height="320"></canvas>
-              </div>
-
-              <div class="arcade-pad-wrap">
-                <div class="dpad-grid">
-                  <div></div>
-                  <button class="dpad-btn" data-pad="up">▲</button>
-                  <div></div>
-                  <button class="dpad-btn" data-pad="left">◀</button>
-                  <button class="dpad-btn dpad-action" data-pad="action">●</button>
-                  <button class="dpad-btn" data-pad="right">▶</button>
-                  <div></div>
-                  <button class="dpad-btn" data-pad="down">▼</button>
-                  <div></div>
-                </div>
-                <button class="btn btn-primary btn-full mt-16" data-pad="action">🔥 Tirer / Tourner / Action</button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- ================= VIEW 4: CONTROLEURS WLED & MUR ================= -->
-        <section id="view-devices" class="view">
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h2>Contrôleurs WLED &amp; Mur Multi-Matrices</h2>
-                <p class="muted">DDP (4048), Art-Net (6454) et E1.31 / sACN (5568) — combinez plusieurs matrices en un seul écran virtuel.</p>
-              </div>
-              <div class="row-gap">
-                <span id="devices-total-power" class="badge">⚡ 0.0 W</span>
-                <button id="btn-discover-wled" class="btn btn-soft">🔍 Scanner le réseau</button>
-                <button id="btn-add-device" class="btn btn-primary">+ Ajouter</button>
-              </div>
-            </div>
-
-            <!-- Discovered WLED banner -->
-            <div id="discovered-panel" class="discovered-panel hidden"></div>
-
-            <!-- Virtual Wall Map Preview + 1-Click 2D Mosaic Video Wall -->
-            <div class="wall-preview-wrap">
-              <div class="row-between mb-8">
-                <span class="label-sm">🧱 Mur Vidéo / Mosaïque 2D (<span id="wall-dims-label">32×32</span>)</span>
-                <div class="row-gap">
-                  <button class="btn btn-soft btn-sm" data-mosaic="row" title="Aligner les panneaux côte à côte (2×1, 3×1...)">▬ Ligne (N×1)</button>
-                  <button class="btn btn-soft btn-sm" data-mosaic="col" title="Empiler les panneaux verticalement (1×2, 1×3...)">▮ Colonne (1×N)</button>
-                  <button class="btn btn-soft btn-sm" data-mosaic="grid2x2" title="Disposer en grille 2×2">⊞ Grille 2×2</button>
-                  <button class="btn btn-soft btn-sm" data-mosaic="reset" title="Superposer tous les panneaux en (0,0)">↺ Superposer</button>
-                </div>
-              </div>
-              <canvas id="wall-map-canvas" width="640" height="220"></canvas>
-            </div>
-
-            <!-- Devices List -->
-            <div id="devices-list" class="devices-list"></div>
-          </div>
-
-          <!-- Room Groups Card -->
+          <!-- Live Event Log -->
           <div class="card mt-16">
             <div class="card-header compact">
               <div>
-                <h3>🏠 Groupes / Pièces (Salon, Bureau, Chambre…)</h3>
-                <p class="muted-sm">Regroupez plusieurs panneaux par pièce pour les cibler ensemble depuis la barre du haut.</p>
+                <h3>Journal d'événements</h3>
+                <p class="muted-sm">Historique temps réel (MQTT, alertes Uptime, Auto-VJ, notifications, Tamagotchi).</p>
               </div>
+              <button id="btn-refresh-events" class="btn btn-soft btn-sm">Actualiser</button>
             </div>
-            <div class="row-gap mb-8">
-              <input type="text" id="room-name" class="input-inline" placeholder="Nom de la pièce (ex: Salon)" />
-              <div id="room-dev-checks" class="row-gap"></div>
-              <button id="btn-room-save" class="btn btn-primary btn-sm">+ Créer Pièce</button>
-            </div>
-            <div id="rooms-list" class="pl-list"></div>
-          </div>
-        </section>
-
-        <!-- ================= VIEW 5: MOBILE PWA & QR ================= -->
-        <section id="view-connect" class="view">
-          <div class="grid-2">
-            <div class="card center-card">
-              <h2>Connexion Mobile &amp; PWA</h2>
-              <p class="muted">Scannez ce QR Code avec votre smartphone sur le même Wi-Fi pour ouvrir l'application mobile et diffuser votre caméra ou piloter vos LEDs.</p>
-              <div id="qr-container" class="qr-box"></div>
-              <div id="lan-urls" class="lan-urls"></div>
-              <div class="row-gap mt-12" style="flex-wrap:wrap;justify-content:center;">
-                <a href="draw" target="_blank" class="btn btn-primary btn-sm">🖌️ Tableau Blanc (/draw)</a>
-                <a href="remote" target="_blank" class="btn btn-server btn-sm">📱 Télécommande Murale (/remote)</a>
-                <button id="btn-copy-draw" class="btn btn-soft btn-sm">🔗 Copier /draw</button>
-              </div>
-              <p class="muted-sm mt-12">Sur iOS : Safari → Partager → <strong>Sur l'écran d'accueil</strong><br/>Sur Android : Chrome → Menu → <strong>Installer l'application</strong></p>
-            </div>
-
-            <div class="card">
-              <div class="row-between mb-8">
-                <h2 data-i18n="conn.about">À propos &amp; Langue</h2>
-                <select class="select-sm lang-select" aria-label="Language">
-                  <option value="fr">🇫🇷 Français</option>
-                  <option value="en">🇬🇧 English</option>
-                  <option value="de">🇩🇪 Deutsch</option>
-                  <option value="es">🇪🇸 Español</option>
-                </select>
-              </div>
-              <ul class="info-list">
-                <li><strong>Serveur :</strong> Go statique zéro-dépendance (&lt; 10 Mo en micro-Docker <code>scratch</code>)</li>
-                <li><strong>Protocoles :</strong> DDP (UDP 4048), Art-Net (UDP 6454), E1.31 / sACN (UDP 5568 Unicast &amp; Multicast)</li>
-                <li><strong>Sources :</strong> Capture d'écran/fenêtre, Vidéos/Images/GIFs, Caméra PC/Mobile, Audio FFT, Effets Serveur Autonomes, Dessin Tactile &amp; Texte</li>
-                <li><strong>Export GIF :</strong> Enregistrement direct depuis l'aperçu LED au format de votre matrice</li>
-              </ul>
-              <div class="row-gap mt-16">
-                <button id="btn-export-config" class="btn btn-primary">💾 Backup Complet (Config + Animations)</button>
-                <label class="btn btn-soft">
-                  📥 Restaurer Backup
-                  <input type="file" id="import-config-input" accept="application/json" class="hidden" />
-                </label>
-              </div>
-              <div class="row-between mt-16" style="padding-top:12px;border-top:1px solid var(--border);flex-wrap:wrap;gap:8px;">
-                <div>
-                  <strong>🔒 Mode Kiosque / PIN Enfant</strong>
-                  <div class="muted-sm" id="kiosk-status-lbl">Verrouille les réglages Panneaux &amp; Backup (tablette murale).</div>
-                </div>
-                <div class="row-gap">
-                  <input type="password" id="kiosk-pin-input" maxlength="4" placeholder="PIN (4 chiffres)" style="width:120px;" />
-                  <button id="btn-kiosk-toggle" class="btn btn-soft btn-sm">🔒 Verrouiller</button>
-                </div>
-              </div>
-            </div>
+            <div id="events-log-list" class="pl-list" style="max-height:200px;overflow-y:auto;"></div>
           </div>
         </section>
       </main>
     </div>
 
-    <!-- Mobile Bottom Navigation Bar (PWA) -->
-    <nav class="mobile-nav">
-      <button class="mnav-item active" data-view="studio">
+    <!-- Mobile Bottom Navigation Bar (exact same 5 names as desktop sidebar!) -->
+    <nav class="mobile-nav" aria-label="Navigation mobile">
+      <button class="mnav-item active" data-view="display">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-        <span>Studio</span>
-      </button>
-      <button class="mnav-item" data-view="effects">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/></svg>
-        <span data-i18n="nav.server_short">Serveur</span>
+        <span data-i18n="nav.display">Afficher</span>
       </button>
       <button class="mnav-item" data-view="create">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
-        <span data-i18n="nav.create_short">Créer</span>
+        <span data-i18n="nav.create">Créer</span>
       </button>
-      <button class="mnav-item" data-view="arcade">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/></svg>
-        <span data-i18n="nav.arcade_short">Jeux</span>
+      <button class="mnav-item" data-view="automate">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+        <span data-i18n="nav.automate">Automatiser</span>
       </button>
       <button class="mnav-item" data-view="devices">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-        <span>WLED</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <span data-i18n="nav.devices">Panneaux</span>
       </button>
-      <button class="mnav-item" data-view="connect">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
-        <span>QR</span>
+      <button class="mnav-item" data-view="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+        <span data-i18n="nav.settings">Réglages</span>
       </button>
     </nav>
   </div>
 
-  <!-- Appearance & UI Experience Modal -->
-  <div id="appearance-modal" class="modal hidden">
-    <div class="modal-backdrop"></div>
-    <div class="modal-dialog card">
-      <div class="card-header">
-        <div>
-          <h3>🎨 Apparence &amp; Expérience UI</h3>
-          <p class="muted-sm">Personnalisez la disposition, le thème et les couleurs en direct.</p>
-        </div>
-        <button id="appearance-close" class="btn btn-ghost btn-icon">✕</button>
-      </div>
-
-      <div class="form-stack">
-        <div>
-          <div class="label-sm mb-8">📐 Disposition de l'interface (6 expériences)</div>
-          <div class="layout-grid">
-            <button class="pick-card active" data-pick-layout="studio">
-              <strong>🖥️ Studio Classique</strong>
-              <small>Barre latérale gauche + aperçu &amp; outils</small>
-            </button>
-            <button class="pick-card" data-pick-layout="dock">
-              <strong>🍎 Dock Flottant</strong>
-              <small>Plein écran + dock translucide en bas</small>
-            </button>
-            <button class="pick-card" data-pick-layout="topbar-tabs">
-              <strong>📑 Onglets Haut (HA)</strong>
-              <small>Barre d'onglets horizontale (idéal Ingress)</small>
-            </button>
-            <button class="pick-card" data-pick-layout="compact">
-              <strong>⚡ Compact Pro</strong>
-              <small>Rail d'icônes fin + densité maximale</small>
-            </button>
-            <button class="pick-card" data-pick-layout="stage">
-              <strong>🎬 Cinéma / Scène</strong>
-              <small>Aperçu LED géant en haut + grille dessous</small>
-            </button>
-            <button class="pick-card" data-pick-layout="remote">
-              <strong>🎛️ Télécommande</strong>
-              <small>Gros boutons tactiles pour tablette/mur</small>
-            </button>
-          </div>
-        </div>
-
-        <div>
-          <div class="label-sm mb-8">🎨 Thème visuel (5 ambiances)</div>
-          <div class="theme-grid">
-            <button class="pick-card active" data-pick-theme="neon"><strong>🌌 Nuit Néon</strong><small>Verre sombre</small></button>
-            <button class="pick-card" data-pick-theme="light"><strong>☀️ Clair</strong><small>Mode jour</small></button>
-            <button class="pick-card" data-pick-theme="oled"><strong>🖤 OLED Pur</strong><small>Noir absolu</small></button>
-            <button class="pick-card" data-pick-theme="ha"><strong>🏠 Home Assistant</strong><small>Natif HA</small></button>
-            <button class="pick-card" data-pick-theme="cyberpunk"><strong>🕹️ Cyberpunk</strong><small>Néon arcade</small></button>
-          </div>
-        </div>
-
-        <div class="row-between" style="flex-wrap:wrap;gap:12px;">
-          <div>
-            <div class="label-sm mb-8">Couleur d'accent</div>
-            <div class="accent-dots">
-              <button class="accent-dot active" data-pick-accent="violet" style="background:#8b5cf6" title="Violet"></button>
-              <button class="accent-dot" data-pick-accent="cyan" style="background:#06b6d4" title="Cyan"></button>
-              <button class="accent-dot" data-pick-accent="emerald" style="background:#10b981" title="Émeraude"></button>
-              <button class="accent-dot" data-pick-accent="pink" style="background:#ec4899" title="Rose"></button>
-              <button class="accent-dot" data-pick-accent="orange" style="background:#f97316" title="Orange"></button>
-              <button class="accent-dot" data-pick-accent="ha-blue" style="background:#03a9f4" title="Bleu HA"></button>
-            </div>
-          </div>
-
-          <div>
-            <div class="label-sm mb-8">Style aperçu LED</div>
-            <div class="segmented" style="margin-top:0;">
-              <button class="seg-btn active" data-pick-led="round">Diodes</button>
-              <button class="seg-btn" data-pick-led="glow">Halo</button>
-              <button class="seg-btn" data-pick-led="pixel">Pixels</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Device Edit Modal -->
+  <!-- Device Edit Modal (Clean basic fields + folded Advanced technical settings + single Serpentin field) -->
   <div id="device-modal" class="modal hidden">
     <div class="modal-backdrop"></div>
-    <div class="modal-dialog card">
-      <div class="card-header">
-        <h3 id="modal-dev-title">Configurer un contrôleur WLED</h3>
-        <button id="modal-close" class="btn btn-ghost btn-icon">✕</button>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-dev-title">Configurer un panneau WLED</h3>
+        <button id="modal-close" class="icon-btn" aria-label="Fermer">✕</button>
       </div>
-      <form id="device-form" class="form-stack">
+      <form id="device-form" class="modal-body">
         <input type="hidden" id="dev-id" />
         <div class="form-grid-2">
-          <label class="field">
-            <span>Nom</span>
-            <input type="text" id="dev-name" required placeholder="WLED Salon" />
-          </label>
+          <label class="field"><span>Nom</span><input type="text" id="dev-name" required placeholder="Matrice Salon" /></label>
           <label class="field">
             <span>Adresse IP / Hôte</span>
             <div class="input-with-btn">
               <input type="text" id="dev-host" required placeholder="192.168.1.100" />
-              <button type="button" id="btn-probe-host" class="btn btn-soft btn-sm" title="Interroger WLED /json/info">Auto</button>
+              <button type="button" id="btn-probe-host" class="btn btn-soft btn-sm">Détecter</button>
             </div>
           </label>
         </div>
 
         <div class="form-grid-3">
+          <label class="field"><span>Largeur (px)</span><input type="number" id="dev-w" min="1" max="512" value="16" /></label>
+          <label class="field"><span>Hauteur (px)</span><input type="number" id="dev-h" min="1" max="512" value="16" /></label>
           <label class="field">
-            <span>Protocole</span>
-            <select id="dev-protocol">
-              <option value="ddp">DDP (Recommandé)</option>
-              <option value="artnet">Art-Net</option>
-              <option value="e131">E1.31 (sACN)</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>Port UDP</span>
-            <input type="number" id="dev-port" value="4048" />
-          </label>
-          <label class="field">
-            <span>Ordre Couleurs</span>
-            <select id="dev-order">
-              <option value="RGB">RGB</option>
-              <option value="GRB">GRB</option>
-              <option value="BRG">BRG</option>
-              <option value="RBG">RBG</option>
-              <option value="BGR">BGR</option>
-              <option value="GBR">GBR</option>
-            </select>
-          </label>
-        </div>
-
-        <div class="form-grid-4">
-          <label class="field"><span>Largeur</span><input type="number" id="dev-w" min="1" max="256" value="32" /></label>
-          <label class="field"><span>Hauteur</span><input type="number" id="dev-h" min="1" max="256" value="32" /></label>
-          <label class="field"><span>Offset X</span><input type="number" id="dev-ox" value="0" /></label>
-          <label class="field"><span>Offset Y</span><input type="number" id="dev-oy" value="0" /></label>
-        </div>
-
-        <div class="form-grid-3">
-          <label class="field">
-            <span>Rotation</span>
-            <select id="dev-rot">
-              <option value="0">0°</option>
-              <option value="90">90°</option>
-              <option value="180">180°</option>
-              <option value="270">270°</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>Câblage Serpentin</span>
+            <span>Câblage</span>
             <select id="dev-serp-dir">
-              <option value="horizontal">Horizontal</option>
-              <option value="vertical">Vertical</option>
+              <option value="horizontal">Serpentin Horizontal</option>
+              <option value="vertical">Serpentin Vertical</option>
+              <option value="none">Progressif (sans zigzag)</option>
             </select>
-          </label>
-          <label class="field">
-            <span>Univers Départ</span>
-            <input type="number" id="dev-univ" min="0" max="63999" value="1" />
           </label>
         </div>
 
         <div class="checkbox-row">
           <label class="toggle-inline"><input type="checkbox" id="dev-enabled" checked /><span>Actif</span></label>
-          <label class="toggle-inline"><input type="checkbox" id="dev-serp" checked /><span>Serpentin (Zigzag)</span></label>
           <label class="toggle-inline"><input type="checkbox" id="dev-flipx" /><span>Miroir H</span></label>
           <label class="toggle-inline"><input type="checkbox" id="dev-flipy" /><span>Miroir V</span></label>
-          <label class="toggle-inline"><input type="checkbox" id="dev-mcast" /><span>Multicast E1.31</span></label>
         </div>
+
+        <!-- Folded Advanced Technical Settings (Protocol, Port, Universe, Offsets, ColorOrder, Rotation) -->
+        <details class="adv-details">
+          <summary>Réglages avancés (Protocole, Port, Décalages, Rotation)</summary>
+          <div class="adv-body">
+            <div class="form-grid-3">
+              <label class="field">
+                <span>Protocole</span>
+                <select id="dev-protocol">
+                  <option value="ddp">DDP (Recommandé)</option>
+                  <option value="artnet">Art-Net</option>
+                  <option value="e131">E1.31 (sACN)</option>
+                </select>
+              </label>
+              <label class="field"><span>Port UDP</span><input type="number" id="dev-port" value="4048" /></label>
+              <label class="field">
+                <span>Ordre Couleurs</span>
+                <select id="dev-order">
+                  <option value="RGB">RGB</option>
+                  <option value="GRB">GRB</option>
+                  <option value="BRG">BRG</option>
+                  <option value="RBG">RBG</option>
+                  <option value="BGR">BGR</option>
+                  <option value="GBR">GBR</option>
+                </select>
+              </label>
+            </div>
+            <div class="form-grid-4 mt-12">
+              <label class="field"><span>Offset X</span><input type="number" id="dev-ox" min="0" value="0" /></label>
+              <label class="field"><span>Offset Y</span><input type="number" id="dev-oy" min="0" value="0" /></label>
+              <label class="field">
+                <span>Rotation</span>
+                <select id="dev-rot">
+                  <option value="0">0°</option>
+                  <option value="90">90°</option>
+                  <option value="180">180°</option>
+                  <option value="270">270°</option>
+                </select>
+              </label>
+              <label class="field"><span>Univers</span><input type="number" id="dev-univ" min="0" value="1" /></label>
+            </div>
+            <div class="checkbox-row mt-12">
+              <label class="toggle-inline"><input type="checkbox" id="dev-mcast" /><span>Multicast E1.31</span></label>
+            </div>
+          </div>
+        </details>
 
         <div class="modal-footer">
           <button type="button" id="modal-cancel" class="btn btn-ghost">Annuler</button>
@@ -1632,28 +1514,27 @@
     </div>
   </div>
 
-  <!-- Calibration Studio Modal (Pro RGB/Kelvin + Smartphone Camera Auto-Mapping) -->
+  <!-- Calibration Studio Modal (Pro RGB/Kelvin + Smartphone Camera Auto-Mapping + xLights .xmodel) -->
   <div id="calibrate-modal" class="modal hidden">
     <div class="modal-backdrop"></div>
     <div class="modal-card" style="max-width:740px;">
       <div class="modal-header">
         <div>
-          <h3 id="cal-dev-title">🎯 Calibration Couleurs &amp; Caméra</h3>
+          <h3 id="cal-dev-title">Calibration Couleurs &amp; Caméra</h3>
           <span id="cal-map-badge" class="badge">Mapping standard</span>
         </div>
-        <button id="cal-close" class="icon-btn">✕</button>
+        <button id="cal-close" class="icon-btn" aria-label="Fermer">✕</button>
       </div>
       <div class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
-        <!-- 1. Live Color Balance & Gamma -->
         <div class="card" style="padding:12px;">
           <div class="row-between mb-8" style="flex-wrap:wrap;gap:6px;">
-            <strong>🎨 Balance des Couleurs en Direct</strong>
+            <strong>Balance des couleurs en direct</strong>
             <div class="row-gap">
-              <button type="button" class="btn btn-soft btn-sm" data-cal-pat="colorbars">🎨 Mire</button>
-              <button type="button" class="btn btn-soft btn-sm" data-cal-pat="white">⬜ Blanc</button>
-              <button type="button" class="btn btn-soft btn-sm" data-cal-pat="gray">🔘 Gris 50%</button>
-              <button type="button" class="btn btn-soft btn-sm" data-cal-pat="rgb">🌈 R/V/B</button>
-              <button type="button" id="btn-cal-reset-color" class="btn btn-ghost btn-sm">↺ Défaut</button>
+              <button type="button" class="btn btn-soft btn-sm" data-cal-pat="colorbars">Mire</button>
+              <button type="button" class="btn btn-soft btn-sm" data-cal-pat="white">Blanc</button>
+              <button type="button" class="btn btn-soft btn-sm" data-cal-pat="gray">Gris 50%</button>
+              <button type="button" class="btn btn-soft btn-sm" data-cal-pat="rgb">R/V/B</button>
+              <button type="button" id="btn-cal-reset-color" class="btn btn-ghost btn-sm">Défaut</button>
             </div>
           </div>
           <div class="tuning-list">
@@ -1680,17 +1561,16 @@
           </div>
         </div>
 
-        <!-- 2. Smartphone Camera Auto-Calibration -->
         <div class="card" style="padding:12px;">
           <div class="row-between mb-8" style="flex-wrap:wrap;gap:6px;">
-            <strong>📷 Auto-Calibration par Caméra Smartphone</strong>
+            <strong>Auto-calibration caméra &amp; CustomMap</strong>
             <div class="row-gap">
-              <button type="button" id="btn-cal-cam-start" class="btn btn-primary btn-sm">📷 Activer Caméra</button>
-              <button type="button" id="btn-cal-ar-snap" class="btn btn-soft btn-sm" title="Figer la photo caméra en fond AR derrière les LEDs">📸 Photo AR</button>
+              <button type="button" id="btn-cal-cam-start" class="btn btn-primary btn-sm">Activer caméra</button>
+              <button type="button" id="btn-cal-ar-snap" class="btn btn-soft btn-sm">Photo AR</button>
               <input type="file" id="cal-ar-file" accept="image/*" class="hidden" />
-              <button type="button" id="btn-cal-ar-upload" class="btn btn-soft btn-sm" title="Charger une photo du sapin/mur en fond AR">🖼️ Fond</button>
-              <button type="button" id="btn-cal-export-ledmap" class="btn btn-soft btn-sm" title="Exporter le CustomMap vers /ledmap.json dans WLED">📤 /ledmap.json</button>
-              <button type="button" id="btn-cal-clear-map" class="btn btn-ghost btn-sm" title="Effacer le mapping caméra personnalisé">🗑 Reset Map</button>
+              <button type="button" id="btn-cal-ar-upload" class="btn btn-soft btn-sm">Charger fond</button>
+              <button type="button" id="btn-cal-export-ledmap" class="btn btn-soft btn-sm">Exporter /ledmap.json</button>
+              <button type="button" id="btn-cal-clear-map" class="btn btn-ghost btn-sm">Réinitialiser map</button>
             </div>
           </div>
           <div style="position:relative;width:100%;max-height:200px;background:#000;border-radius:10px;overflow:hidden;margin-bottom:10px;">
@@ -1701,35 +1581,35 @@
             Visez votre matrice LED dans une pièce tamisée (HTTPS :8443 requis sur smartphone).
           </div>
           <div class="row-gap" style="flex-wrap:wrap;">
-            <button type="button" id="btn-cal-auto-rgb" class="btn btn-soft btn-sm">🎨 1. Auto-Ordre RGB/GRB (3 flashes)</button>
-            <button type="button" id="btn-cal-auto-orient" class="btn btn-soft btn-sm">🧭 2. Auto-Orientation &amp; Serpentin (4 flashes)</button>
-            <button type="button" id="btn-cal-auto-gray" class="btn btn-server btn-sm">✨ 3. Auto-Mapping Complet Code Binaire (3s)</button>
+            <button type="button" id="btn-cal-auto-rgb" class="btn btn-soft btn-sm">1. Auto-Ordre RGB/GRB</button>
+            <button type="button" id="btn-cal-auto-orient" class="btn btn-soft btn-sm">2. Auto-Orientation &amp; Serpentin</button>
+            <button type="button" id="btn-cal-auto-gray" class="btn btn-primary btn-sm">3. Auto-Mapping Code Binaire</button>
           </div>
           <div class="mt-12" style="padding-top:10px;border-top:1px solid var(--border);">
-            <div class="label-sm mb-8">✨ Formes CustomMap 1-clic (Sans caméra • glissez un point sur le canvas pour ajuster)</div>
+            <div class="label-sm mb-8">Formes 1-clic (glissez un point sur le canvas pour ajuster)</div>
             <div class="row-gap" style="flex-wrap:wrap;">
-              <button type="button" class="btn btn-soft btn-sm" data-cal-shape="tree">🎄 Sapin</button>
-              <button type="button" class="btn btn-soft btn-sm" data-cal-shape="circle">⭕ Cercle</button>
-              <button type="button" class="btn btn-soft btn-sm" data-cal-shape="spiral">🌀 Spirale</button>
-              <button type="button" class="btn btn-soft btn-sm" data-cal-shape="tv">📺 Contour TV</button>
-              <button type="button" class="btn btn-soft btn-sm" data-cal-shape="heart">❤️ Cœur</button>
-              <button type="button" class="btn btn-soft btn-sm" data-cal-shape="diamond">💎 Losange 45°</button>
+              <button type="button" class="btn btn-soft btn-sm" data-cal-shape="tree">Sapin</button>
+              <button type="button" class="btn btn-soft btn-sm" data-cal-shape="circle">Cercle</button>
+              <button type="button" class="btn btn-soft btn-sm" data-cal-shape="spiral">Spirale</button>
+              <button type="button" class="btn btn-soft btn-sm" data-cal-shape="tv">Contour TV</button>
+              <button type="button" class="btn btn-soft btn-sm" data-cal-shape="heart">Cœur</button>
+              <button type="button" class="btn btn-soft btn-sm" data-cal-shape="diamond">Losange 45°</button>
             </div>
             <div class="grid-2 mt-12" style="gap:10px;">
               <div class="slider-row">
-                <div class="row-between"><span>🧭 Angle CustomMap</span><span id="val-cal-angle" class="mono-sm">0°</span></div>
+                <div class="row-between"><span>Angle CustomMap</span><span id="val-cal-angle" class="mono-sm">0°</span></div>
                 <input type="range" id="cal-map-angle" min="0" max="360" value="0" class="slider" />
               </div>
               <div class="slider-row">
-                <div class="row-between"><span>🔍 Zoom CustomMap</span><span id="val-cal-zoom" class="mono-sm">100%</span></div>
+                <div class="row-between"><span>Zoom CustomMap</span><span id="val-cal-zoom" class="mono-sm">100%</span></div>
                 <input type="range" id="cal-map-zoom" min="50" max="200" value="100" class="slider" />
               </div>
             </div>
             <div class="row-gap mt-12" style="flex-wrap:wrap;">
               <input type="file" id="cal-import-xmodel" accept=".xmodel,.xml,.json" class="hidden" />
-              <button type="button" id="btn-cal-export-xmodel" class="btn btn-primary btn-sm" title="Exporter votre scan caméra ou forme au format .xmodel ouvrable dans xLights !">📤 Export xLights (.xmodel)</button>
-              <button type="button" id="btn-cal-import-xmodel" class="btn btn-soft btn-sm" title="Importer un modèle xLights (.xmodel) ou un CustomMap JSON">📥 Import .xmodel / JSON</button>
-              <button type="button" id="btn-cal-export-mapjson" class="btn btn-soft btn-sm">💾 Export JSON</button>
+              <button type="button" id="btn-cal-export-xmodel" class="btn btn-primary btn-sm">Exporter xLights (.xmodel)</button>
+              <button type="button" id="btn-cal-import-xmodel" class="btn btn-soft btn-sm">Importer .xmodel / JSON</button>
+              <button type="button" id="btn-cal-export-mapjson" class="btn btn-soft btn-sm">Exporter JSON</button>
             </div>
           </div>
         </div>
@@ -1744,6 +1624,6 @@
   <video id="hidden-video" playsinline muted class="hidden"></video>
   <img id="hidden-image" class="hidden" alt="" />
 
-  <script type="module" src="js/app.js?v=45"></script>
+  <script type="module" src="js/app.js?v=46"></script>
 </body>
 </html>

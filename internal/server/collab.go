@@ -121,7 +121,7 @@ const collabDrawHTML = `<!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>WLED Studio — Tableau Blanc Collaboratif</title>
 <style>
   body{margin:0;background:#0b1020;color:#f8fafc;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:14px;box-sizing:border-box;gap:12px}

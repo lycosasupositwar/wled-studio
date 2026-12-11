@@ -123,6 +123,16 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/zen/start", s.handleZenStart)
 	s.mux.HandleFunc("/api/scoreboard", s.handleScoreboard)
 	s.mux.HandleFunc("/api/launchpad", s.handleLaunchpad)
+	s.mux.HandleFunc("/api/calibrate/raw", s.handleCalibrateRaw)
+	s.mux.HandleFunc("/api/calibrate/pattern", s.handleCalibratePattern)
+	s.mux.HandleFunc("/api/wled/ledmap/export", s.handleWLEDLedmapExport)
+	s.mux.HandleFunc("/api/spatial/ripple", s.handleSpatialRipple)
+	s.mux.HandleFunc("/api/spatial/effect", s.handleSpatialEffect)
+	s.mux.HandleFunc("/api/breathing/start", s.handleBreathingStart)
+	s.mux.HandleFunc("/api/sleep-timer", s.handleSleepTimer)
+	s.mux.HandleFunc("/api/dice/roll", s.handleDiceRoll)
+	s.mux.HandleFunc("/api/coin/flip", s.handleCoinFlip)
+	s.mux.HandleFunc("/remote", s.handleRemotePage)
 	s.mux.HandleFunc("/api/macros", s.handleMacros)
 	s.mux.HandleFunc("/api/macros/", s.handleMacroByID)
 	s.mux.HandleFunc("/api/weather", s.handleWeather)
@@ -1556,6 +1566,299 @@ func (s *Server) handleLaunchpad(w http.ResponseWriter, r *http.Request) {
 	}
 	s.manager.TargetForStart(target).TriggerLaunchpad(body.Pad, body.Color)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleCalibrateRaw(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		DeviceID string `json:"deviceId"`
+		Mode     string `json:"mode"`    // "dark" | "channel" | "led" | "graybit"
+		Channel  int    `json:"channel"` // 0, 1, 2
+		Index    int    `json:"index"`   // single LED index
+		Bit      int    `json:"bit"`     // Gray-code bit index
+		Level    int    `json:"level"`   // 0..255 (default 65 to avoid camera bloom)
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	cfg := s.store.Get()
+	var dev *config.Device
+	for i := range cfg.Devices {
+		if cfg.Devices[i].ID == body.DeviceID {
+			dev = &cfg.Devices[i]
+			break
+		}
+	}
+	if dev == nil {
+		writeError(w, http.StatusNotFound, "device not found")
+		return
+	}
+	s.manager.StopTarget(dev.ID)
+	s.manager.StopTarget("all")
+
+	n := dev.Width * dev.Height
+	if n <= 0 {
+		n = 64
+	}
+	lvl := byte(65)
+	if body.Level > 0 && body.Level <= 255 {
+		lvl = byte(body.Level)
+	}
+	raw := make([]byte, n*3)
+
+	switch body.Mode {
+	case "channel":
+		ch := body.Channel
+		if ch < 0 || ch > 2 {
+			ch = 0
+		}
+		for i := 0; i < n; i++ {
+			raw[i*3+ch] = lvl
+		}
+	case "led":
+		if body.Index >= 0 && body.Index < n {
+			o := body.Index * 3
+			raw[o], raw[o+1], raw[o+2] = lvl, lvl, lvl
+		}
+	case "graybit":
+		for i := 0; i < n; i++ {
+			gray := i ^ (i >> 1)
+			if (gray>>body.Bit)&1 == 1 {
+				o := i * 3
+				raw[o], raw[o+1], raw[o+2] = lvl, lvl, lvl
+			}
+		}
+	}
+	if err := s.dispatcher.SendRawPhysical(raw, *dev); err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleCalibratePattern(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		DeviceID string `json:"deviceId"`
+		Pattern  string `json:"pattern"` // "colorbars" | "white" | "gray" | "rgb"
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	cfg := s.store.Get()
+	var dev *config.Device
+	for i := range cfg.Devices {
+		if cfg.Devices[i].ID == body.DeviceID {
+			dev = &cfg.Devices[i]
+			break
+		}
+	}
+	if dev == nil {
+		writeError(w, http.StatusNotFound, "device not found")
+		return
+	}
+	s.manager.StopTarget(dev.ID)
+	s.manager.StopTarget("all")
+
+	dw, dh := dev.Width, dev.Height
+	if dw <= 0 || dh <= 0 {
+		dw, dh = 16, 16
+	}
+	buf := make([]byte, dw*dh*3)
+	for y := 0; y < dh; y++ {
+		for x := 0; x < dw; x++ {
+			var rC, gC, bC byte
+			switch body.Pattern {
+			case "white":
+				rC, gC, bC = 255, 255, 255
+			case "gray":
+				rC, gC, bC = 128, 128, 128
+			case "rgb":
+				sec := (x * 3) / dw
+				if sec == 0 {
+					rC = 255
+				} else if sec == 1 {
+					gC = 255
+				} else {
+					bC = 255
+				}
+			default: // "colorbars": White, Gray, Red, Green, Blue, Warm Orange
+				sec := (x * 6) / dw
+				switch sec {
+				case 0:
+					rC, gC, bC = 255, 255, 255
+				case 1:
+					rC, gC, bC = 128, 128, 128
+				case 2:
+					rC = 255
+				case 3:
+					gC = 255
+				case 4:
+					bC = 255
+				default:
+					rC, gC, bC = 255, 160, 60
+				}
+			}
+			o := (y*dw + x) * 3
+			buf[o], buf[o+1], buf[o+2] = rC, gC, bC
+		}
+	}
+	s.dispatcher.SendFrameTo(buf, dw, dh, "calibrate", cfg, dev.ID)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleWLEDLedmapExport(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	devID := r.URL.Query().Get("deviceId")
+	cfg := s.store.Get()
+	var dev *config.Device
+	for i := range cfg.Devices {
+		if cfg.Devices[i].ID == devID {
+			dev = &cfg.Devices[i]
+			break
+		}
+	}
+	if dev == nil || dev.Host == "" {
+		writeError(w, http.StatusNotFound, "device not found")
+		return
+	}
+	dw, dh := dev.Width, dev.Height
+	if dw <= 0 || dh <= 0 {
+		dw, dh = 16, 16
+	}
+	grid := make([]int, dw*dh)
+	for i := range grid {
+		grid[i] = -1
+	}
+	if len(dev.CustomMap) >= 2 {
+		n := len(dev.CustomMap) / 2
+		for i := 0; i < n; i++ {
+			gx := (dev.CustomMap[i*2] * dw) / 1001
+			gy := (dev.CustomMap[i*2+1] * dh) / 1001
+			if gx >= 0 && gx < dw && gy >= 0 && gy < dh {
+				grid[gy*dw+gx] = i
+			}
+		}
+	} else {
+		for i := range grid {
+			grid[i] = i
+		}
+	}
+	ledmap, _ := json.Marshal(map[string]any{
+		"n":      "WLED Studio",
+		"width":  dw,
+		"height": dh,
+		"map":    grid,
+	})
+	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+	defer cancel()
+	if err := s.wledClient.UploadFile(ctx, dev.Host, "/ledmap.json", ledmap); err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleSpatialRipple(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		NX     float64 `json:"nx"`
+		NY     float64 `json:"ny"`
+		Color  string  `json:"color"`
+		Target string  `json:"target"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	s.manager.TargetForStart(target).TriggerSpatialRipple(body.NX, body.NY, body.Color)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleSpatialEffect(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		Mode     string `json:"mode"`
+		TreeStar bool   `json:"treeStar"`
+		Target   string `json:"target"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	s.manager.TargetForStart(target).StartSpatialEffect(body.Mode, body.TreeStar)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleBreathingStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		Inhale int    `json:"inhale"`
+		Exhale int    `json:"exhale"`
+		Target string `json:"target"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	s.manager.TargetForStart(target).StartBreathing(body.Inhale, body.Exhale)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleSleepTimer(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		Minutes int `json:"minutes"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	s.manager.StartSleepTimer(body.Minutes)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "minutes": body.Minutes})
+}
+
+func (s *Server) handleDiceRoll(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	target := r.URL.Query().Get("target")
+	res := s.manager.TargetForStart(target).StartDiceRoll()
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "result": res})
+}
+
+func (s *Server) handleCoinFlip(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	target := r.URL.Query().Get("target")
+	res := s.manager.TargetForStart(target).StartCoinFlip()
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "result": res})
 }
 
 func (s *Server) handlePetState(w http.ResponseWriter, r *http.Request) {

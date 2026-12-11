@@ -244,6 +244,54 @@ func (d *Dispatcher) SendFrameTo(rgb []byte, width, height int, source string, c
 	}
 }
 
+// SendRawPhysical sends raw physical LED bytes directly to a single controller,
+// bypassing rotation, flip, serpentine, and color order (used by Camera Auto-Calibration).
+func (d *Dispatcher) SendRawPhysical(rawRGB []byte, dev config.Device) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if dev.Host == "" || len(rawRGB) == 0 {
+		return fmt.Errorf("invalid device or payload")
+	}
+	d.ddpSeq++
+	if d.ddpSeq > 15 || d.ddpSeq == 0 {
+		d.ddpSeq = 1
+	}
+	d.artSeq++
+	if d.artSeq == 0 {
+		d.artSeq = 1
+	}
+	d.e131Seq++
+
+	port := dev.Port
+	if port <= 0 {
+		port = config.DefaultPort(dev.Protocol)
+	}
+	var addr *net.UDPAddr
+	if !(dev.Protocol == config.ProtocolE131 && dev.Multicast) {
+		key := fmt.Sprintf("%s:%d", dev.Host, port)
+		resolved, ok := d.addrCache[key]
+		if !ok {
+			var err error
+			resolved, err = net.ResolveUDPAddr("udp4", key)
+			if err != nil {
+				return err
+			}
+			d.addrCache[key] = resolved
+		}
+		addr = resolved
+	}
+	var err error
+	switch dev.Protocol {
+	case config.ProtocolArtNet:
+		_, _, err = SendArtNet(d.conn, addr, rawRGB, dev.StartUniverse, d.artSeq)
+	case config.ProtocolE131:
+		_, _, err = SendE131(d.conn, addr, port, dev.Multicast, rawRGB, dev.StartUniverse, dev.Priority, d.e131Seq)
+	default:
+		_, _, err = SendDDP(d.conn, addr, rawRGB, d.ddpSeq)
+	}
+	return err
+}
+
 // Blackout sends an all-black frame to all enabled devices (or a single targetID).
 func (d *Dispatcher) Blackout(cfg config.AppConfig) {
 	d.BlackoutTarget(cfg, "")

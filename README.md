@@ -40,10 +40,11 @@
 | 🎵 **Visualiseur Audio FFT, Auto-VJ & Palette Photo** | Compatible **Micro WLED AudioSync (UDP 11988)** et **Micro PC / Mobile**, avec **6 modes** (*Barres, Miroir, Onde Radiale, VU-Mètre, **3 Bandes B/M/A**, **Kick Basses***) + **🎲 Auto-VJ (Soirée)** + **🎨 Extracteur de Palette depuis Photo**. |
 | 🏠 **Home Assistant, Journal Live & Mode Kiosque PIN** | **Add-on HAOS (Ingress)** + **HACS** + **Générateur YAML HA 1 clic**, **📜 Journal d'événements Live**, **⚡ Compteur Watts WLED + Sync Auto**, et **🔒 Verrouillage PIN Kiosque** (tablette murale/enfants). |
 | 🔁 **Mode Serveur 24/7, Widgets & Jour/Nuit Auto** | **12 effets autonomes** + **🥁 Tap Tempo BPM**, **Horloge + Météo**, **🍅 Pomodoro**, **🍃 Air (AQI) & UV**, **🌅 Aube**, **📈 Graphique Sparkline Live**, **🎵 Now Playing (Pochette + Titre)**, **🌙 Jour/Nuit Auto**, **🎭 Scènes Multi-Panneaux**, **📡 Pont MQTT Natif**, **Backup 1 clic** et **Webhooks**. |
-| 🎮 **Arcade LED (Solo & 2 Joueurs) + Tableau Blanc** | **7 mini-jeux LED** (*Snake, Tetris, Space Invaders, Pong, **Pong 2J**, **Morpion 2J**, Casse-Briques*) + **🖌️ Tableau Blanc Collaboratif (`/draw`)** pour dessiner à plusieurs en direct depuis vos smartphones ! |
+| 🎮 **Arcade LED (Solo & 2J), Soirée Jeux, `/draw` & `/remote`** | **7 mini-jeux LED** (*Snake, Tetris, Space Invaders, Pong, Pong 2J, Morpion 2J, Casse-Briques*), **🎲 Dé 1–6 & 🪙 Pile ou Face**, **🖌️ Tableau Blanc Collaboratif (`/draw`)**, **📱 Télécommande Murale (`/remote`)**, **🗣️ Assistant Vocal**, **🧘 Cohérence Cardiaque**, **😴 Sleep Timer** & **💻 Export C++ FastLED** ! |
 | 🐾 **Tamagotchi LED + Tamadex (30 à collectionner), Zen & Launchpad** | **🐾 Vrai Tamagotchi 24/7** (**6 espèces** : *Chat, Robot, Alien, 🐉 Dragon, 🦖 Dino, 👻 Fantôme* × **5 raretés** jusqu'au **✨ SHINY 1 %**, évolution *Bébé→Ado→Adulte*, **📖 Tamadex** persistant, rendu adaptatif `8×8`/`16×16`/`32×32+`), **🐠 Aquarium**, **🌌 Aurores**, **🎆 Feu d'Artifice** (auto à la fin du compte à rebours), **🏆 Tableau de Score Sport**, **🎹 Mini Launchpad DJ**, **🪟 Fenêtre Météo**, **🕰️ 4 Horloges** & **🎛️ Mini Stream Deck** ! |
 | 🏠 **Groupes / Pièces, RSS/Crypto & Uptime** | Regroupez vos panneaux par **Pièce** (*Salon, Bureau...*), diffusez vos **Flux RSS** & **Ticker Crypto**, et surveillez vos services avec le **🩺 Moniteur Uptime / Ping** (alerte flash rouge si Down). |
 | 🧩 **Mur Multi-Matrices, Indépendant & 🌉 Storyboard** | Combinez plusieurs contrôleurs, pilotez chaque matrice indépendamment, créez/sauvegardez des **🌉 Storyboards Multi-Matrices** adaptatifs (`8×8`, `16×16`, `32×32`...) avec **Démo Aventurier 3 scènes**, et lisez les **📋 Presets natifs WLED**. |
+| 🎯 **Calibration Couleurs Pro, CustomMap & xLights `.xmodel`** | Réglage live (**Gains R/G/B**, **Température**, **Gamma**, **Mires**), **📷 Caméra Smartphone** (**Auto-Ordre `RGB/GRB`**, **Auto-Orientation 4 flashes**, **Code de Gray 3 s**), **📸 Photo Fond AR**, **🧭 Angle/Zoom**, **6 Formes 1-clic** (*Sapin, Cercle, Spirale, Contour TV, Cœur, Losange*), **4 Effets Spatiaux 360° + ⭐ Étoile Sapin**, **📤 Export `/ledmap.json` WLED** et **📤/📥 Export & Import xLights (`.xmodel`)** ! |
 | 🔍 **Découverte LAN & Contrôle** | Scan automatique des contrôleurs WLED sur le réseau local, détection des dimensions 2D (`/json/info`), contrôle Power ON/OFF et **QR Code** d'accès mobile immédiat. |
 
 ---
@@ -235,6 +236,7 @@ flowchart LR
 | `POST` | `/api/animation/relay/{id}` | Mode **🌉 Traversée** : fait glisser l'animation de panneau en panneau |
 | `POST` | `/api/effect/start` / `stop` | Démarre / arrête un effet serveur autonome |
 | `POST` | `/api/blackout` | Extinction instantanée de toutes les LEDs |
+| `POST` | `/api/calibrate/raw` & `/api/calibrate/pattern` | Mires couleur live & flashes bruts (RGB/4-coins/Code de Gray) pour auto-calibration caméra |
 | `GET` | `/api/wled/discover` | Scan LAN des contrôleurs WLED |
 | `GET / POST` | `/api/wled/info` / `state` | Proxy `/json/info` et `/json/state` vers un contrôleur WLED |
 | `POST` | `/api/notify` | Notification flash défilante temporaire (reprend l'animation ensuite) |

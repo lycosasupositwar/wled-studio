@@ -114,6 +114,7 @@ export class DeviceManager {
             <div class="device-meta" data-health-host="${escapeHTML(d.host)}" style="margin-top:3px;opacity:.85;">🩺 …</div>
           </div>
           <div class="device-actions">
+            <button class="btn btn-primary btn-sm" data-act="calibrate" data-id="${escapeHTML(d.id)}" title="Calibration Couleurs Pro (R/G/B, Température, Gamma) & Auto-Mapping Caméra">🎯 Calibrer</button>
             <button class="btn btn-soft btn-sm" data-act="sync" data-id="${escapeHTML(d.id)}" data-host="${escapeHTML(d.host)}" title="Synchroniser automatiquement la résolution 2D et tester la connexion WLED">🔄 Sync</button>
             <button class="btn btn-soft btn-sm" data-act="presets" data-host="${escapeHTML(d.host)}" title="Charger les presets internes stockés dans cet ESP32">📋 Presets</button>
             <button class="btn btn-soft btn-sm" data-act="power-on" data-host="${escapeHTML(d.host)}" title="Allumer WLED">ON</button>
@@ -169,6 +170,10 @@ export class DeviceManager {
 
   async _handleDeviceAction({ act, id, host }) {
     const dev = this.app.config.devices.find((d) => d.id === id);
+    if (act === 'calibrate' && dev) {
+      this.app.calibration?.open(dev);
+      return;
+    }
     if (act === 'sync' && dev) {
       try {
         const resp = await fetch(`api/wled/info?host=${encodeURIComponent(dev.host)}`);

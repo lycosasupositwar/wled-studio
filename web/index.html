@@ -94,6 +94,7 @@
           </div>
         </div>
         <div class="topbar-actions">
+          <button id="btn-voice-cmd" class="btn btn-soft btn-icon" title="Assistant Vocal (ex: 'Mets le feu', 'Horloge', 'Aquarium', 'Luminosité 30%', 'Éteins')">🎙️</button>
           <button id="btn-open-appearance" class="btn btn-soft btn-icon" title="Apparence : Thèmes &amp; 6 Dispositions UI">🎨</button>
           <select id="target-device-select" class="select-sm" title="Cible : Mur Virtuel ou contrôle indépendant d'une matrice">
             <option value="all">🧩 Toutes (Mur)</option>
@@ -389,7 +390,14 @@
                 <button class="fx-tile" data-zen-mode="aquarium"><span>🐠</span><strong>Aquarium</strong></button>
                 <button class="fx-tile" data-zen-mode="aurora"><span>🌌</span><strong>Aurores</strong></button>
                 <button class="fx-tile" data-zen-mode="fireworks"><span>🎇</span><strong>Feu d'Artifice</strong></button>
+                <button class="fx-tile" data-spatial-fx="vortex"><span>🌀</span><strong>Vortex 360°</strong></button>
+                <button class="fx-tile" data-spatial-fx="radar"><span>📡</span><strong>Radar 360°</strong></button>
+                <button class="fx-tile" data-spatial-fx="snowfall"><span>❄️</span><strong>Neige Spatiale</strong></button>
+                <button class="fx-tile" data-spatial-fx="supernova"><span>💥</span><strong>Supernova</strong></button>
                 <button class="fx-tile" data-server-fx="testgrid"><span>📐</span><strong>Mire Calibration</strong></button>
+              </div>
+              <div class="row-between mt-12">
+                <label class="toggle-inline"><input type="checkbox" id="spatial-tree-star" /><span>⭐ Étoile dorée au sommet (Multi-Zones Sapin)</span></label>
               </div>
 
               <div class="tuning-list mt-16">
@@ -575,6 +583,34 @@
               </div>
             </div>
           </div>
+
+          <!-- Breathing Coherence & Gentle Sleep Timer -->
+          <div class="grid-2 mt-16">
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h3>🧘 Cohérence Cardiaque (Respiration Guidée)</h3>
+                  <p class="muted-sm">Un halo apaisant qui gonfle (inspirer 5 s) et se rétracte (expirer 5 s) pour se détendre.</p>
+                </div>
+                <button id="btn-start-breathing" class="btn btn-primary btn-sm">🧘 Lancer</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header compact">
+                <div>
+                  <h3>😴 Sleep Timer (Extinction Progressive)</h3>
+                  <p class="muted-sm">Baisse doucement la luminosité jusqu'à 0 % puis éteint automatiquement les LEDs.</p>
+                </div>
+              </div>
+              <div class="row-gap">
+                <button class="btn btn-soft btn-sm" data-sleep-min="15">😴 15 min</button>
+                <button class="btn btn-soft btn-sm" data-sleep-min="30">😴 30 min</button>
+                <button class="btn btn-soft btn-sm" data-sleep-min="60">😴 60 min</button>
+                <button class="btn btn-ghost btn-sm" data-sleep-min="0">✕ Annuler</button>
+              </div>
+            </div>
+          </div>
           </div><!-- /srv-widgets -->
 
           <!-- SUBTAB 3: FUN & ALERTES -->
@@ -688,6 +724,20 @@
                 <button class="btn btn-sm" data-lp="sweep-v,#a855f7" style="background:#9333ea;color:#fff;padding:14px 4px;">⬇ Laser V</button>
                 <button class="btn btn-sm" data-lp="cross,#f97316" style="background:#ea580c;color:#fff;padding:14px 4px;">✚ Croix</button>
                 <button class="btn btn-sm" data-lp="flash,#ffffff" style="background:#475569;color:#fff;padding:14px 4px;">⚡ Strobe</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Board Game Night: Animated LED Dice & Coin Flip -->
+          <div class="card mt-16">
+            <div class="card-header compact">
+              <div>
+                <h3>🎲 Soirée Jeux de Société (Dé 1–6 &amp; Pile ou Face)</h3>
+                <p class="muted-sm" id="boardgame-result">Lancez un gros dé pixelisé animé ou un Pile ou Face directement sur votre matrice LED !</p>
+              </div>
+              <div class="row-gap">
+                <button id="btn-roll-dice" class="btn btn-primary btn-sm">🎲 Lancer le Dé</button>
+                <button id="btn-flip-coin" class="btn btn-soft btn-sm">🪙 Pile ou Face</button>
               </div>
             </div>
           </div>
@@ -978,6 +1028,7 @@
                     <button class="btn btn-soft btn-sm" id="btn-anim-import-media" title="Importer un GIF animé ou une image dans la timeline pour éditer ou flasher">🖼️ Import GIF/Img</button>
                     <button class="btn btn-soft btn-sm" id="btn-anim-export-sheet" title="Exporter toute l'animation en Sprite Sheet PNG">🎞️ Export Sheet</button>
                     <button class="btn btn-soft btn-sm" id="btn-anim-import-sheet" title="Découper un Sprite Sheet PNG en frames">📥 Import Sheet</button>
+                    <button class="btn btn-soft btn-sm" id="btn-anim-export-cpp" title="Exporter en tableau C++ PROGMEM pour Arduino / FastLED / ESPHome">💻 C++ FastLED</button>
                     <button class="btn btn-soft btn-sm" id="btn-anim-apply-bg" title="Appliquer la frame actuelle comme décor de fond sur toutes les autres frames">🎨 Décor → Toutes</button>
                     <button class="btn btn-soft btn-sm" id="btn-anim-morph" title="Générer un fondu fluide de 3 frames vers la frame suivante">✨ Fondu (Morph)</button>
                     <button class="btn btn-soft btn-sm" id="btn-anim-export-json" title="Exporter en JSON pour partager">📤 JSON</button>
@@ -1329,9 +1380,10 @@
               <p class="muted">Scannez ce QR Code avec votre smartphone sur le même Wi-Fi pour ouvrir l'application mobile et diffuser votre caméra ou piloter vos LEDs.</p>
               <div id="qr-container" class="qr-box"></div>
               <div id="lan-urls" class="lan-urls"></div>
-              <div class="row-gap mt-12">
-                <a href="draw" target="_blank" class="btn btn-primary btn-sm">🖌️ Ouvrir Tableau Blanc Collaboratif (/draw)</a>
-                <button id="btn-copy-draw" class="btn btn-soft btn-sm">🔗 Copier lien /draw</button>
+              <div class="row-gap mt-12" style="flex-wrap:wrap;justify-content:center;">
+                <a href="draw" target="_blank" class="btn btn-primary btn-sm">🖌️ Tableau Blanc (/draw)</a>
+                <a href="remote" target="_blank" class="btn btn-server btn-sm">📱 Télécommande Murale (/remote)</a>
+                <button id="btn-copy-draw" class="btn btn-soft btn-sm">🔗 Copier /draw</button>
               </div>
               <p class="muted-sm mt-12">Sur iOS : Safari → Partager → <strong>Sur l'écran d'accueil</strong><br/>Sur Android : Chrome → Menu → <strong>Installer l'application</strong></p>
             </div>
@@ -1580,6 +1632,111 @@
     </div>
   </div>
 
+  <!-- Calibration Studio Modal (Pro RGB/Kelvin + Smartphone Camera Auto-Mapping) -->
+  <div id="calibrate-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card" style="max-width:740px;">
+      <div class="modal-header">
+        <div>
+          <h3 id="cal-dev-title">🎯 Calibration Couleurs &amp; Caméra</h3>
+          <span id="cal-map-badge" class="badge">Mapping standard</span>
+        </div>
+        <button id="cal-close" class="icon-btn">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
+        <!-- 1. Live Color Balance & Gamma -->
+        <div class="card" style="padding:12px;">
+          <div class="row-between mb-8" style="flex-wrap:wrap;gap:6px;">
+            <strong>🎨 Balance des Couleurs en Direct</strong>
+            <div class="row-gap">
+              <button type="button" class="btn btn-soft btn-sm" data-cal-pat="colorbars">🎨 Mire</button>
+              <button type="button" class="btn btn-soft btn-sm" data-cal-pat="white">⬜ Blanc</button>
+              <button type="button" class="btn btn-soft btn-sm" data-cal-pat="gray">🔘 Gris 50%</button>
+              <button type="button" class="btn btn-soft btn-sm" data-cal-pat="rgb">🌈 R/V/B</button>
+              <button type="button" id="btn-cal-reset-color" class="btn btn-ghost btn-sm">↺ Défaut</button>
+            </div>
+          </div>
+          <div class="tuning-list">
+            <div class="slider-row">
+              <div class="row-between"><span style="color:#ef4444;font-weight:600;">Rouge (R)</span><span id="val-cal-r" class="mono-sm">100%</span></div>
+              <input type="range" id="cal-gain-r" min="10" max="150" value="100" class="slider" />
+            </div>
+            <div class="slider-row">
+              <div class="row-between"><span style="color:#22c55e;font-weight:600;">Vert (G)</span><span id="val-cal-g" class="mono-sm">100%</span></div>
+              <input type="range" id="cal-gain-g" min="10" max="150" value="100" class="slider" />
+            </div>
+            <div class="slider-row">
+              <div class="row-between"><span style="color:#3b82f6;font-weight:600;">Bleu (B)</span><span id="val-cal-b" class="mono-sm">100%</span></div>
+              <input type="range" id="cal-gain-b" min="10" max="150" value="100" class="slider" />
+            </div>
+            <div class="slider-row">
+              <div class="row-between"><span>Température (Chaud ↔ Froid)</span><span id="val-cal-temp" class="mono-sm">Neutre</span></div>
+              <input type="range" id="cal-temp" min="-100" max="100" value="0" class="slider" />
+            </div>
+            <div class="slider-row">
+              <div class="row-between"><span>Gamma (1.0 recommandé si Gamma WLED actif)</span><span id="val-cal-gamma" class="mono-sm">1.0</span></div>
+              <input type="range" id="cal-gamma" min="10" max="30" value="10" class="slider" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Smartphone Camera Auto-Calibration -->
+        <div class="card" style="padding:12px;">
+          <div class="row-between mb-8" style="flex-wrap:wrap;gap:6px;">
+            <strong>📷 Auto-Calibration par Caméra Smartphone</strong>
+            <div class="row-gap">
+              <button type="button" id="btn-cal-cam-start" class="btn btn-primary btn-sm">📷 Activer Caméra</button>
+              <button type="button" id="btn-cal-ar-snap" class="btn btn-soft btn-sm" title="Figer la photo caméra en fond AR derrière les LEDs">📸 Photo AR</button>
+              <input type="file" id="cal-ar-file" accept="image/*" class="hidden" />
+              <button type="button" id="btn-cal-ar-upload" class="btn btn-soft btn-sm" title="Charger une photo du sapin/mur en fond AR">🖼️ Fond</button>
+              <button type="button" id="btn-cal-export-ledmap" class="btn btn-soft btn-sm" title="Exporter le CustomMap vers /ledmap.json dans WLED">📤 /ledmap.json</button>
+              <button type="button" id="btn-cal-clear-map" class="btn btn-ghost btn-sm" title="Effacer le mapping caméra personnalisé">🗑 Reset Map</button>
+            </div>
+          </div>
+          <div style="position:relative;width:100%;max-height:200px;background:#000;border-radius:10px;overflow:hidden;margin-bottom:10px;">
+            <video id="cal-video" playsinline muted style="width:100%;max-height:200px;object-fit:contain;display:block;"></video>
+            <canvas id="cal-overlay" width="320" height="200" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;"></canvas>
+          </div>
+          <div id="cal-cam-status" class="muted-sm mb-8" style="padding:6px 10px;border-radius:8px;background:var(--bg-soft);">
+            Visez votre matrice LED dans une pièce tamisée (HTTPS :8443 requis sur smartphone).
+          </div>
+          <div class="row-gap" style="flex-wrap:wrap;">
+            <button type="button" id="btn-cal-auto-rgb" class="btn btn-soft btn-sm">🎨 1. Auto-Ordre RGB/GRB (3 flashes)</button>
+            <button type="button" id="btn-cal-auto-orient" class="btn btn-soft btn-sm">🧭 2. Auto-Orientation &amp; Serpentin (4 flashes)</button>
+            <button type="button" id="btn-cal-auto-gray" class="btn btn-server btn-sm">✨ 3. Auto-Mapping Complet Code Binaire (3s)</button>
+          </div>
+          <div class="mt-12" style="padding-top:10px;border-top:1px solid var(--border);">
+            <div class="label-sm mb-8">✨ Formes CustomMap 1-clic (Sans caméra • glissez un point sur le canvas pour ajuster)</div>
+            <div class="row-gap" style="flex-wrap:wrap;">
+              <button type="button" class="btn btn-soft btn-sm" data-cal-shape="tree">🎄 Sapin</button>
+              <button type="button" class="btn btn-soft btn-sm" data-cal-shape="circle">⭕ Cercle</button>
+              <button type="button" class="btn btn-soft btn-sm" data-cal-shape="spiral">🌀 Spirale</button>
+              <button type="button" class="btn btn-soft btn-sm" data-cal-shape="tv">📺 Contour TV</button>
+              <button type="button" class="btn btn-soft btn-sm" data-cal-shape="heart">❤️ Cœur</button>
+              <button type="button" class="btn btn-soft btn-sm" data-cal-shape="diamond">💎 Losange 45°</button>
+            </div>
+            <div class="grid-2 mt-12" style="gap:10px;">
+              <div class="slider-row">
+                <div class="row-between"><span>🧭 Angle CustomMap</span><span id="val-cal-angle" class="mono-sm">0°</span></div>
+                <input type="range" id="cal-map-angle" min="0" max="360" value="0" class="slider" />
+              </div>
+              <div class="slider-row">
+                <div class="row-between"><span>🔍 Zoom CustomMap</span><span id="val-cal-zoom" class="mono-sm">100%</span></div>
+                <input type="range" id="cal-map-zoom" min="50" max="200" value="100" class="slider" />
+              </div>
+            </div>
+            <div class="row-gap mt-12" style="flex-wrap:wrap;">
+              <input type="file" id="cal-import-xmodel" accept=".xmodel,.xml,.json" class="hidden" />
+              <button type="button" id="btn-cal-export-xmodel" class="btn btn-primary btn-sm" title="Exporter votre scan caméra ou forme au format .xmodel ouvrable dans xLights !">📤 Export xLights (.xmodel)</button>
+              <button type="button" id="btn-cal-import-xmodel" class="btn btn-soft btn-sm" title="Importer un modèle xLights (.xmodel) ou un CustomMap JSON">📥 Import .xmodel / JSON</button>
+              <button type="button" id="btn-cal-export-mapjson" class="btn btn-soft btn-sm">💾 Export JSON</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container"></div>
 
@@ -1587,6 +1744,6 @@
   <video id="hidden-video" playsinline muted class="hidden"></video>
   <img id="hidden-image" class="hidden" alt="" />
 
-  <script type="module" src="js/app.js?v=41"></script>
+  <script type="module" src="js/app.js?v=45"></script>
 </body>
 </html>

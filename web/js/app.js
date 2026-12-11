@@ -8,6 +8,7 @@ import { MiniGIFEncoder } from './gif-encoder.js';
 import { renderQRCodeSVG } from './qrcode.js';
 import { I18n } from './i18n.js';
 import { AppearanceManager } from './appearance.js';
+import { CalibrationStudio } from './calibration.js';
 
 class WLEDStudioApp {
   constructor() {
@@ -37,6 +38,7 @@ class WLEDStudioApp {
     this.sources.arcadeProvider = this.arcade;
     this.playlist = new PlaylistManager(this);
     this.appearance = new AppearanceManager(this);
+    this.calibration = new CalibrationStudio(this);
 
     this._initNavigation();
     this._initControls();
@@ -654,6 +656,23 @@ class WLEDStudioApp {
       });
     });
 
+    // Spatial 360° Polar Effects + Optional Tree-Top Golden Star Multi-Zone
+    document.querySelectorAll('[data-spatial-fx]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        this.stopStream();
+        const mode = btn.dataset.spatialFx;
+        const treeStar = Boolean(document.getElementById('spatial-tree-star')?.checked);
+        await fetch('api/spatial/effect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode, treeStar, target: this.targetDevice || 'all' }),
+        });
+        this.serverRunning = true;
+        this._updateStreamButton();
+        this.toast(`🌀 Effet Spatial "${mode}" lancé${treeStar ? ' (+ ⭐ Étoile sommet)' : ''} !`, 'ok');
+      });
+    });
+
     // Live Sport Scoreboard
     this._scoreA = 0;
     this._scoreB = 0;
@@ -1079,6 +1098,81 @@ class WLEDStudioApp {
     // Kiosk / Child PIN Lock
     document.getElementById('btn-kiosk-toggle')?.addEventListener('click', () => this._toggleKioskLock());
 
+    // Hands-Free Voice Assistant Commands (Topbar Mic)
+    document.getElementById('btn-voice-cmd')?.addEventListener('click', () => {
+      this._startDictation((txt) => this._runVoiceCommand(txt));
+    });
+
+    // Breathing Coherence, Sleep Timer & Board Game Night (Dice / Coin)
+    document.getElementById('btn-start-breathing')?.addEventListener('click', async () => {
+      this.stopStream();
+      await fetch('api/breathing/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ inhale: 5, exhale: 5, target: this.targetDevice || 'all' }),
+      });
+      this.serverRunning = true;
+      this._updateStreamButton();
+      this.toast('🧘 Cohérence Cardiaque lancée (5s inspirer / 5s expirer)', 'ok');
+    });
+
+    document.querySelectorAll('[data-sleep-min]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const minutes = Number(btn.dataset.sleepMin) || 0;
+        await fetch('api/sleep-timer', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ minutes }),
+        });
+        this.toast(minutes > 0 ? `😴 Sleep Timer activé (${minutes} min d'extinction douce)` : 'Sleep Timer annulé', 'ok');
+      });
+    });
+
+    document.getElementById('btn-roll-dice')?.addEventListener('click', async () => {
+      this.stopStream();
+      const t = encodeURIComponent(this.targetDevice || 'all');
+      const resp = await fetch(`api/dice/roll?target=${t}`, { method: 'POST' });
+      if (resp.ok) {
+        const res = await resp.json();
+        this.serverRunning = true;
+        this._updateStreamButton();
+        const el = document.getElementById('boardgame-result');
+        if (el) el.textContent = `🎲 Résultat du dé : ${res.result} !`;
+        this.toast(`🎲 Le dé tombe sur ${res.result} !`, 'ok');
+      }
+    });
+
+    document.getElementById('btn-flip-coin')?.addEventListener('click', async () => {
+      this.stopStream();
+      const t = encodeURIComponent(this.targetDevice || 'all');
+      const resp = await fetch(`api/coin/flip?target=${t}`, { method: 'POST' });
+      if (resp.ok) {
+        const res = await resp.json();
+        this.serverRunning = true;
+        this._updateStreamButton();
+        const el = document.getElementById('boardgame-result');
+        if (el) el.textContent = `🪙 Résultat : ${res.result} !`;
+        this.toast(`🪙 C’est ${res.result} !`, 'ok');
+      }
+    });
+
+    // Interactive Spatial Touch Ripple when clicking directly on #led-preview
+    document.getElementById('led-preview')?.addEventListener('pointerdown', (e) => {
+      if (this.streaming) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+      const palette = ['#22d3ee', '#ec4899', '#a855f7', '#22c55e', '#facc15', '#f97316'];
+      const color = palette[Math.floor(Math.random() * palette.length)];
+      fetch('api/spatial/ripple', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nx, ny, color, target: this.targetDevice || 'all' }),
+      });
+      this.serverRunning = true;
+      this._updateStreamButton();
+    });
+
     // Category Sub-Tabs inside Server Mode (5 tabs) & Animation Studio (3 tabs)
     document.querySelectorAll('.subtabs-bar').forEach((bar) => {
       const group = bar.dataset.subtabs;
@@ -1317,9 +1411,12 @@ class WLEDStudioApp {
     sel.value = valid ? saved : 'all';
     this.targetDevice = sel.value;
 
-    // Apply restored target matrix dimensions immediately
-    const activeDev = devs.find((d) => d.id === this.targetDevice);
-    if (activeDev) {
+    // Apply restored target matrix dimensions & Real-Shape CustomMap preview immediately
+    const activeDev = devs.find((d) => d.id === this.targetDevice) || (devs.length === 1 ? devs[0] : null);
+    this.pipeline.customMap = (activeDev && Array.isArray(activeDev.customMap) && activeDev.customMap.length >= 4)
+      ? activeDev.customMap
+      : null;
+    if (activeDev && this.targetDevice === activeDev.id) {
       this.pipeline.setSize(activeDev.width, activeDev.height);
       this.animator.setMatrixSize(activeDev.width, activeDev.height);
       this.arcade.setMatrixSize(activeDev.width, activeDev.height);
@@ -1686,6 +1783,55 @@ action:
         }
       });
     });
+  }
+
+  async _runVoiceCommand(raw) {
+    const q = raw.toLowerCase();
+    const t = this.targetDevice || 'all';
+    if (/(étein|etein|blackout|off|stop|arrêt|arret)/.test(q)) {
+      this.blackout();
+      return this.toast(`🗣️ "${raw}" → Extinction`, 'ok');
+    }
+    const briMatch = q.match(/(?:luminosit|bright|lumière|lumiere)[^0-9]*(\d{1,3})/);
+    if (briMatch) {
+      const pct = Math.max(5, Math.min(100, Number(briMatch[1])));
+      const sl = document.getElementById('master-brightness');
+      if (sl) { sl.value = pct; sl.dispatchEvent(new Event('input')); sl.dispatchEvent(new Event('change')); }
+      return this.toast(`🗣️ Luminosité réglée à ${pct}%`, 'ok');
+    }
+    if (/(artifice|firework)/.test(q)) {
+      await fetch('api/zen/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'fireworks', target: t }) });
+    } else if (/(aquarium|poisson|fish)/.test(q)) {
+      await fetch('api/zen/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'aquarium', target: t }) });
+    } else if (/(aurore|aurora)/.test(q)) {
+      await fetch('api/zen/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'aurora', target: t }) });
+    } else if (/(horloge|heure|clock|time)/.test(q)) {
+      await fetch('api/clock/style', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ style: 'digital', color: '#22d3ee', target: t }) });
+    } else if (/(météo|meteo|weather)/.test(q)) {
+      await fetch(`api/weather-window/start?target=${encodeURIComponent(t)}`, { method: 'POST' });
+    } else if (/(tamagotchi|chat|dragon|pet)/.test(q)) {
+      await fetch('api/pet/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ species: q.includes('dragon') ? 'dragon' : 'cat', target: t }) });
+    } else if (/(respir|cohérence|coherence|breath)/.test(q)) {
+      await fetch('api/breathing/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ inhale: 5, exhale: 5, target: t }) });
+    } else if (/(dé|dice)/.test(q)) {
+      document.getElementById('btn-roll-dice')?.click();
+      return;
+    } else if (/(feu|fire)/.test(q)) {
+      this.startServerEffect('fire');
+      return;
+    } else if (/(plasma|matrix|océan|ocean|arc|rainbow)/.test(q)) {
+      const fx = q.includes('matrix') ? 'matrix' : q.includes('oc') ? 'ocean' : q.includes('arc') || q.includes('rain') ? 'rainbow' : 'plasma';
+      this.startServerEffect(fx);
+      return;
+    } else {
+      // Fallback: flash the spoken phrase on the LED matrix!
+      await fetch('api/notify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: raw.toUpperCase(), color: '#22d3ee', duration: 8, target: t }) });
+      return this.toast(`🗣️ Affiché en flash : "${raw}"`, 'ok');
+    }
+    this.stopStream();
+    this.serverRunning = true;
+    this._updateStreamButton();
+    this.toast(`🗣️ Commande exécutée : "${raw}"`, 'ok');
   }
 
   _startDictation(onResult) {

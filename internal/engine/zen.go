@@ -390,3 +390,169 @@ func (e *Engine) TriggerLaunchpad(pad, colorHex string) {
 		}
 	}()
 }
+
+/* ============================================================
+   6. SPATIAL TOUCH RIPPLE (Expands from exact clicked (nx, ny))
+   ============================================================ */
+
+func (e *Engine) TriggerSpatialRipple(nx, ny float64, colorHex string) {
+	if colorHex == "" {
+		colorHex = "#22d3ee"
+	}
+	if nx < 0 {
+		nx = 0
+	}
+	if nx > 1 {
+		nx = 1
+	}
+	if ny < 0 {
+		ny = 0
+	}
+	if ny > 1 {
+		ny = 1
+	}
+	e.Stop()
+	e.mu.Lock()
+	e.running = true
+	e.effect = "spatial:ripple"
+	e.params = map[string]any{"nx": nx, "ny": ny, "color": colorHex}
+	stopCh := make(chan struct{})
+	e.stopCh = stopCh
+	e.mu.Unlock()
+
+	go func() {
+		r, g, b := parseHexColor(colorHex)
+		const steps = 22
+		for s := 0; s < steps; s++ {
+			select {
+			case <-stopCh:
+				return
+			default:
+			}
+			p := float64(s) / float64(steps-1)
+			fade := 1.0 - p*0.85
+			cfg := e.store.Get()
+			w, h := e.targetDimensions(cfg)
+			if w > 0 && h > 0 {
+				buf := make([]byte, w*h*3)
+				cx := nx * float64(w-1)
+				cy := ny * float64(h-1)
+				maxR := math.Hypot(float64(w), float64(h))
+				ring := p * maxR
+				for y := 0; y < h; y++ {
+					for x := 0; x < w; x++ {
+						d := math.Abs(math.Hypot(float64(x)-cx, float64(y)-cy) - ring)
+						if d < 1.8 {
+							wgt := (1.0 - d/1.8) * fade
+							setPixSafe(buf, w, h, x, y, byte(float64(r)*wgt), byte(float64(g)*wgt), byte(float64(b)*wgt))
+						}
+					}
+				}
+				e.send(buf, w, h, "spatial-ripple", cfg)
+			}
+			select {
+			case <-stopCh:
+				return
+			case <-time.After(30 * time.Millisecond):
+			}
+		}
+	}()
+}
+
+/* ============================================================
+   7. 4 SPATIAL 360° / POLAR EFFECTS + TREE-TOP STAR ZONE
+   ============================================================ */
+
+func (e *Engine) StartSpatialEffect(mode string, treeStar bool) {
+	if mode == "" {
+		mode = "vortex"
+	}
+	e.Stop()
+	e.mu.Lock()
+	e.running = true
+	e.effect = "spatial:" + mode
+	e.params = map[string]any{"mode": mode, "treeStar": treeStar}
+	stopCh := make(chan struct{})
+	e.stopCh = stopCh
+	e.mu.Unlock()
+
+	LogEvent("effect", "🌀 Effet Spatial 360° : "+mode)
+
+	go func() {
+		start := time.Now()
+		tick := 0
+		for {
+			select {
+			case <-stopCh:
+				return
+			default:
+			}
+			cfg := e.store.Get()
+			w, h := e.targetDimensions(cfg)
+			t := time.Since(start).Seconds()
+			if w > 0 && h > 0 {
+				buf := make([]byte, w*h*3)
+				cx, cy := float64(w-1)/2.0, float64(h-1)/2.0
+				maxR := math.Hypot(cx, cy) + 0.001
+				starLimit := h / 6
+				if starLimit < 2 {
+					starLimit = 2
+				}
+
+				for y := 0; y < h; y++ {
+					for x := 0; x < w; x++ {
+						// Optional Multi-Zone Tree-Top Golden Star (top 16% of canvas!)
+						if treeStar && y < starLimit {
+							twinkle := 0.72 + 0.28*math.Sin(t*7.5+float64(x+y)*1.7)
+							setPixSafe(buf, w, h, x, y, byte(255*twinkle), byte(215*twinkle), byte(55*twinkle))
+							continue
+						}
+
+						dx, dy := float64(x)-cx, float64(y)-cy
+						dist := math.Hypot(dx, dy) / maxR
+						ang := math.Atan2(dy, dx) // -pi..pi
+
+						switch mode {
+						case "radar":
+							beam := math.Mod(t*2.4, math.Pi*2.0) - math.Pi
+							diff := math.Mod(beam-ang+math.Pi*4.0, math.Pi*2.0)
+							if diff < 1.35 {
+								fade := math.Pow(1.0-diff/1.35, 2.2)
+								setPixSafe(buf, w, h, x, y, byte(30*fade), byte(255*fade), byte(190*fade))
+							} else {
+								setPixSafe(buf, w, h, x, y, 2, 10, 12)
+							}
+						case "snowfall":
+							// Deep winter night sky + true vertical gravity snowflakes!
+							setPixSafe(buf, w, h, x, y, 6, 14, 34)
+							seed := (x*17 + 13) % 29
+							fallY := (tick/2 + seed*3) % maxInt(1, h)
+							if y == fallY && (x+seed)%3 == 0 {
+								setPixSafe(buf, w, h, x, y, 240, 248, 255)
+							} else if y == (fallY+h/2)%maxInt(1, h) && (x+seed)%4 == 1 {
+								setPixSafe(buf, w, h, x, y, 165, 215, 250)
+							}
+						case "supernova":
+							hue := math.Mod(dist*1.4-t*0.75+10.0, 1.0)
+							pulse := 0.55 + 0.45*math.Sin(dist*10.0-t*5.0)
+							r, g, b := hsvToRGB(hue, 0.95, pulse)
+							setPixSafe(buf, w, h, x, y, r, g, b)
+						default: // "vortex" 360° polar spiral
+							hue := math.Mod((ang/(math.Pi*2.0))+dist*1.3-t*0.55+10.0, 1.0)
+							val := 0.5 + 0.5*math.Sin(ang*3.0+dist*9.0-t*4.0)
+							r, g, b := hsvToRGB(hue, 0.95, 0.25+0.75*val)
+							setPixSafe(buf, w, h, x, y, r, g, b)
+						}
+					}
+				}
+				e.send(buf, w, h, "spatial:"+mode, cfg)
+			}
+			tick++
+			select {
+			case <-stopCh:
+				return
+			case <-time.After(40 * time.Millisecond):
+			}
+		}
+	}()
+}

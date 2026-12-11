@@ -322,6 +322,33 @@ export class LEDPipeline {
     pCtx.fillStyle = '#05070b';
     pCtx.fillRect(0, 0, pw, ph);
 
+    // Real-Shape LED Preview when a CustomMap (Tree, Ring, Spiral, Camera Scan...) is active!
+    if (Array.isArray(this.customMap) && this.customMap.length >= 4) {
+      const n = Math.floor(this.customMap.length / 2);
+      const pad = 16;
+      const rad = Math.max(2.5, Math.min(7, Math.sqrt((pw * ph) / Math.max(16, n)) * 0.24));
+      const twoPi = Math.PI * 2;
+      for (let i = 0; i < n; i++) {
+        const nx = this.customMap[i * 2] / 1000;
+        const ny = this.customMap[i * 2 + 1] / 1000;
+        const sx = Math.min(w - 1, Math.max(0, Math.floor(nx * w)));
+        const sy = Math.min(h - 1, Math.max(0, Math.floor(ny * h)));
+        const off = (sy * w + sx) * 4;
+        const R = rgba[off], G = rgba[off + 1], B = rgba[off + 2];
+        const cx = pad + nx * (pw - pad * 2);
+        const cy = pad + ny * (ph - pad * 2);
+        if (R + G + B >= 12) {
+          pCtx.fillStyle = `rgba(${R},${G},${B},0.28)`;
+          pCtx.beginPath(); pCtx.arc(cx, cy, rad * 1.7, 0, twoPi); pCtx.fill();
+          pCtx.fillStyle = `rgb(${R},${G},${B})`;
+        } else {
+          pCtx.fillStyle = '#182032';
+        }
+        pCtx.beginPath(); pCtx.arc(cx, cy, rad, 0, twoPi); pCtx.fill();
+      }
+      return;
+    }
+
     const cellW = pw / w;
     const cellH = ph / h;
     const drawDots = this.ledMode && cellW >= 4.5 && cellH >= 4.5;

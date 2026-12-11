@@ -591,6 +591,57 @@ const PHRASES = {
   'Équipe B': ['Team B', 'Team B', 'Equipo B'],
   '🎹 Mini Launchpad Visuel (Pads DJ)': ['🎹 Visual DJ Launchpad', '🎹 Visuelles DJ-Launchpad', '🎹 Launchpad DJ Visual'],
   'Tapez sur les pads pour envoyer des ondes, lasers et flashs en direct sur vos LEDs !': ['Tap the pads to fire ripples, lasers and flashes live onto your LEDs!', 'Tippe auf die Pads für Wellen, Laser und Blitze live auf den LEDs!', 'Pulsa los pads para lanzar ondas, láseres y destellos en tus LEDs!'],
+
+  // Pro Color Calibration & Camera Auto-Mapping
+  '🎯 Calibrer': ['🎯 Calibrate', '🎯 Kalibrieren', '🎯 Calibrar'],
+  '🎨 Balance des Couleurs en Direct': ['🎨 Live Color Balance', '🎨 Live-Farbbalance', '🎨 Balance de Color en Vivo'],
+  '🎨 Mire': ['🎨 Bars', '🎨 Muster', '🎨 Barras'],
+  '⬜ Blanc': ['⬜ White', '⬜ Weiß', '⬜ Blanco'],
+  '🔘 Gris 50%': ['🔘 Gray 50%', '🔘 Grau 50%', '🔘 Gris 50%'],
+  '↺ Défaut': ['↺ Reset', '↺ Standard', '↺ Reiniciar'],
+  'Rouge (R)': ['Red (R)', 'Rot (R)', 'Rojo (R)'],
+  'Vert (G)': ['Green (G)', 'Grün (G)', 'Verde (G)'],
+  'Bleu (B)': ['Blue (B)', 'Blau (B)', 'Azul (B)'],
+  'Température (Chaud ↔ Froid)': ['Color Temp (Warm ↔ Cool)', 'Farbtemperatur (Warm ↔ Kalt)', 'Temperatura (Cálido ↔ Frío)'],
+  'Gamma (1.0 recommandé si Gamma WLED actif)': ['Gamma (1.0 recommended if WLED Gamma is on)', 'Gamma (1.0 empfohlen wenn WLED-Gamma aktiv)', 'Gamma (1.0 recomendado si Gamma WLED activo)'],
+  '📷 Auto-Calibration par Caméra Smartphone': ['📷 Smartphone Camera Auto-Calibration', '📷 Smartphone-Kamera Auto-Kalibrierung', '📷 Auto-Calibración por Cámara Móvil'],
+  '📷 Activer Caméra': ['📷 Enable Camera', '📷 Kamera starten', '📷 Activar Cámara'],
+  '🎨 1. Auto-Ordre RGB/GRB (3 flashes)': ['🎨 1. Auto RGB/GRB Order (3 flashes)', '🎨 1. Auto RGB/GRB (3 Blitze)', '🎨 1. Auto Orden RGB/GRB (3 flashes)'],
+  '🧭 2. Auto-Orientation & Serpentin (4 flashes)': ['🧭 2. Auto Orientation & Serpentine (4 flashes)', '🧭 2. Auto Ausrichtung & Serpentine (4 Blitze)', '🧭 2. Auto Orientación y Serpentín (4 flashes)'],
+  '✨ 3. Auto-Mapping Complet Code Binaire (3s)': ['✨ 3. Full Binary Gray-Code Mapping (3s)', '✨ 3. Voll-Mapping Gray-Code (3s)', '✨ 3. Mapeo Completo Código Binario (3s)'],
+  '✨ Formes CustomMap 1-clic (Sans caméra • glissez un point sur le canvas pour ajuster)': [
+    '✨ 1-Click CustomMap Shapes (No camera • drag any dot on canvas to fine-tune)',
+    '✨ 1-Klick CustomMap-Formen (Ohne Kamera • Punkt zum Anpassen ziehen)',
+    '✨ Formas CustomMap 1-clic (Sin cámara • arrastra un punto para ajustar)',
+  ],
+  '🎄 Sapin': ['🎄 Tree', '🎄 Baum', '🎄 Árbol'],
+  '⭕ Cercle': ['⭕ Circle', '⭕ Kreis', '⭕ Círculo'],
+  '🌀 Spirale': ['🌀 Spiral', '🌀 Spirale', '🌀 Espiral'],
+  '📺 Contour TV': ['📺 TV Outline', '📺 TV-Rahmen', '📺 Borde TV'],
+  '💎 Losange 45°': ['💎 45° Diamond', '💎 45° Raute', '💎 Rombo 45°'],
+
+  // Breathing, Sleep Timer, Board Game Night, Wall Remote, C++ Export
+  '🧘 Cohérence Cardiaque (Respiration Guidée)': ['🧘 Guided Breathing (Cardiac Coherence)', '🧘 Geführte Atmung (Entspannung)', '🧘 Respiración Guiada (Coherencia)'],
+  'Un halo apaisant qui gonfle (inspirer 5 s) et se rétracte (expirer 5 s) pour se détendre.': ['A soothing halo expanding (5s inhale) and contracting (5s exhale) to relax.', 'Ein beruhigender Lichtkreis zum Ein- und Ausatmen (5s / 5s).', 'Un halo relajante que se expande (5s) y contrae (5s) para relajarse.'],
+  '🧘 Lancer': ['🧘 Start', '🧘 Starten', '🧘 Iniciar'],
+  '😴 Sleep Timer (Extinction Progressive)': ['😴 Sleep Timer (Gentle Fade-Out)', '😴 Sleep-Timer (Sanftes Ausblenden)', '😴 Temporizador Sueño (Apagado Suave)'],
+  "Baisse doucement la luminosité jusqu'à 0 % puis éteint automatiquement les LEDs.": ['Gently dims brightness to 0% then automatically turns LEDs off.', 'Dimmt die Helligkeit sanft auf 0 % und schaltet die LEDs aus.', 'Reduce suavemente el brillo al 0 % y apaga los LEDs automáticamente.'],
+  '🎲 Soirée Jeux de Société (Dé 1–6 & Pile ou Face)': ['🎲 Board Game Night (Dice 1–6 & Coin Flip)', '🎲 Spieleabend (Würfel 1–6 & Münzwurf)', '🎲 Noche de Juegos (Dado 1–6 y Moneda)'],
+  '🎲 Lancer le Dé': ['🎲 Roll Dice', '🎲 Würfeln', '🎲 Tirar Dado'],
+  '🪙 Pile ou Face': ['🪙 Flip Coin', '🪙 Münzwurf', '🪙 Cara o Cruz'],
+  '📱 Télécommande Murale (/remote)': ['📱 Wall Remote (/remote)', '📱 Wand-Fernbedienung (/remote)', '📱 Control de Pared (/remote)'],
+
+  // Spatial 360° Effects, Tree Star, AR Photo, Angle/Zoom, xLights .xmodel
+  'Vortex 360°': ['360° Vortex', '360° Strudel', 'Vórtice 360°'],
+  'Radar 360°': ['360° Radar', '360° Radar', 'Radar 360°'],
+  'Neige Spatiale': ['Spatial Snow', 'Raum-Schnee', 'Nieve Espacial'],
+  '⭐ Étoile dorée au sommet (Multi-Zones Sapin)': ['⭐ Golden Tree-Top Star (Multi-Zone Tree)', '⭐ Goldener Baumspitzen-Stern (Multi-Zone)', '⭐ Estrella dorada en la punta (Árbol Multi-Zona)'],
+  '📸 Photo AR': ['📸 AR Photo', '📸 AR-Foto', '📸 Foto AR'],
+  '🖼️ Fond': ['🖼️ BG', '🖼️ Bild', '🖼️ Fondo'],
+  '🧭 Angle CustomMap': ['🧭 CustomMap Angle', '🧭 CustomMap Winkel', '🧭 Ángulo CustomMap'],
+  '🔍 Zoom CustomMap': ['🔍 CustomMap Zoom', '🔍 CustomMap Zoom', '🔍 Zoom CustomMap'],
+  '📤 Export xLights (.xmodel)': ['📤 Export xLights (.xmodel)', '📤 xLights Export (.xmodel)', '📤 Exportar xLights (.xmodel)'],
+  '📥 Import .xmodel / JSON': ['📥 Import .xmodel / JSON', '📥 .xmodel / JSON Import', '📥 Importar .xmodel / JSON'],
 };
 
 const LANG_INDEX = { en: 0, de: 1, es: 2 };

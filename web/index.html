@@ -11,9 +11,9 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>WLED Studio</title>
-  <link rel="stylesheet" href="css/tokens.css?v=63" />
-  <link rel="stylesheet" href="css/style.css?v=63" />
-  <link rel="stylesheet" href="css/themes.css?v=63" />
+  <link rel="stylesheet" href="css/tokens.css?v=68" />
+  <link rel="stylesheet" href="css/style.css?v=68" />
+  <link rel="stylesheet" href="css/themes.css?v=68" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -740,7 +740,7 @@
                 <button class="btn btn-soft btn-sm" data-pet-act="clean">🧹 Nettoyer</button>
                 <button class="btn btn-soft btn-sm" data-pet-act="heal">💊 Médicament</button>
                 <button class="btn btn-soft btn-sm" data-pet-act="light" id="btn-pet-light">💡 Lumière</button>
-                <button class="btn btn-soft btn-sm" data-pet-act="revive">🥚 Nouvel Œuf</button>
+                <button class="btn btn-soft btn-sm" data-pet-act="revive" disabled title="Disponible uniquement si votre Tamagotchi décède">🥚 Nouvel Œuf</button>
               </div>
               <div class="mt-12" style="padding-top:10px;border-top:1px solid var(--border);">
                 <div class="row-between mb-8">
@@ -1941,6 +1941,6 @@
   <video id="hidden-video" playsinline muted class="hidden"></video>
   <img id="hidden-image" class="hidden" alt="" />
 
-  <script type="module" src="js/app.js?v=46"></script>
+  <script type="module" src="js/app.js?v=68"></script>
 </body>
 </html>

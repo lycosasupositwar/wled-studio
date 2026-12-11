@@ -18,6 +18,26 @@ func (s *Server) handleGuestAction(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusMethodNotAllowed, "POST only")
 		return
 	}
+	var body struct {
+		Type   string `json:"type"` // "message" | "ambiance"
+		Text   string `json:"text"`
+		Color  string `json:"color"`
+		Preset string `json:"preset"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if body.Type != "message" && body.Type != "ambiance" {
+		writeError(w, http.StatusBadRequest, "invalid type")
+		return
+	}
+	txt := strings.TrimSpace(body.Text)
+	if body.Type == "message" && txt == "" {
+		writeError(w, http.StatusBadRequest, "empty message")
+		return
+	}
+
 	guestMu.Lock()
 	if rem := 10*time.Second - time.Since(guestLastSent); rem > 0 {
 		guestMu.Unlock()
@@ -30,25 +50,9 @@ func (s *Server) handleGuestAction(w http.ResponseWriter, r *http.Request) {
 	guestLastSent = time.Now()
 	guestMu.Unlock()
 
-	var body struct {
-		Type    string `json:"type"` // "message" | "ambiance"
-		Text    string `json:"text"`
-		Color   string `json:"color"`
-		Preset  string `json:"preset"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-
 	eng := s.manager.TargetForStart("all")
 	switch body.Type {
 	case "message":
-		txt := strings.TrimSpace(body.Text)
-		if txt == "" {
-			writeError(w, http.StatusBadRequest, "empty message")
-			return
-		}
 		if len([]rune(txt)) > 36 {
 			txt = string([]rune(txt)[:36])
 		}
@@ -68,9 +72,6 @@ func (s *Server) handleGuestAction(w http.ResponseWriter, r *http.Request) {
 		default:
 			eng.StartAurora()
 		}
-	default:
-		writeError(w, http.StatusBadRequest, "invalid type")
-		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }

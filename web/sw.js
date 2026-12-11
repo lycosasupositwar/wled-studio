@@ -1,11 +1,13 @@
-const CACHE_NAME = 'wled-studio-v63';
+const CACHE_NAME = 'wled-studio-v68';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/manifest.json',
+  '/css/tokens.css',
   '/css/style.css',
   '/css/themes.css',
   '/js/app.js',
+  '/js/ui.js',
   '/js/i18n.js',
   '/js/appearance.js',
   '/js/pipeline.js',
@@ -42,8 +44,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  // Never cache API or WebSocket requests
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/ws/')) {
+  // Never cache API or WebSocket requests (works on root, Ingress, and reverse-proxy subpaths)
+  if (url.pathname.includes('/api/') || url.pathname.includes('/ws/')) {
     return;
   }
   event.respondWith(

@@ -148,12 +148,25 @@ export class ArcadeManager {
     this.handleInput(act);
   }
 
+  stopGame() {
+    this.running = false;
+    if (this._padES) {
+      try { this._padES.close(); } catch {}
+      this._padES = null;
+    }
+  }
+
   setMatrixSize(w, h) {
-    this.w = Math.max(8, Math.min(64, Math.round(w) || 16));
-    this.h = Math.max(8, Math.min(64, Math.round(h) || 16));
+    const nw = Math.max(8, Math.min(64, Math.round(w) || 16));
+    const nh = Math.max(8, Math.min(64, Math.round(h) || 16));
+    const changed = nw !== this.w || nh !== this.h;
+    this.w = nw;
+    this.h = nh;
     this.liveCanvas.width = this.w;
     this.liveCanvas.height = this.h;
-    if (this.running) this.startGame(this.game);
+    if (changed && this.running && this.app.sources?.activeType === 'game') {
+      this.startGame(this.game);
+    }
   }
 
   _bindEvents() {

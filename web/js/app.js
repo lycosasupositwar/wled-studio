@@ -74,7 +74,7 @@ class WLEDStudioApp {
   }
 
   async _pollServerPreview() {
-    if (!this.serverRunning || this.streaming || this._previewBusy) return;
+    if (document.hidden || !this.serverRunning || this.streaming || this._previewBusy) return;
     const overviewView = document.getElementById('view-overview');
     if (!overviewView || !overviewView.classList.contains('active')) return;
     this._previewBusy = true;
@@ -205,6 +205,9 @@ class WLEDStudioApp {
 
   stopStream() {
     this.streaming = false;
+    if (this.arcade) {
+      this.arcade.stopGame();
+    }
     if (this.ws) {
       this.ws.close();
       this.ws = null;
@@ -403,7 +406,11 @@ class WLEDStudioApp {
     });
     document.getElementById('btn-blackout').addEventListener('click', async () => {
       this.stopStream();
-      await fetch(`api/blackout?target=${encodeURIComponent(this.targetDevice || 'all')}`, { method: 'POST' });
+      const target = this.targetDevice || 'all';
+      await fetch(`api/blackout?target=${encodeURIComponent(target)}`, { method: 'POST' });
+      if (target === 'all') this.serverRunning = false;
+      this._updateStreamButton();
+      this.pipeline.renderBlack();
       this.toast('Blackout envoyé', 'ok');
     });
 
@@ -685,13 +692,8 @@ class WLEDStudioApp {
         const act = b.dataset.petAct;
         const species = document.getElementById('pet-species')?.value || 'cat';
         if (act === 'revive' && this._activePet?.alive) {
-          const ok = await confirmDialog({
-            title: 'Faire éclore un nouvel œuf ?',
-            message: `Un seul Tamagotchi peut être actif à la fois. Remplacer ${this._activePet.variant || this._activePet.species} (Âge ${this._activePet.age || 0}) par un nouvel œuf ?`,
-            confirmText: 'Éclore un nouvel œuf',
-            danger: true,
-          });
-          if (!ok) return;
+          this.toast('🐾 Impossible : votre Tamagotchi est encore vivant !', 'err');
+          return;
         }
         const resp = await fetch('api/pet/interact', {
           method: 'POST',
@@ -1424,6 +1426,7 @@ class WLEDStudioApp {
   }
 
   async _pollStats() {
+    if (document.hidden) return;
     try {
       const resp = await fetch('api/stats');
       if (!resp.ok) throw new Error('offline');
@@ -1907,10 +1910,6 @@ action:
   _updatePetStatus(st) {
     const el = document.getElementById('pet-status-line');
     if (el && st) {
-      if (st.alive === false) {
-        el.innerHTML = `<span style="color:#f59e0b;">👼 Parti au paradis des pixels...</span> Cliquez sur <strong>🥚 Nouvel Œuf</strong> pour recommencer !`;
-        return;
-      }
       const rarStyles = {
         common:    { lbl: '⚪ Commun', bg: 'rgba(148,163,184,0.2)', col: '#94a3b8' },
         rare:      { lbl: '🔵 Rare', bg: 'rgba(59,130,246,0.22)', col: '#3b82f6' },
@@ -1924,11 +1923,21 @@ action:
         const n = Math.max(0, Math.min(4, Math.ceil((v || 0) / 25)));
         return '❤️'.repeat(n) + '🤍'.repeat(4 - n);
       };
-      // Disable care actions when dead (classic Gen-1: only "Nouvel œuf" remains!)
+      const isAlive = st.alive !== false;
+      // Classic Gen-1 rule: care actions only when alive; "Nouvel œuf" ONLY when dead!
       document.querySelectorAll('[data-pet-act]').forEach((btn) => {
-        if (btn.dataset.petAct !== 'revive') btn.disabled = !st.alive;
+        if (btn.dataset.petAct === 'revive') {
+          btn.disabled = isAlive;
+          btn.title = isAlive
+            ? 'Impossible tant que votre Tamagotchi est encore vivant'
+            : 'Faire éclore un nouvel œuf aléatoire';
+          btn.classList.toggle('btn-primary', !isAlive);
+          btn.classList.toggle('btn-soft', isAlive);
+        } else {
+          btn.disabled = !isAlive;
+        }
       });
-      if (!st.alive) {
+      if (!isAlive) {
         el.innerHTML = `${badge} <strong>👼 ${st.variant || st.species}</strong> (Gen ${st.generation || 1} • Âge ${st.age || 0}) — <strong style="color:#ef4444;">Décédé (${st.deathCause || 'Négligence'})</strong> • Cliquez sur <strong>🥚 Nouvel œuf</strong> pour recommencer.`;
         return;
       }
@@ -2025,10 +2034,12 @@ action:
     };
     initBuzzerQR();
 
-    const pollBuzzer = async () => {
+    const pollBuzzer = async (force = false) => {
       const wEl = document.getElementById('buzzer-winner');
       const sEl = document.getElementById('buzzer-scores');
       if (!wEl) return;
+      const toolsView = document.getElementById('view-tools');
+      if (!force && (document.hidden || !toolsView || !toolsView.classList.contains('active'))) return;
       try {
         const st = await (await fetch('api/buzzer/state')).json();
         if (st.locked) {
@@ -2040,21 +2051,35 @@ action:
         }
         if (sEl) {
           const entries = Object.entries(st.scores || {}).sort((a, b) => b[1] - a[1]);
-          sEl.innerHTML = entries.length
-            ? entries.map(([n, sc]) => `<span class="badge">${n} : <strong>${sc}</strong></span>`).join('')
-            : '<span class="muted-sm">Aucun point attribué</span>';
+          sEl.textContent = '';
+          if (entries.length) {
+            for (const [n, sc] of entries) {
+              const span = document.createElement('span');
+              span.className = 'badge';
+              span.append(document.createTextNode(`${n} : `));
+              const strong = document.createElement('strong');
+              strong.textContent = String(sc);
+              span.append(strong);
+              sEl.append(span);
+            }
+          } else {
+            const empty = document.createElement('span');
+            empty.className = 'muted-sm';
+            empty.textContent = 'Aucun point attribué';
+            sEl.append(empty);
+          }
         }
       } catch {}
     };
-    setInterval(pollBuzzer, 1200);
+    setInterval(() => pollBuzzer(false), 1200);
     document.getElementById('btn-buzzer-reset')?.addEventListener('click', async () => {
       await fetch('api/buzzer/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-      pollBuzzer();
+      pollBuzzer(true);
       this.toast('Buzzer réinitialisé — prêt pour la manche suivante !', 'ok');
     });
     document.getElementById('btn-buzzer-point')?.addEventListener('click', async () => {
       await fetch('api/buzzer/score', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ delta: 1 }) });
-      pollBuzzer();
+      pollBuzzer(true);
     });
 
     // 5. Quick Door / Desk Status Signs (On Air, En Réunion, En Game, Pause, Dispo)
@@ -2234,7 +2259,7 @@ action:
       { id: 'def-1', label: '🔴 EN RÉUNION', color: '#ef4444', action: 'notify', value: 'EN REUNION !', builtin: true },
       { id: 'def-2', label: '🍕 À TABLE !', color: '#f97316', action: 'notify', value: 'A TABLE !', builtin: true },
       { id: 'def-3', label: '🪟 MÉTÉO LIVE', color: '#0ea5e9', action: 'weather-window', value: '', builtin: true },
-      { id: 'def-4', label: '🐾 CHAT LED', color: '#22c55e', action: 'pet', value: 'cat', builtin: true },
+      { id: 'def-4', label: '🐾 COMPAGNON', color: '#22c55e', action: 'pet', value: '', builtin: true },
     ];
     grid.innerHTML = list.map((m) => `
       <div class="row-gap" style="gap:3px;">
@@ -2256,7 +2281,7 @@ action:
         this.serverRunning = true; this._updateStreamButton();
       } else if (m.action === 'pet') {
         this.stopStream();
-        await fetch('api/pet/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ species: m.value || 'cat', target: t }) });
+        await fetch('api/pet/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target: t }) });
         this.serverRunning = true; this._updateStreamButton();
       } else if (m.action === 'blackout') {
         this.blackout();

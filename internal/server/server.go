@@ -74,12 +74,17 @@ func New(
 // Handler returns the root http.Handler with CORS and security headers.
 func (s *Server) Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return
+		}
+		if r.Body != nil && !strings.HasPrefix(r.URL.Path, "/ws/") {
+			r.Body = http.MaxBytesReader(w, r.Body, 16<<20)
 		}
 		s.mux.ServeHTTP(w, r)
 	})
@@ -1484,6 +1489,10 @@ func (s *Server) handlePetInteract(w http.ResponseWriter, r *http.Request) {
 		Species string `json:"species"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
+	if body.Action == "revive" && engine.GetPetStatus().Alive {
+		writeError(w, http.StatusConflict, "votre Tamagotchi est encore vivant : impossible d'éclore un nouvel œuf")
+		return
+	}
 	st := engine.InteractPet(body.Action, body.Species)
 	if body.Action == "revive" && st.Alive {
 		_ = s.store.UnlockTamadex(config.TamadexEntry{
@@ -1914,13 +1923,29 @@ func (s *Server) handleWLEDHandover(w http.ResponseWriter, r *http.Request) {
 		s.manager.StopTarget(target)
 	}
 	cfg := s.store.Get()
+	roomSet := map[string]bool{}
+	if strings.HasPrefix(target, "room:") {
+		roomID := strings.TrimPrefix(target, "room:")
+		for _, rm := range cfg.Rooms {
+			if rm.ID == roomID {
+				for _, did := range rm.DeviceIDs {
+					roomSet[did] = true
+				}
+				break
+			}
+		}
+	}
 	on := true
 	handed := 0
 	for _, dev := range cfg.Devices {
 		if !dev.Enabled || dev.Host == "" {
 			continue
 		}
-		if target != "" && target != "all" && dev.ID != target {
+		if strings.HasPrefix(target, "room:") {
+			if !roomSet[dev.ID] {
+				continue
+			}
+		} else if target != "" && target != "all" && dev.ID != target {
 			continue
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 1500*time.Millisecond)

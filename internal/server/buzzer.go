@@ -52,8 +52,8 @@ func (s *Server) handleBuzzerBuzz(w http.ResponseWriter, r *http.Request) {
 	if name == "" {
 		name = "Joueur"
 	}
-	if len(name) > 16 {
-		name = name[:16]
+	if runes := []rune(name); len(runes) > 16 {
+		name = string(runes[:16])
 	}
 	col := body.Color
 	if col == "" {
@@ -72,7 +72,16 @@ func (s *Server) handleBuzzerBuzz(w http.ResponseWriter, r *http.Request) {
 		}
 		won = true
 	}
-	st := buzzState
+	st := buzzerState{
+		Locked:     buzzState.Locked,
+		WinnerName: buzzState.WinnerName,
+		WinnerCol:  buzzState.WinnerCol,
+		BuzzedAt:   buzzState.BuzzedAt,
+		Scores:     make(map[string]int, len(buzzState.Scores)),
+	}
+	for k, v := range buzzState.Scores {
+		st.Scores[k] = v
+	}
 	buzzMu.Unlock()
 
 	if won {

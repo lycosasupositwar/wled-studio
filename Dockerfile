@@ -1,5 +1,5 @@
 # Stage 1: Build static Go binary (zero external dependencies)
-FROM golang:1.23-alpine AS builder
+FROM golang:1.27-alpine AS builder
 
 WORKDIR /src
 COPY go.mod ./

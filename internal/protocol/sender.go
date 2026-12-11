@@ -37,9 +37,10 @@ type Dispatcher struct {
 	mu          sync.Mutex
 	conn        *net.UDPConn
 	addrCache   map[string]*net.UDPAddr
-	devBufs     map[string][]byte
-	lastFrames  map[string]*frameSnapshot
-	ddpSeq      uint8
+	devBufs      map[string][]byte
+	lastFrames   map[string]*frameSnapshot
+	wallExcluded map[string]bool
+	ddpSeq       uint8
 	artSeq      uint8
 	e131Seq     uint8
 
@@ -62,9 +63,10 @@ func NewDispatcher() (*Dispatcher, error) {
 	return &Dispatcher{
 		conn:       conn,
 		addrCache:  make(map[string]*net.UDPAddr),
-		devBufs:    make(map[string][]byte),
-		lastFrames: make(map[string]*frameSnapshot),
-		ddpSeq:     1,
+		devBufs:      make(map[string][]byte),
+		lastFrames:   make(map[string]*frameSnapshot),
+		wallExcluded: make(map[string]bool),
+		ddpSeq:       1,
 		artSeq:     1,
 		e131Seq:    1,
 		winStart:   time.Now(),
@@ -86,6 +88,25 @@ func (d *Dispatcher) ClearAddrCache() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.addrCache = make(map[string]*net.UDPAddr)
+}
+
+// ExcludeFromWall stops the global "all" stream from overwriting specific device IDs,
+// allowing individual panels to be turned off or run an independent effect while "all" keeps playing on the rest.
+func (d *Dispatcher) ExcludeFromWall(deviceIDs ...string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for _, id := range deviceIDs {
+		if id != "" {
+			d.wallExcluded[id] = true
+		}
+	}
+}
+
+// ClearWallExclusions re-attaches all devices to the global "all" stream.
+func (d *Dispatcher) ClearWallExclusions() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.wallExcluded = make(map[string]bool)
 }
 
 // SendFrame dispatches a single RGB frame across all enabled devices in cfg.
@@ -149,7 +170,7 @@ func (d *Dispatcher) SendFrameTo(rgb []byte, width, height int, source string, c
 			dev.OffsetX = 0
 			dev.OffsetY = 0
 		} else {
-			if !dev.Enabled || dev.Host == "" {
+			if !dev.Enabled || dev.Host == "" || d.wallExcluded[dev.ID] {
 				continue
 			}
 		}

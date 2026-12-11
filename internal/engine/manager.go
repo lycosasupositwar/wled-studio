@@ -3,6 +3,7 @@ package engine
 import (
 	"encoding/base64"
 	"math"
+	"strings"
 	"sync"
 	"time"
 
@@ -33,9 +34,25 @@ func NewManager(store *config.Store, dispatcher *protocol.Dispatcher, audioSync 
 	}
 }
 
-// Target returns the Engine for targetID ("" or "all" => wall engine; otherwise per-device engine).
-// When starting something on "all", all per-device engines are stopped to avoid UDP conflicts.
-// When starting something on a specific device, the global "all" engine is stopped.
+func (m *Manager) resolveTargetDeviceIDs(targetID string) []string {
+	if strings.HasPrefix(targetID, "room:") {
+		roomID := strings.TrimPrefix(targetID, "room:")
+		for _, r := range m.store.Get().Rooms {
+			if r.ID == roomID {
+				return r.DeviceIDs
+			}
+		}
+		return nil
+	}
+	if targetID != "" && targetID != "all" {
+		return []string{targetID}
+	}
+	return nil
+}
+
+// TargetForStart returns the Engine for targetID ("" or "all" => wall engine; otherwise per-device/room engine).
+// When starting on "all", all per-device engines stop and all panels re-join the wall.
+// When starting on a specific panel/room, ONLY that panel/room is detached from the wall so other panels keep playing!
 func (m *Manager) TargetForStart(targetID string) *Engine {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -44,10 +61,12 @@ func (m *Manager) TargetForStart(targetID string) *Engine {
 		for _, eng := range m.devices {
 			eng.Stop()
 		}
+		m.dispatcher.ClearWallExclusions()
 		return m.wall
 	}
 
-	m.wall.Stop()
+	// Split this specific panel/room off from any running "all" wall stream without stopping the other panels!
+	m.dispatcher.ExcludeFromWall(m.resolveTargetDeviceIDs(targetID)...)
 	eng, ok := m.devices[targetID]
 	if !ok {
 		eng = NewForTarget(m.store, m.dispatcher, m.audioSync, targetID)
@@ -56,7 +75,8 @@ func (m *Manager) TargetForStart(targetID string) *Engine {
 	return eng
 }
 
-// StopTarget stops a specific targetID or everything when targetID == "" or "all".
+// StopTarget stops a specific targetID (and detaches it from any running "all" wall stream!)
+// or stops everything when targetID == "" or "all".
 func (m *Manager) StopTarget(targetID string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -65,8 +85,11 @@ func (m *Manager) StopTarget(targetID string) {
 		for _, eng := range m.devices {
 			eng.Stop()
 		}
+		m.dispatcher.ClearWallExclusions()
 		return
 	}
+	// Exclude this panel/room from any running global "all" stream so it stays cleanly stopped/off!
+	m.dispatcher.ExcludeFromWall(m.resolveTargetDeviceIDs(targetID)...)
 	if eng, ok := m.devices[targetID]; ok {
 		eng.Stop()
 	}

@@ -9,6 +9,7 @@ import { renderQRCodeSVG } from './qrcode.js';
 import { I18n } from './i18n.js';
 import { AppearanceManager } from './appearance.js';
 import { CalibrationStudio } from './calibration.js';
+import { confirmDialog, initShellUI } from './ui.js';
 
 class WLEDStudioApp {
   constructor() {
@@ -62,6 +63,7 @@ class WLEDStudioApp {
   async _boot() {
     await this.loadConfig();
     await this.animator.loadLibrary();
+    initShellUI(this);
     await this._pollStats();
     this._loadNetworkQR();
     this._handleURLShortcuts();
@@ -72,8 +74,8 @@ class WLEDStudioApp {
 
   async _pollServerPreview() {
     if (!this.serverRunning || this.streaming || this._previewBusy) return;
-    const displayView = document.getElementById('view-display');
-    if (!displayView || !displayView.classList.contains('active')) return;
+    const overviewView = document.getElementById('view-overview');
+    if (!overviewView || !overviewView.classList.contains('active')) return;
     this._previewBusy = true;
     try {
       const t = encodeURIComponent(this.targetDevice || 'all');
@@ -264,19 +266,20 @@ class WLEDStudioApp {
     requestAnimationFrame(tick);
   }
 
-  /* ---- Navigation (5 action-oriented views + backwards-compatible aliases) ---- */
+  /* ---- Navigation (8 workspaces + backwards-compatible aliases) ---- */
   _initNavigation() {
-    const alias = { studio: 'display', effects: 'display', arcade: 'display', connect: 'settings' };
+    const alias = { display: 'overview', create: 'studio', arcade: 'tools', connect: 'settings' };
     const switchView = (rawName) => {
       const name = alias[rawName] || rawName;
       document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
-      document.querySelectorAll('.nav-item, .mnav-item').forEach((b) =>
+      document.querySelectorAll('.nav-item, .mnav-item, .mobile-drawer-btn').forEach((b) =>
         b.classList.toggle('active', b.dataset.view === name)
       );
       if (name === 'devices') this.devices.render();
+      window.scrollTo({ top: 0, behavior: 'instant' });
     };
     this.switchView = switchView;
-    document.querySelectorAll('[data-view]').forEach((btn) => {
+    document.querySelectorAll('.sidebar [data-view], .mobile-nav [data-view]').forEach((btn) => {
       btn.addEventListener('click', () => switchView(btn.dataset.view));
     });
 
@@ -1397,12 +1400,20 @@ class WLEDStudioApp {
   async _pollStats() {
     try {
       const resp = await fetch('api/stats');
+      if (!resp.ok) throw new Error('offline');
       const data = await resp.json();
+      const connPill = document.getElementById('conn-status-pill');
+      const connLbl = document.getElementById('conn-status-label');
+      if (connPill && connLbl) {
+        connPill.classList.remove('offline');
+        connPill.classList.add('connected');
+        connLbl.textContent = 'Connecté';
+      }
       const s = data.stream;
       const srv = data.server;
       const as = data.audioSync;
-      document.getElementById('stat-fps').textContent = Math.round(s.fps || 0);
-      document.getElementById('stat-kbps').textContent = Math.round(s.kbps || 0);
+      document.getElementById('stat-fps').textContent = s.active || this.streaming || srv.running ? Math.round(s.fps || 0) : '--';
+      document.getElementById('stat-kbps').textContent = s.active || this.streaming || srv.running ? Math.round(s.kbps || 0) : '--';
       document.getElementById('stat-devs').textContent = s.activeDevices || 0;
 
       const asEl = document.getElementById('audiosync-status');
@@ -1435,7 +1446,15 @@ class WLEDStudioApp {
       } else {
         label.textContent = 'En veille';
       }
-    } catch {}
+    } catch {
+      const connPill = document.getElementById('conn-status-pill');
+      const connLbl = document.getElementById('conn-status-label');
+      if (connPill && connLbl) {
+        connPill.classList.remove('connected');
+        connPill.classList.add('offline');
+        connLbl.textContent = 'Hors-ligne';
+      }
+    }
   }
 
   async _loadNetworkQR() {

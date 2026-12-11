@@ -3,6 +3,7 @@ import { MiniGIFEncoder } from './gif-encoder.js';
 import { AnimatedImagePlayer } from './gif-decoder.js';
 import { generateTemplate } from './templates.js';
 import { buildAdventurerStoryboard } from './storyboard-demo.js';
+import { confirmDialog } from './ui.js';
 
 export class AnimationStudio {
   constructor(app) {
@@ -233,8 +234,15 @@ export class AnimationStudio {
       this.renderEditor();
       this.renderTimeline();
     });
-    document.getElementById('btn-frame-del').addEventListener('click', () => {
+    document.getElementById('btn-frame-del').addEventListener('click', async () => {
       if (this.frames.length <= 1) {
+        const ok = await confirmDialog({
+          title: 'Effacer le canvas ?',
+          message: 'Tous les pixels de cette unique image seront effacés.',
+          confirmText: 'Effacer',
+          danger: true,
+        });
+        if (!ok) return;
         this.frames[0].fill(0);
       } else {
         this.frames.splice(this.currentFrame, 1);
@@ -269,7 +277,7 @@ export class AnimationStudio {
 
     // Keyboard shortcuts when Studio Animation tab is active
     window.addEventListener('keydown', (e) => {
-      const view = document.getElementById('view-create');
+      const view = document.getElementById('view-studio');
       if (!view || !view.classList.contains('active')) return;
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
 
@@ -1092,6 +1100,13 @@ export class AnimationStudio {
       document.querySelector('[data-subtab="cr-editor"]')?.click();
       this.app.toast(`Animation "${anim.name}" chargée dans l’éditeur`, 'ok');
     } else if (libAct === 'delete') {
+      const ok = await confirmDialog({
+        title: 'Supprimer cette animation ?',
+        message: 'Cette animation sera définitivement retirée de votre bibliothèque.',
+        confirmText: 'Supprimer',
+        danger: true,
+      });
+      if (!ok) return;
       await fetch(`api/animations/${encodeURIComponent(id)}`, { method: 'DELETE' });
       await this.loadLibrary();
       this.app.toast('Animation supprimée', 'ok');
@@ -1248,6 +1263,13 @@ export class AnimationStudio {
       this.app.toast('🌉 Storyboard lancé sur le serveur !', 'ok');
     }));
     el.querySelectorAll('[data-sb-del]').forEach((b) => b.addEventListener('click', async () => {
+      const ok = await confirmDialog({
+        title: 'Supprimer ce storyboard ?',
+        message: 'Les étapes de ce storyboard multi-panneaux seront supprimées.',
+        confirmText: 'Supprimer',
+        danger: true,
+      });
+      if (!ok) return;
       await fetch(`api/storyboards/${encodeURIComponent(b.dataset.sbDel)}`, { method: 'DELETE' });
       await this.app.loadConfig();
       this.renderSavedStoryboards();

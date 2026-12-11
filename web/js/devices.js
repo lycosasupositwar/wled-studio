@@ -1,4 +1,5 @@
 // WLED Device Manager, LAN Auto-Discovery, and Multi-Matrix Virtual Wall Mapper
+import { confirmDialog } from './ui.js';
 
 const DEFAULT_PORTS = { ddp: 4048, artnet: 6454, e131: 5568 };
 const WALL_COLORS = ['#8b5cf6', '#06b6d4', '#ec4899', '#10b981', '#f59e0b', '#3b82f6'];
@@ -230,6 +231,13 @@ export class DeviceManager {
       await this.app.loadConfig();
       this.app.toast(`${dev.name}: ${dev.enabled ? 'activé' : 'en pause'}`, 'ok');
     } else if (act === 'delete' && dev) {
+      const ok = await confirmDialog({
+        title: 'Supprimer ce contrôleur ?',
+        message: `Le panneau "${dev.name}" (${dev.host}) et sa calibration seront retirés de la configuration.`,
+        confirmText: 'Supprimer',
+        danger: true,
+      });
+      if (!ok) return;
       await fetch(`api/devices/${encodeURIComponent(dev.id)}`, { method: 'DELETE' });
       await this.app.loadConfig();
       this.app.toast(`Contrôleur supprimé`, 'ok');

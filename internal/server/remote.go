@@ -62,6 +62,8 @@ let cfg=null;
 async function init(){
   try{
     cfg=await (await fetch('api/config')).json();
+    const h1=document.querySelector('h1');
+    if(h1)h1.innerHTML='⚡ WLED Studio <span style="font-size:12px;color:#35c98a;margin-left:8px;">● Connecté</span>';
     const b=Math.round((cfg.matrix?.brightness??1)*100);
     document.getElementById('bri').value=b;
     document.getElementById('bval').textContent=b+'%';
@@ -77,7 +79,10 @@ async function init(){
         g.appendChild(btn);
       });
     }
-  }catch{}
+  }catch{
+    const h1=document.querySelector('h1');
+    if(h1)h1.innerHTML='⚡ WLED Studio <span style="font-size:12px;color:#f06b75;margin-left:8px;">● Hors-ligne</span>';
+  }
 }
 document.getElementById('bri').addEventListener('change',async e=>{
   const v=Number(e.target.value);

@@ -660,7 +660,7 @@ class WLEDStudioApp {
       this.toast('🪟 Fenêtre Météo Vivante lancée !', 'ok');
     });
 
-    // LED Pet / Tamagotchi
+    // LED Pet / Tamagotchi (1 single active pet running 24/7 in background)
     document.getElementById('btn-pet-start')?.addEventListener('click', async () => {
       this.stopStream();
       const species = document.getElementById('pet-species')?.value || 'cat';
@@ -671,26 +671,41 @@ class WLEDStudioApp {
       });
       if (resp.ok) {
         const st = await resp.json();
+        this._activePet = st;
         this._updatePetStatus(st);
         this.serverRunning = true;
         this._updateStreamButton();
         await this.loadConfig();
-        this.toast(`🥚 Éclosion : ${st.variant || st.species} (${(st.rarity || 'common').toUpperCase()}) !`, 'ok');
+        this.toast(`🐾 ${st.variant || st.species} affiché sur le panneau (stats en direct conservées)`, 'ok');
       }
     });
     document.querySelectorAll('[data-pet-act]').forEach((b) => {
       b.addEventListener('click', async () => {
+        const act = b.dataset.petAct;
+        const species = document.getElementById('pet-species')?.value || 'cat';
+        if (act === 'revive' && this._activePet?.alive) {
+          const ok = await confirmDialog({
+            title: 'Faire éclore un nouvel œuf ?',
+            message: `Un seul Tamagotchi peut être actif à la fois. Remplacer ${this._activePet.variant || this._activePet.species} (Âge ${this._activePet.age || 0}) par un nouvel œuf ?`,
+            confirmText: 'Éclore un nouvel œuf',
+            danger: true,
+          });
+          if (!ok) return;
+        }
         const resp = await fetch('api/pet/interact', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: b.dataset.petAct }),
+          body: JSON.stringify({ action: act, species }),
         });
         if (resp.ok) {
           const st = await resp.json();
+          this._activePet = st;
           this._updatePetStatus(st);
-          if (b.dataset.petAct === 'revive') {
+          if (act === 'revive') {
             await this.loadConfig();
-            this.toast(`🥚 Nouvel œuf éclos : ${st.variant || st.species} [${(st.rarity || 'common').toUpperCase()}] !`, 'ok');
+            this.toast(`🥚 Gen ${st.generation || 1} — Nouvel œuf éclos : ${st.variant || st.species} [${(st.rarity || 'common').toUpperCase()}] !`, 'ok');
+          } else if (st.sick && (act === 'feed' || act === 'play')) {
+            this.toast(`🤒 Malade ! Il refuse de manger ou jouer — donnez-lui un médicament d'abord.`, 'err');
           } else {
             this.toast(`🐾 Compagnon ravi !`, 'ok');
           }
@@ -1900,10 +1915,23 @@ action:
       };
       const rs = rarStyles[st.rarity] || rarStyles.common;
       const badge = `<span class="badge" style="background:${rs.bg};color:${rs.col};font-weight:700;">${rs.lbl}</span>`;
+      const hearts = (v) => {
+        const n = Math.max(0, Math.min(4, Math.ceil((v || 0) / 25)));
+        return '❤️'.repeat(n) + '🤍'.repeat(4 - n);
+      };
+      // Disable care actions when dead (classic Gen-1: only "Nouvel œuf" remains!)
+      document.querySelectorAll('[data-pet-act]').forEach((btn) => {
+        if (btn.dataset.petAct !== 'revive') btn.disabled = !st.alive;
+      });
+      if (!st.alive) {
+        el.innerHTML = `${badge} <strong>👼 ${st.variant || st.species}</strong> (Gen ${st.generation || 1} • Âge ${st.age || 0}) — <strong style="color:#ef4444;">Décédé (${st.deathCause || 'Négligence'})</strong> • Cliquez sur <strong>🥚 Nouvel œuf</strong> pour recommencer.`;
+        return;
+      }
       const flags = [];
-      if (st.poop) flags.push('💩 À nettoyer !');
-      if (st.sick) flags.push('🤒 Malade !');
-      el.innerHTML = `${badge} <strong>${st.variant || st.species}</strong> (${st.stage || 'Bébé'}) • ❤️ ${st.happiness}% • 🍖 ${st.hunger}% • Âge ${st.age || 0}${flags.length ? ' • <strong>' + flags.join(' ') + '</strong>' : ''}`;
+      if (st.needsAttention) flags.push('🔔 BIP !');
+      if (st.poopCount > 0 || st.poop) flags.push(`💩×${st.poopCount || 1}`);
+      if (st.sick) flags.push('🤒 Malade (médicament requis !)');
+      el.innerHTML = `${badge} <strong>${st.variant || st.species}</strong> (Gen ${st.generation || 1} • ${st.stage || 'Bébé'} • Âge ${st.age || 0}) • 🍖 ${hearts(st.hunger)} • 😊 ${hearts(st.happiness)}${flags.length ? ' • <strong style="color:#f59e0b;">' + flags.join(' ') + '</strong>' : ''}`;
     }
   }
 
@@ -1914,33 +1942,20 @@ action:
     const list = document.getElementById('tamadex-list');
     if (!list) return;
     if (dex.length === 0) {
-      list.innerHTML = `<span class="muted-sm">Adoptez votre premier compagnon pour démarrer votre collection !</span>`;
+      list.innerHTML = `<span class="muted-sm">Faites éclore votre premier œuf pour démarrer votre Tamadex !</span>`;
       return;
     }
     const icons = { cat: '🐱', robot: '🤖', alien: '👽', dragon: '🐉', dino: '🦖', ghost: '👻' };
-    list.innerHTML = dex.map((e, i) => `
-      <button type="button" class="btn btn-soft btn-sm" data-dex-idx="${i}" title="Rappeler ${e.variant} (${e.rarity})">
-        ${icons[e.species] || '🐾'} ${e.variant}
-      </button>
-    `).join('');
-    list.querySelectorAll('[data-dex-idx]').forEach((b) => {
-      b.addEventListener('click', async () => {
-        const entry = dex[Number(b.dataset.dexIdx)];
-        if (!entry) return;
-        this.stopStream();
-        const resp = await fetch('api/pet/recall', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ species: entry.species, rarity: entry.rarity, variant: entry.variant, target: this.targetDevice || 'all' }),
-        });
-        if (resp.ok) {
-          this._updatePetStatus(await resp.json());
-          this.serverRunning = true;
-          this._updateStreamButton();
-          this.toast(`📖 ${entry.variant} rappelé sur la matrice !`, 'ok');
-        }
-      });
-    });
+    const ap = this._activePet || this.config?.activePet || null;
+    if (ap && ap.species) this._updatePetStatus(ap);
+    list.innerHTML = dex.map((e) => {
+      const isActive = ap && ap.species === e.species && ap.rarity === e.rarity;
+      return `
+        <span class="badge" style="padding:6px 10px;${isActive ? 'background:rgba(124,108,255,0.22);border:1px solid var(--accent);font-weight:700;' : ''}" title="Découvert le ${e.foundAt || ''}">
+          ${icons[e.species] || '🐾'} ${e.variant}${isActive ? (ap.alive ? ' • ● En vie' : ' • 👼 Ange') : ''}
+        </span>
+      `;
+    }).join('');
   }
 
   async _runVoiceCommand(raw) {

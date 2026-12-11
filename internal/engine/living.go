@@ -15,35 +15,208 @@ import (
    ============================================================ */
 
 type PetStatus struct {
-	Species   string `json:"species"`   // "cat" | "robot" | "alien" | "dragon" | "dino" | "ghost"
-	Rarity    string `json:"rarity"`    // "common" | "rare" | "epic" | "legendary" | "shiny"
-	Variant   string `json:"variant"`   // e.g. "Roux", "Sakura", "Roi Doré", "Chromatique"
-	Stage     string `json:"stage"`     // "Bébé" | "Ado" | "Adulte"
-	Happiness int    `json:"happiness"` // 0 - 100
-	Hunger    int    `json:"hunger"`    // 0 - 100 (100 = full)
-	Poop      bool   `json:"poop"`      // needs cleaning!
-	Sick      bool   `json:"sick"`      // needs medicine!
-	Alive     bool   `json:"alive"`     // false => angel ghost!
-	Age       int    `json:"age"`       // in virtual cycles
-	Mood      string `json:"mood"`      // "happy" | "sleep" | "excited" | "hungry" | "sick" | "angel"
+	Species        string `json:"species"`        // "cat" | "robot" | "alien" | "dragon" | "dino" | "ghost"
+	Rarity         string `json:"rarity"`         // "common" | "rare" | "epic" | "legendary" | "shiny"
+	Variant        string `json:"variant"`        // e.g. "Roux", "Sakura", "Roi Doré", "Chromatique"
+	Stage          string `json:"stage"`          // "Bébé" | "Enfant" | "Ado" | "Adulte"
+	Happiness      int    `json:"happiness"`      // 0 - 100 (4 hearts)
+	Hunger         int    `json:"hunger"`         // 0 - 100 (4 hearts, 100 = full)
+	Poop           bool   `json:"poop"`           // true if PoopCount > 0
+	PoopCount      int    `json:"poopCount"`      // 0..3 piles on the floor!
+	Sick           bool   `json:"sick"`           // skull icon 💀, needs medicine!
+	Alive          bool   `json:"alive"`          // false => angel ghost + tombstone!
+	Age            int    `json:"age"`            // in virtual cycles
+	Generation     int    `json:"generation"`     // Gen 1, Gen 2, Gen 3...
+	CareMistakes   int    `json:"careMistakes"`   // ignored attention calls
+	NeedsAttention bool   `json:"needsAttention"` // classic 🔔 beep call!
+	DeathCause     string `json:"deathCause,omitempty"`
+	Mood           string `json:"mood"` // "happy" | "sleep" | "excited" | "hungry" | "sick" | "angel"
 }
 
 var (
 	petMu        sync.Mutex
+	petOnce      sync.Once
+	petStore     *config.Store
+	petInited    bool
+	petSickTicks int
 	petRng       = rand.New(rand.NewSource(time.Now().UnixNano()))
 	petState     = PetStatus{Species: "cat", Rarity: "common", Variant: "Chat Roux", Stage: "Bébé", Happiness: 85, Hunger: 85, Alive: true, Mood: "happy"}
 	petBoostEnd  time.Time
 	petBoostType string
 )
 
+func savePetLocked() {
+	if petStore == nil {
+		return
+	}
+	st := config.SavedPetState{
+		Species:        petState.Species,
+		Rarity:         petState.Rarity,
+		Variant:        petState.Variant,
+		Stage:          petState.Stage,
+		Happiness:      petState.Happiness,
+		Hunger:         petState.Hunger,
+		Poop:           petState.Poop,
+		PoopCount:      petState.PoopCount,
+		Sick:           petState.Sick,
+		Alive:          petState.Alive,
+		Age:            petState.Age,
+		Generation:     petState.Generation,
+		CareMistakes:   petState.CareMistakes,
+		NeedsAttention: petState.NeedsAttention,
+		DeathCause:     petState.DeathCause,
+		Mood:           petState.Mood,
+		SickTicks:      petSickTicks,
+	}
+	go func() { _ = petStore.SaveActivePet(st) }()
+}
+
+func refreshPetMoodLocked() {
+	hour := time.Now().Hour()
+	sleeping := hour >= 22 || hour < 7
+	excited := time.Now().Before(petBoostEnd)
+	petState.Poop = petState.PoopCount > 0
+	petState.NeedsAttention = petState.Alive && !sleeping && (petState.Hunger <= 25 || petState.Happiness <= 25 || petState.PoopCount > 0 || petState.Sick)
+	if !petState.Alive {
+		petState.Mood = "angel"
+	} else if sleeping && !excited {
+		petState.Mood = "sleep"
+	} else if excited {
+		petState.Mood = "excited"
+	} else if petState.Sick {
+		petState.Mood = "sick"
+	} else if petState.Hunger <= 25 {
+		petState.Mood = "hungry"
+	} else {
+		petState.Mood = "happy"
+	}
+}
+
+// StartPetLifeDaemon restores the single active Tamagotchi from config.json and runs its 24/7 Gen-1 life clock
+// continuously in the background, even when the LED matrix is showing another effect or turned off!
+func StartPetLifeDaemon(store *config.Store) {
+	petOnce.Do(func() {
+		petMu.Lock()
+		petStore = store
+		if store != nil {
+			if saved := store.Get().ActivePet; saved != nil && saved.Species != "" {
+				gen := saved.Generation
+				if gen < 1 {
+					gen = 1
+				}
+				poops := saved.PoopCount
+				if poops == 0 && saved.Poop {
+					poops = 1
+				}
+				petState = PetStatus{
+					Species:        normalizeSpecies(saved.Species),
+					Rarity:         saved.Rarity,
+					Variant:        saved.Variant,
+					Stage:          saved.Stage,
+					Happiness:      saved.Happiness,
+					Hunger:         saved.Hunger,
+					Poop:           poops > 0,
+					PoopCount:      poops,
+					Sick:           saved.Sick,
+					Alive:          saved.Alive,
+					Age:            saved.Age,
+					Generation:     gen,
+					CareMistakes:   saved.CareMistakes,
+					NeedsAttention: saved.NeedsAttention,
+					DeathCause:     saved.DeathCause,
+					Mood:           saved.Mood,
+				}
+				if petState.Stage == "" {
+					petState.Stage = petStageForAge(petState.Age)
+				}
+				petSickTicks = saved.SickTicks
+				petInited = true
+				refreshPetMoodLocked()
+			}
+		}
+		petMu.Unlock()
+
+		// Background 24/7 authentic 1996 Gen-1 Tamagotchi life cycle (every 3 minutes while awake 07:00–22:00)
+		go func() {
+			ticker := time.NewTicker(180 * time.Second)
+			defer ticker.Stop()
+			for range ticker.C {
+				hour := time.Now().Hour()
+				sleeping := hour >= 22 || hour < 7
+
+				petMu.Lock()
+				if petInited && petState.Alive && !sleeping {
+					petState.Age++
+					petState.Stage = petStageForAge(petState.Age)
+					// Natural hunger & happiness decay
+					petState.Hunger = maxInt(0, petState.Hunger-3)
+					petState.Happiness = maxInt(0, petState.Happiness-2)
+
+					// Poop accumulates up to 3 piles if not cleaned!
+					if petState.Age%4 == 0 && petState.PoopCount < 3 {
+						petState.PoopCount++
+						petState.Poop = true
+					}
+					// Uncleaned poop drains happiness and causes sickness!
+					if petState.PoopCount > 0 {
+						petState.Happiness = maxInt(0, petState.Happiness-petState.PoopCount*2)
+						petSickTicks += petState.PoopCount
+						if petSickTicks >= 4 && !petState.Sick {
+							petState.Sick = true
+							petState.CareMistakes++
+							LogEvent("notify", "🤒 Votre Tamagotchi est tombé malade (caca non nettoyé) !")
+						}
+					}
+
+					// Untreated sickness is fatal if ignored (just like Gen 1!)
+					if petState.Sick {
+						petSickTicks++
+						petState.Hunger = maxInt(0, petState.Hunger-4)
+						petState.Happiness = maxInt(0, petState.Happiness-4)
+						if petSickTicks >= 12 {
+							petState.Alive = false
+							petState.DeathCause = "Maladie non soignée 🤒"
+							petState.Mood = "angel"
+							LogEvent("notify", "👼 Votre Tamagotchi est mort de maladie non soignée...")
+						}
+					}
+
+					// Starvation / total neglect is fatal!
+					if petState.Alive && petState.Hunger == 0 {
+						petState.CareMistakes++
+						if petState.Happiness <= 10 || petState.CareMistakes >= 8 {
+							petState.Alive = false
+							petState.DeathCause = "Faim & abandon 🍖"
+							petState.Mood = "angel"
+							LogEvent("notify", "👼 Votre Tamagotchi est mort de faim...")
+						}
+					}
+
+					refreshPetMoodLocked()
+					savePetLocked()
+				}
+				petMu.Unlock()
+			}
+		}()
+	})
+}
+
 func petStageForAge(age int) string {
-	if age >= 9 {
+	if age >= 13 {
 		return "Adulte"
 	}
-	if age >= 3 {
+	if age >= 7 {
 		return "Ado"
 	}
+	if age >= 3 {
+		return "Enfant"
+	}
 	return "Bébé"
+}
+
+func rollRandomSpecies() string {
+	all := []string{"cat", "robot", "alien", "dragon", "dino", "ghost"}
+	return all[petRng.Intn(len(all))]
 }
 
 func normalizeSpecies(s string) string {
@@ -123,33 +296,47 @@ func rollPetRarity(species string) (string, string) {
 	}
 }
 
-// GetPetState returns the current live state of the LED Tamagotchi.
+// GetPetState returns the current live state of the single active LED Tamagotchi.
 func GetPetState() PetStatus {
 	petMu.Lock()
 	defer petMu.Unlock()
+	refreshPetMoodLocked()
 	return petState
 }
 
-// InteractPet feeds, pets, plays, cleans poop, heals sickness, or hatches a new egg!
-func InteractPet(action string) PetStatus {
+// InteractPet feeds, pets, plays, cleans poop, heals sickness, or hatches a new egg (optional species).
+func InteractPet(action string, species ...string) PetStatus {
 	petMu.Lock()
 	defer petMu.Unlock()
 
 	if action == "revive" {
-		rar, variant := rollPetRarity(petState.Species)
-		petState.Rarity = rar
-		petState.Variant = variant
-		petState.Stage = "Bébé"
-		petState.Alive = true
-		petState.Sick = false
-		petState.Poop = false
-		petState.Hunger = 85
-		petState.Happiness = 85
-		petState.Age = 0
-		petState.Mood = "excited"
+		sp := rollRandomSpecies()
+		nextGen := petState.Generation + 1
+		if nextGen < 1 {
+			nextGen = 1
+		}
+		rar, variant := rollPetRarity(sp)
+		petState = PetStatus{
+			Species:    sp,
+			Rarity:     rar,
+			Variant:    variant,
+			Stage:      "Bébé",
+			Alive:      true,
+			Sick:       false,
+			Poop:       false,
+			PoopCount:  0,
+			Hunger:     75,
+			Happiness:  75,
+			Age:        0,
+			Generation: nextGen,
+			Mood:       "excited",
+		}
+		petSickTicks = 0
+		petInited = true
 		petBoostType = "star"
 		petBoostEnd = time.Now().Add(4 * time.Second)
-		LogEvent("info", fmt.Sprintf("🥚 Éclosion : %s (%s — %s)", petState.Species, rar, variant))
+		savePetLocked()
+		LogEvent("info", fmt.Sprintf("🥚 Gen %d — Éclosion : %s (%s — %s)", nextGen, petState.Species, rar, variant))
 		return petState
 	}
 
@@ -157,29 +344,40 @@ func InteractPet(action string) PetStatus {
 		return petState
 	}
 
+	// Authentic Gen-1 rule: when sick, refuses food & play until given medicine!
+	if petState.Sick && (action == "feed" || action == "play") {
+		refreshPetMoodLocked()
+		return petState
+	}
+
 	switch action {
 	case "feed":
 		petState.Hunger = minInt(100, petState.Hunger+25)
-		petState.Happiness = minInt(100, petState.Happiness+8)
+		petState.Happiness = minInt(100, petState.Happiness+5)
 		petBoostType = "food"
 	case "pet":
-		petState.Happiness = minInt(100, petState.Happiness+20)
+		petState.Happiness = minInt(100, petState.Happiness+18)
 		petBoostType = "heart"
 	case "play":
 		petState.Happiness = minInt(100, petState.Happiness+25)
-		petState.Hunger = maxInt(0, petState.Hunger-8)
+		petState.Hunger = maxInt(0, petState.Hunger-5)
 		petBoostType = "star"
 	case "clean":
 		petState.Poop = false
+		petState.PoopCount = 0
+		petSickTicks = 0
 		petState.Happiness = minInt(100, petState.Happiness+12)
 		petBoostType = "star"
 	case "heal":
 		petState.Sick = false
+		petSickTicks = 0
 		petState.Happiness = minInt(100, petState.Happiness+15)
 		petBoostType = "heart"
 	}
 	petState.Mood = "excited"
 	petBoostEnd = time.Now().Add(4 * time.Second)
+	refreshPetMoodLocked()
+	savePetLocked()
 	LogEvent("info", "Tamagotchi LED : "+action)
 	return petState
 }
@@ -200,42 +398,56 @@ func fillRectSafe(buf []byte, w, h, x, y, rw, rh int, r, g, b byte) {
 	}
 }
 
-// StartPetRecall recalls a previously unlocked Tamadex species+rarity onto the LED matrix!
+// StartPetRecall displays the single active Tamagotchi on the LED matrix without ever resetting its live stats.
+// In authentic Gen-1 mode, a living Tamagotchi cannot be swapped out for another creature until it passes away.
 func (e *Engine) StartPetRecall(species, rarity, variant string) {
-	species = normalizeSpecies(species)
 	petMu.Lock()
-	petState.Species = species
-	petState.Rarity = rarity
-	petState.Variant = variant
-	petState.Alive = true
-	petState.Sick = false
-	petState.Poop = false
-	petState.Hunger = 85
-	petState.Happiness = 90
-	petState.Stage = petStageForAge(petState.Age)
+	if !petInited {
+		sp := normalizeSpecies(species)
+		petState = PetStatus{
+			Species:    sp,
+			Rarity:     rarity,
+			Variant:    variant,
+			Stage:      "Bébé",
+			Happiness:  75,
+			Hunger:     75,
+			Alive:      true,
+			Age:        0,
+			Generation: 1,
+			Mood:       "happy",
+		}
+		petInited = true
+		savePetLocked()
+	}
+	activeSp := petState.Species
 	petMu.Unlock()
-	e.StartPet(species)
+	e.StartPet(activeSp)
 }
 
-// StartPet launches the classic autonomous 24/7 LED Tamagotchi companion on the matrix.
+// StartPet displays the SINGLE active autonomous 24/7 LED Tamagotchi on the matrix without resetting its live stats.
+// Only if no Tamagotchi has ever been hatched yet does it roll an initial companion.
 func (e *Engine) StartPet(species string) {
-	species = normalizeSpecies(species)
 	petMu.Lock()
-	if petState.Species != species || petState.Rarity == "" || !petState.Alive {
-		rar, variant := rollPetRarity(species)
-		petState.Rarity = rar
-		petState.Variant = variant
-		petState.Age = 0
+	if !petInited {
+		sp := rollRandomSpecies()
+		rar, variant := rollPetRarity(sp)
+		petState = PetStatus{
+			Species:    sp,
+			Rarity:     rar,
+			Variant:    variant,
+			Stage:      "Bébé",
+			Happiness:  75,
+			Hunger:     75,
+			Alive:      true,
+			Age:        0,
+			Generation: 1,
+			Mood:       "happy",
+		}
+		petSickTicks = 0
+		petInited = true
+		savePetLocked()
 	}
-	petState.Species = species
-	petState.Stage = petStageForAge(petState.Age)
-	if !petState.Alive {
-		petState.Alive = true
-		petState.Hunger = 85
-		petState.Happiness = 85
-		petState.Sick = false
-		petState.Poop = false
-	}
+	activeSpecies := petState.Species
 	entry := config.TamadexEntry{
 		Key:     petState.Species + ":" + petState.Rarity,
 		Species: petState.Species,
@@ -249,19 +461,18 @@ func (e *Engine) StartPet(species string) {
 	e.Stop()
 	e.mu.Lock()
 	e.running = true
-	e.effect = "pet:" + species
-	e.params = map[string]any{"species": species}
+	e.effect = "pet:" + activeSpecies
+	e.params = map[string]any{"species": activeSpecies}
 	stopCh := make(chan struct{})
 	e.stopCh = stopCh
 	e.mu.Unlock()
 
-	LogEvent("effect", "Tamagotchi LED lancé ("+species+")")
+	LogEvent("effect", "Tamagotchi LED affiché ("+activeSpecies+")")
 
 	go func() {
 		posX := 4.0
 		dir := 0.25
 		tick := 0
-		sickTicks := 0
 		for {
 			select {
 			case <-stopCh:
@@ -276,54 +487,13 @@ func (e *Engine) StartPet(species string) {
 				sleeping := hour >= 23 || hour < 7
 
 				petMu.Lock()
+				refreshPetMoodLocked()
+				species = petState.Species
 				alive := petState.Alive
 				sick := petState.Sick
 				poop := petState.Poop
 				excited := time.Now().Before(petBoostEnd)
 				boostKind := petBoostType
-
-				// Classic Tamagotchi life decay (~every 3.5 min while awake)
-				if alive && !sleeping && tick%1900 == 0 && tick > 0 {
-					petState.Age++
-					petState.Stage = petStageForAge(petState.Age)
-					petState.Hunger = maxInt(0, petState.Hunger-1)
-					petState.Happiness = maxInt(0, petState.Happiness-1)
-					if petState.Poop {
-						petState.Happiness = maxInt(0, petState.Happiness-2)
-						sickTicks++
-						if sickTicks >= 6 {
-							petState.Sick = true
-						}
-					} else if petState.Age%5 == 0 {
-						petState.Poop = true
-					}
-					if petState.Sick {
-						petState.Hunger = maxInt(0, petState.Hunger-2)
-						petState.Happiness = maxInt(0, petState.Happiness-2)
-					}
-					if petState.Hunger == 0 && petState.Happiness == 0 {
-						petState.Alive = false
-						petState.Mood = "angel"
-						LogEvent("notify", "👼 Votre Tamagotchi LED est parti au paradis des pixels !")
-					}
-				}
-
-				if !petState.Alive {
-					petState.Mood = "angel"
-				} else if sleeping && !excited {
-					petState.Mood = "sleep"
-				} else if excited {
-					petState.Mood = "excited"
-				} else if petState.Sick {
-					petState.Mood = "sick"
-				} else if petState.Hunger < 30 {
-					petState.Mood = "hungry"
-				} else {
-					petState.Mood = "happy"
-				}
-				alive = petState.Alive
-				sick = petState.Sick
-				poop = petState.Poop
 				rarity := petState.Rarity
 				happiness := petState.Happiness
 				hunger := petState.Hunger

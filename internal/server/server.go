@@ -67,6 +67,7 @@ func New(
 		mux:        http.NewServeMux(),
 	}
 	s.registerRoutes()
+	engine.StartPetLifeDaemon(store)
 	return s
 }
 
@@ -1468,10 +1469,11 @@ func (s *Server) handlePetInteract(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Action string `json:"action"`
+		Action  string `json:"action"`
+		Species string `json:"species"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
-	st := engine.InteractPet(body.Action)
+	st := engine.InteractPet(body.Action, body.Species)
 	if body.Action == "revive" && st.Alive {
 		_ = s.store.UnlockTamadex(config.TamadexEntry{
 			Key:     st.Species + ":" + st.Rarity,

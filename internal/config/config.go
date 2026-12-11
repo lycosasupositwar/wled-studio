@@ -192,6 +192,27 @@ type TamadexEntry struct {
 	FoundAt string `json:"foundAt"`
 }
 
+// SavedPetState persists the single active Tamagotchi 24/7 across restarts and display switches.
+type SavedPetState struct {
+	Species        string `json:"species"`
+	Rarity         string `json:"rarity"`
+	Variant        string `json:"variant"`
+	Stage          string `json:"stage"`
+	Happiness      int    `json:"happiness"`
+	Hunger         int    `json:"hunger"`
+	Poop           bool   `json:"poop"`
+	PoopCount      int    `json:"poopCount"`
+	Sick           bool   `json:"sick"`
+	Alive          bool   `json:"alive"`
+	Age            int    `json:"age"`
+	Generation     int    `json:"generation"`
+	CareMistakes   int    `json:"careMistakes"`
+	NeedsAttention bool   `json:"needsAttention"`
+	DeathCause     string `json:"deathCause,omitempty"`
+	Mood           string `json:"mood"`
+	SickTicks      int    `json:"sickTicks"`
+}
+
 // AppConfig is the root persistent configuration.
 type AppConfig struct {
 	Matrix         MatrixConfig      `json:"matrix"`
@@ -205,6 +226,7 @@ type AppConfig struct {
 	UptimeChecks   []UptimeCheck     `json:"uptimeChecks"`
 	Macros         []QuickMacro      `json:"macros"`
 	Tamadex        []TamadexEntry    `json:"tamadex"`
+	ActivePet      *SavedPetState    `json:"activePet,omitempty"`
 	Weather        WeatherConfig     `json:"weather"`
 	AutoDim        AutoDimConfig     `json:"autoDim"`
 	MQTT           MQTTConfig        `json:"mqtt"`
@@ -630,6 +652,15 @@ func (s *Store) UnlockTamadex(entry TamadexEntry) error {
 		}
 	}
 	s.cfg.Tamadex = append(s.cfg.Tamadex, entry)
+	return s.saveLocked()
+}
+
+// SaveActivePet persists the single active Tamagotchi's live state to config.json.
+func (s *Store) SaveActivePet(p SavedPetState) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cp := p
+	s.cfg.ActivePet = &cp
 	return s.saveLocked()
 }
 

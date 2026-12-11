@@ -152,10 +152,15 @@ html[data-accent="cyan"]    { --color-primary: #06b6d4; --color-primary-2: #22d3
 }
 
 /* ---- Collapsible Desktop Sidebar ---- */
-.app-shell.sidebar-collapsed {
-  grid-template-columns: var(--sidebar-w-collapsed) minmax(0, 1fr);
+.sidebar {
+  transition: width var(--dur-med) var(--ease-ui), padding var(--dur-med) var(--ease-ui);
+}
+.app-shell.sidebar-collapsed .sidebar {
+  width: var(--sidebar-w-collapsed);
+  padding: 16px 10px;
 }
 .app-shell.sidebar-collapsed .brand-text,
+.app-shell.sidebar-collapsed .brand-logo,
 .app-shell.sidebar-collapsed .nav-item span,
 .app-shell.sidebar-collapsed .nav-group-label,
 .app-shell.sidebar-collapsed .sidebar-footer .label-sm,
@@ -168,7 +173,10 @@ html[data-accent="cyan"]    { --color-primary: #06b6d4; --color-primary-2: #22d3
   padding: 10px;
 }
 .app-shell.sidebar-collapsed .brand {
-  justify-content: center;
+  justify-content: center !important;
+}
+.app-shell.sidebar-collapsed .brand .row-gap {
+  display: none;
 }
 .nav-group-label {
   font-size: 11px;

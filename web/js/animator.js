@@ -33,6 +33,8 @@ export class AnimationStudio {
     this.mirrorY = false;
     this.fillShape = false;
     this.onionSkin = true;
+    this.showGrid = true;
+    this.dirty = false;
     this.undoStack = [];
     this.redoStack = [];
 
@@ -145,6 +147,10 @@ export class AnimationStudio {
     document.getElementById('anim-fill-shape')?.addEventListener('change', (e) => { this.fillShape = e.target.checked; });
     document.getElementById('anim-onion').addEventListener('change', (e) => {
       this.onionSkin = e.target.checked;
+      this.renderEditor();
+    });
+    document.getElementById('anim-show-grid')?.addEventListener('change', (e) => {
+      this.showGrid = e.target.checked;
       this.renderEditor();
     });
 
@@ -865,6 +871,7 @@ export class AnimationStudio {
     });
     if (this.undoStack.length > 30) this.undoStack.shift();
     this.redoStack = [];
+    this._setDirty(true);
   }
 
   undo() {
@@ -897,6 +904,17 @@ export class AnimationStudio {
     this.renderTimeline();
   }
 
+  _setDirty(flag) {
+    this.dirty = flag;
+    const badge = document.getElementById('anim-dirty-badge');
+    if (badge) badge.classList.toggle('hidden', !flag);
+  }
+
+  _updateMetaBadge() {
+    const el = document.getElementById('anim-status-meta');
+    if (el) el.textContent = `${this.width}×${this.height} • ${this.frames.length} img • ${this.fps} FPS`;
+  }
+
   /* ---- Editor & Timeline Rendering ---- */
   renderEditor() {
     const ctx = this.ctx;
@@ -904,9 +922,21 @@ export class AnimationStudio {
     const ch = this.canvas.height;
     const cellW = cw / this.width;
     const cellH = ch / this.height;
+    this._updateMetaBadge();
 
-    ctx.fillStyle = '#05070b';
+    // Subtle dark checkerboard on empty cells so pixel boundaries are immediately visible!
+    ctx.fillStyle = '#090d16';
     ctx.fillRect(0, 0, cw, ch);
+    if (this.showGrid && cellW >= 4 && cellH >= 4) {
+      ctx.fillStyle = '#111827';
+      for (let y = 0; y < this.height; y++) {
+        for (let x = 0; x < this.width; x++) {
+          if ((x + y) % 2 === 1) {
+            ctx.fillRect(x * cellW, y * cellH, Math.ceil(cellW), Math.ceil(cellH));
+          }
+        }
+      }
+    }
 
     // Onion skin (previous frame at 28% opacity)
     if (this.onionSkin && this.currentFrame > 0 && !this.playing) {
@@ -942,25 +972,38 @@ export class AnimationStudio {
       }
     }
 
-    // Subtle pixel grid
-    if (cellW >= 6 && cellH >= 6) {
-      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-      ctx.lineWidth = 1;
-      for (let x = 0; x <= this.width; x++) {
-        ctx.beginPath(); ctx.moveTo(x * cellW, 0); ctx.lineTo(x * cellW, ch); ctx.stroke();
+    // Crisp visible pixel grid + major 4px/8px quadrant guides + outer canvas border
+    if (this.showGrid && cellW >= 4 && cellH >= 4) {
+      const majorStep = this.width <= 12 ? 4 : 8;
+      for (let x = 1; x < this.width; x++) {
+        const isMajor = x % majorStep === 0;
+        ctx.strokeStyle = isMajor ? 'rgba(148, 163, 184, 0.48)' : 'rgba(148, 163, 184, 0.24)';
+        ctx.lineWidth = isMajor ? 1.25 : 1;
+        const px = Math.round(x * cellW) + 0.5;
+        ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, ch); ctx.stroke();
       }
-      for (let y = 0; y <= this.height; y++) {
-        ctx.beginPath(); ctx.moveTo(0, y * cellH); ctx.lineTo(cw, y * cellH); ctx.stroke();
+      for (let y = 1; y < this.height; y++) {
+        const isMajor = y % majorStep === 0;
+        ctx.strokeStyle = isMajor ? 'rgba(148, 163, 184, 0.48)' : 'rgba(148, 163, 184, 0.24)';
+        ctx.lineWidth = isMajor ? 1.25 : 1;
+        const py = Math.round(y * cellH) + 0.5;
+        ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(cw, py); ctx.stroke();
       }
     }
+    // Crisp outer boundary border so drawing limits are unmistakable
+    ctx.strokeStyle = 'rgba(124, 108, 255, 0.72)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, cw - 2, ch - 2);
 
     // Mirror guides
     if (this.mirrorX) {
-      ctx.strokeStyle = 'rgba(6,182,212,0.5)';
+      ctx.strokeStyle = 'rgba(6,182,212,0.75)';
+      ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(cw / 2, 0); ctx.lineTo(cw / 2, ch); ctx.stroke();
     }
     if (this.mirrorY) {
-      ctx.strokeStyle = 'rgba(236,72,153,0.5)';
+      ctx.strokeStyle = 'rgba(236,72,153,0.75)';
+      ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(0, ch / 2); ctx.lineTo(cw, ch / 2); ctx.stroke();
     }
   }
@@ -1144,6 +1187,7 @@ export class AnimationStudio {
     if (resp.ok) {
       const saved = await resp.json();
       this.currentId = saved.id;
+      this._setDirty(false);
       await this.loadLibrary();
       if (!silent) this.app.toast(`Animation "${name}" sauvegardée sur le serveur !`, 'ok');
       return saved;

@@ -11,9 +11,9 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>WLED Studio</title>
-  <link rel="stylesheet" href="css/tokens.css?v=53" />
-  <link rel="stylesheet" href="css/style.css?v=53" />
-  <link rel="stylesheet" href="css/themes.css?v=53" />
+  <link rel="stylesheet" href="css/tokens.css?v=57" />
+  <link rel="stylesheet" href="css/style.css?v=57" />
+  <link rel="stylesheet" href="css/themes.css?v=57" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -883,9 +883,22 @@
               <div class="anim-studio-grid">
                 <!-- Left: Canvas + Timeline -->
                 <div class="anim-canvas-col">
+                  <div class="row-between mb-8" style="flex-wrap:wrap;gap:6px;">
+                    <div class="row-gap">
+                      <span id="anim-status-meta" class="badge">16×16 • 1 img • 10 FPS</span>
+                      <span id="anim-dirty-badge" class="badge hidden" style="background:rgba(245,158,11,0.18);color:#d97706;">● Non enregistré</span>
+                    </div>
+                    <label class="toggle-inline"><input type="checkbox" id="anim-show-grid" checked /><span>Grille</span></label>
+                  </div>
                   <div class="paint-wrap">
                     <canvas id="anim-canvas" width="416" height="416"></canvas>
                   </div>
+                  <details class="adv-details mt-12">
+                    <summary>Raccourcis clavier du Studio</summary>
+                    <div class="adv-body muted-sm">
+                      <code>Ctrl+Z</code> Annuler · <code>Ctrl+Y</code> Rétablir · <code>Espace</code> Lire / Pause · <code>B</code> Pinceau · <code>E</code> Gomme · <code>G</code> Pot de peinture
+                    </div>
+                  </details>
                   <div class="timeline-header">
                     <div class="row-gap">
                       <button id="btn-anim-play" class="btn btn-primary btn-sm">Lire</button>
@@ -1403,7 +1416,7 @@
 
             <!-- Advanced Virtual Matrix Settings (folded by default per audit) -->
             <details class="adv-details mt-16">
-              <summary>Réglages avancés de la matrice virtuelle (<span id="matrix-pixel-count">1024 LEDs</span>)</summary>
+              <summary><span>Réglages avancés de la matrice virtuelle (<strong id="matrix-pixel-count">1024 LEDs</strong>)</span></summary>
               <div class="adv-body">
                 <div class="form-grid-4">
                   <label class="field"><span>Largeur (px)</span><input type="number" id="matrix-w" min="1" max="512" value="32" /></label>

@@ -476,11 +476,30 @@ export class DeviceManager {
   _renderWallMap(matrix, devices) {
     const c = this.wallCanvas;
     const ctx = this.wallCtx;
-    const cw = c.width, ch = c.height;
-    ctx.fillStyle = '#070a11';
+    const rect = c.getBoundingClientRect();
+    const cssW = Math.max(320, Math.round(rect.width || 640));
+    const cssH = Math.max(180, Math.round(rect.height || 220));
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (c.width !== Math.round(cssW * dpr) || c.height !== Math.round(cssH * dpr)) {
+      c.width = Math.round(cssW * dpr);
+      c.height = Math.round(cssH * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const isLight = document.documentElement.dataset.theme === 'light';
+    const cw = cssW, ch = cssH;
+    ctx.fillStyle = isLight ? '#f8fafc' : '#0b101d';
     ctx.fillRect(0, 0, cw, ch);
 
-    const pad = 20;
+    // Subtle technical dot grid in background
+    ctx.fillStyle = isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(148, 163, 184, 0.12)';
+    for (let gx = 16; gx < cw; gx += 20) {
+      for (let gy = 16; gy < ch; gy += 20) {
+        ctx.fillRect(gx, gy, 1.5, 1.5);
+      }
+    }
+
+    const pad = 24;
     const scale = Math.min((cw - pad * 2) / Math.max(1, matrix.width), (ch - pad * 2) / Math.max(1, matrix.height));
     const mw = matrix.width * scale;
     const mh = matrix.height * scale;
@@ -488,8 +507,11 @@ export class DeviceManager {
     const oy = (ch - mh) / 2;
 
     // Virtual canvas frame
-    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-    ctx.setLineDash([4, 4]);
+    ctx.fillStyle = isLight ? 'rgba(15, 23, 42, 0.03)' : 'rgba(255, 255, 255, 0.03)';
+    ctx.fillRect(ox, oy, mw, mh);
+    ctx.strokeStyle = isLight ? 'rgba(15, 23, 42, 0.25)' : 'rgba(255, 255, 255, 0.25)';
+    ctx.lineWidth = 1.25;
+    ctx.setLineDash([5, 4]);
     ctx.strokeRect(ox, oy, mw, mh);
     ctx.setLineDash([]);
 
@@ -497,21 +519,26 @@ export class DeviceManager {
       const col = WALL_COLORS[i % WALL_COLORS.length];
       const rx = ox + d.offsetX * scale;
       const ry = oy + d.offsetY * scale;
-      const rw = d.width * scale;
-      const rh = d.height * scale;
+      const rw = Math.max(24, d.width * scale);
+      const rh = Math.max(24, d.height * scale);
 
-      ctx.fillStyle = d.enabled ? `${col}33` : 'rgba(100,116,139,0.18)';
+      ctx.fillStyle = d.enabled ? `${col}${isLight ? '22' : '33'}` : 'rgba(100,116,139,0.16)';
       ctx.fillRect(rx, ry, rw, rh);
-      ctx.strokeStyle = d.enabled ? col : '#475569';
+      ctx.strokeStyle = d.enabled ? col : '#64748b';
       ctx.lineWidth = 2;
       ctx.strokeRect(rx, ry, rw, rh);
 
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = '600 12px sans-serif';
-      ctx.fillText(d.name, rx + 6, ry + 16);
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = '11px monospace';
-      ctx.fillText(`${d.width}×${d.height} (${d.protocol.toUpperCase()})`, rx + 6, ry + 31);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(rx + 2, ry + 2, rw - 4, rh - 4);
+      ctx.clip();
+      ctx.fillStyle = isLight ? '#0f172a' : '#f8fafc';
+      ctx.font = '600 12px system-ui, sans-serif';
+      ctx.fillText(d.name, rx + 8, ry + 18);
+      ctx.fillStyle = isLight ? '#475569' : '#94a3b8';
+      ctx.font = '11px ui-monospace, monospace';
+      ctx.fillText(`${d.width}×${d.height} (${d.protocol.toUpperCase()})`, rx + 8, ry + 34);
+      ctx.restore();
     });
   }
 }

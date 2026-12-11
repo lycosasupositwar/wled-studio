@@ -1571,6 +1571,13 @@ class WLEDStudioApp {
       </div>
     `).join('');
     list.querySelectorAll('[data-rm-del]').forEach((b) => b.addEventListener('click', async () => {
+      const ok = await confirmDialog({
+        title: 'Supprimer ce groupe / pièce ?',
+        message: 'Les panneaux ne seront pas supprimés, uniquement le groupe.',
+        confirmText: 'Supprimer',
+        danger: true,
+      });
+      if (!ok) return;
       await fetch(`api/rooms/${encodeURIComponent(b.dataset.rmDel)}`, { method: 'DELETE' });
       await this.loadConfig();
     }));
@@ -1604,6 +1611,13 @@ class WLEDStudioApp {
         `;
       }).join('');
       list.querySelectorAll('[data-up-del]').forEach((b) => b.addEventListener('click', async () => {
+        const ok = await confirmDialog({
+          title: 'Supprimer cette sonde Uptime ?',
+          message: 'Ce service ne sera plus surveillé.',
+          confirmText: 'Supprimer',
+          danger: true,
+        });
+        if (!ok) return;
         await fetch(`api/uptime/${encodeURIComponent(b.dataset.upDel)}`, { method: 'DELETE' });
         await this.loadConfig();
       }));
@@ -1713,6 +1727,13 @@ class WLEDStudioApp {
       this.toast(`Webhook Scène copié : POST ${url}`, 'ok');
     }));
     listEl.querySelectorAll('[data-sc-del]').forEach((b) => b.addEventListener('click', async () => {
+      const ok = await confirmDialog({
+        title: 'Supprimer cette scène ?',
+        message: 'Cette scène multi-panneaux sera supprimée.',
+        confirmText: 'Supprimer',
+        danger: true,
+      });
+      if (!ok) return;
       await fetch(`api/scenes/${encodeURIComponent(b.dataset.scDel)}`, { method: 'DELETE' });
       await this.loadConfig();
     }));
@@ -2017,6 +2038,13 @@ action:
     }));
 
     grid.querySelectorAll('[data-macro-del]').forEach((b) => b.addEventListener('click', async () => {
+      const ok = await confirmDialog({
+        title: 'Supprimer ce favori ?',
+        message: 'Ce raccourci rapide sera retiré de la Vue d’ensemble.',
+        confirmText: 'Supprimer',
+        danger: true,
+      });
+      if (!ok) return;
       await fetch(`api/macros/${encodeURIComponent(b.dataset.macroDel)}`, { method: 'DELETE' });
       await this.loadConfig();
     }));

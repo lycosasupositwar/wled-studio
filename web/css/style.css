@@ -871,13 +871,19 @@ html[data-device-type="string"]:not([data-show-all-2d="true"]) [data-matrix-only
 
 /* Devices & Wall Map */
 .wall-preview-wrap {
-  background: rgba(5, 7, 11, 0.7);
+  background: var(--bg-soft);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 12px;
+  padding: 14px;
   margin-bottom: 16px;
 }
-#wall-map-canvas { width: 100%; height: 200px; display: block; border-radius: 8px; }
+#wall-map-canvas {
+  width: 100%;
+  height: 220px;
+  display: block;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
 
 .devices-list { display: flex; flex-direction: column; gap: 10px; }
 .device-row {
@@ -951,16 +957,38 @@ html[data-device-type="string"]:not([data-show-all-2d="true"]) [data-matrix-only
 .modal-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.72);
-  backdrop-filter: blur(6px);
-}
-.modal-dialog {
-  position: relative;
   z-index: 1;
+  background: rgba(2, 6, 23, 0.58);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.modal-dialog,
+.modal-card {
+  position: relative;
+  z-index: 2;
   width: 100%;
   max-width: 560px;
   max-height: 90dvh;
   overflow-y: auto;
+  background: var(--bg-card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.32);
+}
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.modal-header h3 { margin: 0; font-size: 17px; }
+.modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 .modal-footer {
   display: flex;

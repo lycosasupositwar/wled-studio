@@ -316,9 +316,34 @@ class WLEDStudioApp {
         this.arcade.setMatrixSize(m.width, m.height);
         this.toast(`Cible : Toutes les matrices (Mur ${m.width}×${m.height})`, 'ok');
       }
+      this._applyDeviceTypeUI(dev || null);
       if (this.ws && this.ws.readyState === WebSocket.OPEN) {
         this.ws.send(JSON.stringify({ target: this.targetDevice }));
       }
+    });
+
+    // Adaptive LED Type Banner Buttons (Show 2D tools override, Calibrate Shape, Convert to 2D Panel)
+    document.getElementById('btn-dtype-show-all')?.addEventListener('click', (e) => {
+      const html = document.documentElement;
+      const next = html.dataset.showAll2d !== 'true';
+      html.dataset.showAll2d = next ? 'true' : 'false';
+      e.target.textContent = next ? 'Masquer outils 2D' : 'Afficher outils 2D';
+    });
+    const openActiveAsMatrix = () => {
+      const devs = this.config?.devices || [];
+      const dev = devs.find((d) => d.id === this.targetDevice) || (devs.length === 1 ? devs[0] : null);
+      if (!dev) return this.switchView('devices');
+      const total = Math.max(16, (dev.width || 16) * Math.max(1, dev.height || 1));
+      const side = Math.max(4, Math.round(Math.sqrt(total)));
+      const h = Math.max(2, Math.floor(total / side));
+      this.devices.openModal({ ...dev, deviceType: 'matrix', width: side, height: h });
+    };
+    document.getElementById('btn-dtype-to-matrix')?.addEventListener('click', openActiveAsMatrix);
+    document.getElementById('btn-create-to-matrix')?.addEventListener('click', openActiveAsMatrix);
+    document.getElementById('btn-dtype-calibrate')?.addEventListener('click', () => {
+      const devs = this.config?.devices || [];
+      const dev = devs.find((d) => d.id === this.targetDevice) || (devs.length === 1 ? devs[0] : null);
+      if (dev) this.calibration?.open(dev);
     });
 
     // Stream / Server unified toggle & Blackout
@@ -1448,15 +1473,60 @@ class WLEDStudioApp {
     sel.value = valid ? saved : 'all';
     this.targetDevice = sel.value;
 
-    // Apply restored target matrix dimensions & Real-Shape CustomMap preview immediately
+    // Apply restored target matrix dimensions, DeviceType & Real-Shape CustomMap preview immediately
     const activeDev = devs.find((d) => d.id === this.targetDevice) || (devs.length === 1 ? devs[0] : null);
-    this.pipeline.customMap = (activeDev && Array.isArray(activeDev.customMap) && activeDev.customMap.length >= 4)
-      ? activeDev.customMap
-      : null;
     if (activeDev && this.targetDevice === activeDev.id) {
       this.pipeline.setSize(activeDev.width, activeDev.height);
       this.animator.setMatrixSize(activeDev.width, activeDev.height);
       this.arcade.setMatrixSize(activeDev.width, activeDev.height);
+    }
+    this._applyDeviceTypeUI(activeDev);
+  }
+
+  _applyDeviceTypeUI(activeDev) {
+    const dtype = this.devices ? this.devices.resolveDeviceType(activeDev) : 'matrix';
+    this.pipeline.deviceType = dtype;
+    this.pipeline.customMap = (activeDev && Array.isArray(activeDev.customMap) && activeDev.customMap.length >= 4)
+      ? activeDev.customMap
+      : null;
+
+    const html = document.documentElement;
+    html.dataset.deviceType = dtype;
+    html.dataset.showAll2d = 'false';
+    const showAllBtn = document.getElementById('btn-dtype-show-all');
+    if (showAllBtn) showAllBtn.textContent = 'Afficher outils 2D';
+
+    const banner = document.getElementById('device-type-banner');
+    const bText = document.getElementById('device-type-banner-text');
+    const calBtn = document.getElementById('btn-dtype-calibrate');
+    const crBanner = document.getElementById('create-type-banner');
+    const crText = document.getElementById('create-type-banner-text');
+
+    if (dtype === 'strip') {
+      banner?.classList.remove('hidden');
+      calBtn?.classList.add('hidden');
+      if (bText) bText.textContent = `➖ Ruban LED 1D (${activeDev.name}) — aperçu barre lumineuse actif, outils 2D masqués.`;
+      crBanner?.classList.remove('hidden');
+      if (crText) crText.textContent = `➖ Mode Ruban LED 1D : dessinez des segments/couleurs sur la ligne ou passez en mode Panneau 2D.`;
+    } else if (dtype === 'string') {
+      banner?.classList.remove('hidden');
+      calBtn?.classList.remove('hidden');
+      const mapped = this.pipeline.customMap ? 'forme réelle mappée' : 'aperçu guirlande (mappez votre sapin/façade dans Calibrer)';
+      if (bText) bText.textContent = `🎄 Guirlande / Forme libre (${activeDev.name}) — ${mapped}.`;
+      crBanner?.classList.remove('hidden');
+      if (crText) crText.textContent = `🎄 Mode Guirlande : peignez vos couleurs librement, ou configurez cette guirlande en panneau 2D virtuel.`;
+    } else {
+      banner?.classList.add('hidden');
+      crBanner?.classList.add('hidden');
+    }
+
+    // If user was on a now-hidden 2D-only subtab, switch cleanly to the first tab
+    if (dtype !== 'matrix') {
+      const hiddenActive = document.querySelector('.subtab-btn.active[data-matrix-only="true"]');
+      if (hiddenActive) {
+        const bar = hiddenActive.closest('.subtabs-bar');
+        bar?.querySelector('.subtab-btn:not([data-matrix-only="true"])')?.click();
+      }
     }
   }
 

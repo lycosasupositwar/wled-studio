@@ -33,6 +33,7 @@ const (
 type Device struct {
 	ID            string     `json:"id"`
 	Name          string     `json:"name"`
+	DeviceType    string     `json:"deviceType,omitempty"` // "matrix" (default) | "strip" (1D) | "string" (garland/tree/facade)
 	Host          string     `json:"host"`
 	Port          int        `json:"port"`
 	Protocol      Protocol   `json:"protocol"`

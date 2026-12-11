@@ -582,6 +582,24 @@ select option {
   min-width: 150px;
 }
 
+/* Adaptive UI by LED installation type (matrix | strip | string) */
+html[data-device-type="strip"]:not([data-show-all-2d="true"]) [data-matrix-only="true"],
+html[data-device-type="string"]:not([data-show-all-2d="true"]) [data-matrix-only="true"] {
+  display: none !important;
+}
+.type-context-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: rgba(139, 92, 246, 0.1);
+  border: 1px solid rgba(139, 92, 246, 0.28);
+}
+
 .field { display: flex; flex-direction: column; gap: 5px; }
 .field span { font-size: 12px; color: var(--muted); }
 .field input[type="text"],

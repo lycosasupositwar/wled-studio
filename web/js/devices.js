@@ -25,6 +25,9 @@ export class DeviceManager {
     document.getElementById('dev-protocol').addEventListener('change', (e) => {
       document.getElementById('dev-port').value = DEFAULT_PORTS[e.target.value] || 4048;
     });
+    document.getElementById('dev-type')?.addEventListener('change', (e) => {
+      this._applyModalTypeUI(e.target.value, true);
+    });
 
     document.getElementById('btn-probe-host').addEventListener('click', () => this.probeCurrentHost());
     document.getElementById('btn-discover-wled').addEventListener('click', () => this.discoverLAN());
@@ -102,19 +105,24 @@ export class DeviceManager {
 
     this.listEl.innerHTML = devices.map((d, idx) => {
       const color = WALL_COLORS[idx % WALL_COLORS.length];
+      const dtype = this.resolveDeviceType(d);
+      const typeBadge = dtype === 'strip' ? '➖ Ruban 1D' : dtype === 'string' ? '🎄 Guirlande' : '🟦 Matrice 2D';
+      const dimsLabel = dtype === 'strip' ? `${d.width * Math.max(1, d.height)} LEDs` : `${d.width}×${d.height}`;
       return `
         <div class="device-row">
           <div class="device-info">
             <div class="device-title">
               <span style="width:10px;height:10px;border-radius:50%;background:${d.enabled ? color : '#475569'};display:inline-block;"></span>
               <span>${escapeHTML(d.name)}</span>
+              <span class="badge">${typeBadge}</span>
               <span class="badge">${d.protocol.toUpperCase()}</span>
             </div>
-            <div class="device-meta">${escapeHTML(d.host)}:${d.port} • ${d.width}×${d.height} @ (${d.offsetX},${d.offsetY}) • ${d.colorOrder}${d.serpentine ? ' • Serpentin' : ''}</div>
+            <div class="device-meta">${escapeHTML(d.host)}:${d.port} • ${dimsLabel} @ (${d.offsetX},${d.offsetY}) • ${d.colorOrder}${d.serpentine && dtype === 'matrix' ? ' • Serpentin' : ''}${(d.customMap && d.customMap.length >= 4) ? ' • 🗺️ Forme mappée' : ''}</div>
             <div class="device-meta" data-health-host="${escapeHTML(d.host)}" style="margin-top:3px;opacity:.85;">🩺 …</div>
           </div>
           <div class="device-actions">
             <button class="btn btn-primary btn-sm" data-act="calibrate" data-id="${escapeHTML(d.id)}" title="Calibration Couleurs Pro (R/G/B, Température, Gamma) & Auto-Mapping Caméra">🎯 Calibrer</button>
+            ${dtype !== 'matrix' ? `<button class="btn btn-soft btn-sm" data-act="to-matrix" data-id="${escapeHTML(d.id)}" title="Configurer cette guirlande/ruban comme panneau 2D virtuel">🟦 Mode Panneau</button>` : ''}
             <button class="btn btn-soft btn-sm" data-act="sync" data-id="${escapeHTML(d.id)}" data-host="${escapeHTML(d.host)}" title="Synchroniser automatiquement la résolution 2D et tester la connexion WLED">🔄 Sync</button>
             <button class="btn btn-soft btn-sm" data-act="presets" data-host="${escapeHTML(d.host)}" title="Charger les presets internes stockés dans cet ESP32">📋 Presets</button>
             <button class="btn btn-soft btn-sm" data-act="power-on" data-host="${escapeHTML(d.host)}" title="Allumer WLED">ON</button>
@@ -172,6 +180,14 @@ export class DeviceManager {
     const dev = this.app.config.devices.find((d) => d.id === id);
     if (act === 'calibrate' && dev) {
       this.app.calibration?.open(dev);
+      return;
+    }
+    if (act === 'to-matrix' && dev) {
+      const total = Math.max(16, (dev.width || 16) * Math.max(1, dev.height || 1));
+      const side = Math.max(4, Math.round(Math.sqrt(total)));
+      const h = Math.max(2, Math.floor(total / side));
+      this.openModal({ ...dev, deviceType: 'matrix', width: side, height: h });
+      this.app.toast(`Ajustez la grille virtuelle (ex. ${side}×${h}) puis enregistrez`, 'ok');
       return;
     }
     if (act === 'sync' && dev) {
@@ -259,17 +275,62 @@ export class DeviceManager {
     }
   }
 
+  resolveDeviceType(dev) {
+    if (!dev) return 'matrix';
+    if (dev.deviceType === 'strip' || dev.deviceType === 'string' || dev.deviceType === 'matrix') return dev.deviceType;
+    if (dev.height === 1 && dev.width > 1) return 'strip';
+    if (Array.isArray(dev.customMap) && dev.customMap.length >= 4) return 'string';
+    return 'matrix';
+  }
+
+  _applyModalTypeUI(type, adjustDims = false) {
+    const wEl = document.getElementById('dev-w');
+    const hEl = document.getElementById('dev-h');
+    const wLabel = document.getElementById('dev-w-label');
+    const hWrap = document.getElementById('dev-h-wrap');
+    const serpWrap = document.getElementById('dev-serp-wrap');
+    const hint = document.getElementById('dev-type-hint');
+    if (type === 'strip') {
+      if (adjustDims && Number(hEl.value) > 1) {
+        wEl.value = Math.min(1500, Number(wEl.value) * Number(hEl.value));
+        hEl.value = 1;
+      }
+      if (wLabel) wLabel.textContent = 'Nombre de LEDs';
+      hWrap?.classList.add('hidden');
+      serpWrap?.classList.add('hidden');
+      if (hint) hint.textContent = 'Ruban 1D : aperçu en barre lumineuse, les jeux/horloges 2D sont masqués automatiquement.';
+    } else if (type === 'string') {
+      if (wLabel) wLabel.textContent = 'Largeur / LEDs';
+      hWrap?.classList.remove('hidden');
+      serpWrap?.classList.remove('hidden');
+      if (hint) hint.textContent = 'Guirlande / Sapin / Façade : utilisez 🎯 Calibrer pour mapper la vraie forme (Sapin, Caméra, xLights), ou repassez en Panneau 2D pour un rideau LED.';
+    } else {
+      if (adjustDims && Number(hEl.value) <= 1) {
+        const total = Math.max(16, Number(wEl.value) || 64);
+        const side = Math.max(4, Math.round(Math.sqrt(total)));
+        wEl.value = side;
+        hEl.value = Math.max(2, Math.floor(total / side));
+      }
+      if (wLabel) wLabel.textContent = 'Largeur (px)';
+      hWrap?.classList.remove('hidden');
+      serpWrap?.classList.remove('hidden');
+      if (hint) hint.textContent = 'Matrice 2D : affiche tous les outils (Horloge, Jeux, Tamagotchi, Pixel Art, Storyboard).';
+    }
+  }
+
   openModal(dev) {
     const isEdit = Boolean(dev);
+    const dtype = this.resolveDeviceType(dev);
     document.getElementById('modal-dev-title').textContent = isEdit ? `Éditer ${dev.name}` : 'Ajouter un contrôleur WLED';
     document.getElementById('dev-id').value = dev?.id || '';
     document.getElementById('dev-name').value = dev?.name || 'WLED Matrice';
     document.getElementById('dev-host').value = dev?.host || '';
+    if (document.getElementById('dev-type')) document.getElementById('dev-type').value = dtype;
     document.getElementById('dev-protocol').value = dev?.protocol || 'ddp';
     document.getElementById('dev-port').value = dev?.port || 4048;
     document.getElementById('dev-order').value = dev?.colorOrder || 'RGB';
     document.getElementById('dev-w').value = dev?.width || this.app.config.matrix.width;
-    document.getElementById('dev-h').value = dev?.height || this.app.config.matrix.height;
+    document.getElementById('dev-h').value = dtype === 'strip' ? 1 : (dev?.height || this.app.config.matrix.height);
     document.getElementById('dev-ox').value = dev?.offsetX ?? 0;
     document.getElementById('dev-oy').value = dev?.offsetY ?? 0;
     document.getElementById('dev-rot').value = dev?.rotation ?? 0;
@@ -279,6 +340,7 @@ export class DeviceManager {
     document.getElementById('dev-flipx').checked = Boolean(dev?.flipX);
     document.getElementById('dev-flipy').checked = Boolean(dev?.flipY);
     document.getElementById('dev-mcast').checked = Boolean(dev?.multicast);
+    this._applyModalTypeUI(dtype, false);
     this.modal.classList.remove('hidden');
   }
 
@@ -289,29 +351,33 @@ export class DeviceManager {
   async saveForm(e) {
     e.preventDefault();
     const id = document.getElementById('dev-id').value;
+    const existing = id ? (this.app.config?.devices || []).find((d) => d.id === id) : null;
+    const dtype = document.getElementById('dev-type')?.value || 'matrix';
     const serpVal = document.getElementById('dev-serp-dir').value;
     const payload = {
+      ...(existing || {}),
       id,
       name: document.getElementById('dev-name').value.trim(),
+      deviceType: dtype,
       host: document.getElementById('dev-host').value.trim(),
       protocol: document.getElementById('dev-protocol').value,
       port: Number(document.getElementById('dev-port').value) || 4048,
       colorOrder: document.getElementById('dev-order').value,
       width: Number(document.getElementById('dev-w').value) || 32,
-      height: Number(document.getElementById('dev-h').value) || 32,
+      height: dtype === 'strip' ? 1 : (Number(document.getElementById('dev-h').value) || 32),
       offsetX: Number(document.getElementById('dev-ox').value) || 0,
       offsetY: Number(document.getElementById('dev-oy').value) || 0,
       rotation: Number(document.getElementById('dev-rot').value) || 0,
       serpentineDir: serpVal === 'none' ? 'horizontal' : serpVal,
       startUniverse: Number(document.getElementById('dev-univ').value) || 1,
       enabled: document.getElementById('dev-enabled').checked,
-      serpentine: serpVal !== 'none',
+      serpentine: dtype === 'strip' ? false : (serpVal !== 'none'),
       flipX: document.getElementById('dev-flipx').checked,
       flipY: document.getElementById('dev-flipy').checked,
       multicast: document.getElementById('dev-mcast').checked,
-      brightness: 1.0,
-      gamma: 1.0,
-      priority: 100,
+      brightness: existing?.brightness ?? 1.0,
+      gamma: existing?.gamma ?? 1.0,
+      priority: existing?.priority ?? 100,
     };
 
     const url = id ? `api/devices/${encodeURIComponent(id)}` : 'api/devices';

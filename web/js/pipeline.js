@@ -349,6 +349,79 @@ export class LEDPipeline {
       return;
     }
 
+    // 1D LED Strip Preview (sleek horizontal bar with glowing individual LEDs!)
+    if (this.deviceType === 'strip' || h === 1) {
+      const count = Math.max(1, w);
+      const pad = 16;
+      const barW = pw - pad * 2;
+      const cy = ph / 2;
+      const step = barW / count;
+      const rad = Math.max(2, Math.min(9, step * 0.42));
+      const twoPi = Math.PI * 2;
+      // Subtle dark PCB strip rail
+      pCtx.fillStyle = '#111827';
+      pCtx.fillRect(pad - 6, cy - rad - 6, barW + 12, (rad + 6) * 2);
+      for (let x = 0; x < count; x++) {
+        const off = x * 4;
+        const R = rgba[off], G = rgba[off + 1], B = rgba[off + 2];
+        const cx = pad + (x + 0.5) * step;
+        if (R + G + B >= 12) {
+          pCtx.fillStyle = `rgba(${R},${G},${B},0.22)`;
+          pCtx.beginPath(); pCtx.arc(cx, cy, rad * 2.6, 0, twoPi); pCtx.fill();
+          pCtx.fillStyle = `rgb(${R},${G},${B})`;
+        } else {
+          pCtx.fillStyle = '#1e293b';
+        }
+        pCtx.beginPath(); pCtx.arc(cx, cy, rad, 0, twoPi); pCtx.fill();
+      }
+      return;
+    }
+
+    // Garland / LED String Preview (draped fairy-light festoon when no CustomMap is calibrated yet)
+    if (this.deviceType === 'string') {
+      const total = Math.min(180, w * h);
+      const pad = 18;
+      const twoPi = Math.PI * 2;
+      const rad = Math.max(2.5, Math.min(6.5, 38 / Math.sqrt(total)));
+      // Draw subtle dark wire along draped garland curve
+      pCtx.strokeStyle = 'rgba(148,163,184,0.22)';
+      pCtx.lineWidth = 1.5;
+      pCtx.beginPath();
+      for (let i = 0; i < total; i++) {
+        const t = total > 1 ? i / (total - 1) : 0.5;
+        const row = Math.floor(t * 3);
+        const rt = (t * 3) - row;
+        const dir = row % 2 === 0 ? rt : 1 - rt;
+        const cx = pad + dir * (pw - pad * 2);
+        const sag = Math.sin(dir * Math.PI) * (ph * 0.11);
+        const cy = pad + ((row + 0.35) / 3) * (ph - pad * 2) + sag;
+        if (i === 0) pCtx.moveTo(cx, cy);
+        else pCtx.lineTo(cx, cy);
+      }
+      pCtx.stroke();
+      for (let i = 0; i < total; i++) {
+        const t = total > 1 ? i / (total - 1) : 0.5;
+        const row = Math.floor(t * 3);
+        const rt = (t * 3) - row;
+        const dir = row % 2 === 0 ? rt : 1 - rt;
+        const cx = pad + dir * (pw - pad * 2);
+        const sag = Math.sin(dir * Math.PI) * (ph * 0.11);
+        const cy = pad + ((row + 0.35) / 3) * (ph - pad * 2) + sag;
+        const idx = Math.min(w * h - 1, Math.floor(t * w * h));
+        const off = idx * 4;
+        const R = rgba[off], G = rgba[off + 1], B = rgba[off + 2];
+        if (R + G + B >= 12) {
+          pCtx.fillStyle = `rgba(${R},${G},${B},0.28)`;
+          pCtx.beginPath(); pCtx.arc(cx, cy, rad * 1.9, 0, twoPi); pCtx.fill();
+          pCtx.fillStyle = `rgb(${R},${G},${B})`;
+        } else {
+          pCtx.fillStyle = '#182032';
+        }
+        pCtx.beginPath(); pCtx.arc(cx, cy, rad, 0, twoPi); pCtx.fill();
+      }
+      return;
+    }
+
     const cellW = pw / w;
     const cellH = ph / h;
     const drawDots = this.ledMode && cellW >= 4.5 && cellH >= 4.5;

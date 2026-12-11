@@ -11,8 +11,8 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>WLED Studio</title>
-  <link rel="stylesheet" href="css/style.css?v=51" />
-  <link rel="stylesheet" href="css/themes.css?v=51" />
+  <link rel="stylesheet" href="css/style.css?v=52" />
+  <link rel="stylesheet" href="css/themes.css?v=52" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -163,11 +163,23 @@
             </div>
           </div>
 
+          <!-- Adaptive LED Type Context Banner (shown for 1D Strip & Garland/String devices) -->
+          <div id="device-type-banner" class="type-context-banner mt-16 hidden">
+            <div class="row-gap">
+              <span id="device-type-banner-text" class="muted-sm"></span>
+            </div>
+            <div class="row-gap">
+              <button type="button" id="btn-dtype-calibrate" class="btn btn-primary btn-sm hidden">🗺️ Mapper la forme</button>
+              <button type="button" id="btn-dtype-to-matrix" class="btn btn-soft btn-sm">🟦 Configurer en panneau 2D</button>
+              <button type="button" id="btn-dtype-show-all" class="btn btn-ghost btn-sm">Afficher outils 2D</button>
+            </div>
+          </div>
+
           <!-- Content Category Filter Bar -->
           <div class="subtabs-bar mt-16" data-subtabs="display">
             <button type="button" class="subtab-btn active" data-subtab="disp-fx">Effets</button>
             <button type="button" class="subtab-btn" data-subtab="disp-music">Musique</button>
-            <button type="button" class="subtab-btn" data-subtab="disp-info">Infos &amp; Temps</button>
+            <button type="button" class="subtab-btn" data-subtab="disp-info" data-matrix-only="true">Infos &amp; Temps</button>
             <button type="button" class="subtab-btn" data-subtab="disp-play">Jeux &amp; Détente</button>
             <button type="button" class="subtab-btn" data-subtab="disp-device">Depuis l'appareil</button>
           </div>
@@ -417,7 +429,7 @@
           <!-- SUBTAB 4: JEUX & DÉTENTE -->
           <div class="subpanel" data-subpanel="disp-play">
             <!-- Arcade LED (7 Games) -->
-            <div class="card">
+            <div class="card" data-matrix-only="true">
               <div class="card-header compact">
                 <div>
                   <div class="row-gap"><h3>Mini-jeux Arcade LED</h3><span class="mode-badge live">Cet appareil</span></div>
@@ -483,7 +495,7 @@
             </div>
 
             <!-- Tamagotchi + Tamadex -->
-            <div class="card mt-16">
+            <div class="card mt-16" data-matrix-only="true">
               <div class="card-header compact">
                 <div>
                   <div class="row-gap"><h3>Compagnon LED (Tamagotchi)</h3><span class="mode-badge server">Serveur</span></div>
@@ -704,9 +716,13 @@
 
         <!-- ================= VIEW 2: CRÉER ================= -->
         <section id="view-create" class="view">
+          <div id="create-type-banner" class="type-context-banner hidden">
+            <span id="create-type-banner-text" class="muted-sm"></span>
+            <button type="button" id="btn-create-to-matrix" class="btn btn-soft btn-sm">🟦 Configurer en panneau 2D</button>
+          </div>
           <div class="subtabs-bar" data-subtabs="create">
             <button type="button" class="subtab-btn active" data-subtab="cr-editor">Éditeur Pixel Art</button>
-            <button type="button" class="subtab-btn" data-subtab="cr-story">Storyboard</button>
+            <button type="button" class="subtab-btn" data-subtab="cr-story" data-matrix-only="true">Storyboard</button>
             <button type="button" class="subtab-btn" data-subtab="cr-lib">Bibliothèque &amp; Texte</button>
           </div>
 
@@ -1467,10 +1483,20 @@
           </label>
         </div>
 
+        <label class="field mt-12">
+          <span>Type d'installation LED</span>
+          <select id="dev-type">
+            <option value="matrix">🟦 Panneau / Matrice 2D (ou rideau LED en grille)</option>
+            <option value="strip">➖ Ruban LED (1D linéaire)</option>
+            <option value="string">🎄 Guirlande / Sapin / Façade (Forme libre)</option>
+          </select>
+        </label>
+        <p id="dev-type-hint" class="muted-sm" style="margin:4px 0 8px;">Matrice 2D : affiche tous les outils (Horloge, Jeux, Tamagotchi, Pixel Art).</p>
+
         <div class="form-grid-3">
-          <label class="field"><span>Largeur (px)</span><input type="number" id="dev-w" min="1" max="512" value="16" /></label>
-          <label class="field"><span>Hauteur (px)</span><input type="number" id="dev-h" min="1" max="512" value="16" /></label>
-          <label class="field">
+          <label class="field"><span id="dev-w-label">Largeur (px)</span><input type="number" id="dev-w" min="1" max="1500" value="16" /></label>
+          <label class="field" id="dev-h-wrap"><span>Hauteur (px)</span><input type="number" id="dev-h" min="1" max="512" value="16" /></label>
+          <label class="field" id="dev-serp-wrap">
             <span>Câblage</span>
             <select id="dev-serp-dir">
               <option value="horizontal">Serpentin Horizontal</option>

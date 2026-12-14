@@ -57,8 +57,9 @@ type Device struct {
 	GainG         float64    `json:"gainG,omitempty"`     // 0.1 - 1.5 (default 1.0)
 	GainB         float64    `json:"gainB,omitempty"`     // 0.1 - 1.5 (default 1.0)
 	ColorTemp     int        `json:"colorTemp,omitempty"` // -100 (warm) .. 0 (neutral) .. +100 (cool)
-	CustomMap     []int      `json:"customMap,omitempty"` // Optional camera-calibrated [x0,y0,x1,y1...] in 0..1000
-	MapAngle      int        `json:"mapAngle,omitempty"`  // 0..360 degree rotation for CustomMap
+	CustomMap     []int      `json:"customMap,omitempty"`   // Optional camera-calibrated [x0,y0,x1,y1...] in 0..1000
+	CustomMap3D   []int      `json:"customMap3d,omitempty"` // Optional 3D [x0,y0,z0, ...] in 0..1000 (e.g. Twinkly 3D tree!)
+	MapAngle      int        `json:"mapAngle,omitempty"`    // 0..360 degree rotation for CustomMap
 	MapZoom       float64    `json:"mapZoom,omitempty"`   // 0.5..2.0 zoom for CustomMap (default 1.0)
 	StartUniverse int        `json:"startUniverse"`
 	Multicast     bool       `json:"multicast"` // For E1.31

@@ -148,7 +148,17 @@ func (m *Manager) renderSingingPropFrame(cfg config.AppConfig, targetID string, 
 		txt = "LA LA LA !"
 	}
 	runes := []rune(txt)
-	mouth := phonemeForRune(runes[int(localT*5.5*spd)%len(runes)])
+	clipDur := math.Max(0.2, clip.EndSec-clip.StartSec)
+	// Map phrase letters proportionally across the exact lyric duration (with natural mouth close at end!)
+	progress := (localT * spd) / clipDur
+	mouth := 0
+	if progress >= 0 && progress < 0.90 && len(runes) > 0 {
+		idx := int((progress / 0.90) * float64(len(runes)))
+		if idx >= len(runes) {
+			idx = len(runes) - 1
+		}
+		mouth = phonemeForRune(runes[idx])
+	}
 	blink := math.Mod(localT, 3.6) > 3.44
 
 	scale := func(v byte) byte { return byte(float64(v) * alpha) }
@@ -423,7 +433,7 @@ func renderSequenceClip(buf []byte, w, h int, clip config.SequenceClip, localT, 
 		drawAutoText(tmp, w, h, txt, 0, h, int(t*14), r1, g1, b1)
 
 	case "singing":
-		// Singing Face (Tree / Bulb / Snowman / Pumpkin) lip-synced to clip.Text right on the Sequencer Pro timeline!
+		// Singing Face (Tree / Bulb / Snowman / Pumpkin) proportionally lip-synced to clip duration!
 		txt := clip.Text
 		if txt == "" {
 			txt = "LA LA LA !"
@@ -433,7 +443,16 @@ func renderSequenceClip(buf []byte, w, h int, clip config.SequenceClip, localT, 
 			char = "tree"
 		}
 		runes := []rune(txt)
-		mouth := phonemeForRune(runes[int(t*5.5)%len(runes)])
+		clipDur := math.Max(0.2, clip.EndSec-clip.StartSec)
+		progress := t / clipDur
+		mouth := 0
+		if progress >= 0 && progress < 0.90 && len(runes) > 0 {
+			idx := int((progress / 0.90) * float64(len(runes)))
+			if idx >= len(runes) {
+				idx = len(runes) - 1
+			}
+			mouth = phonemeForRune(runes[idx])
+		}
 		blink := math.Mod(localT, 3.6) > 3.44
 		drawSingingFace(tmp, w, h, char, mouth, blink, r1, g1, b1)
 

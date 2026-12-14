@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wled-studio-v94';
+const CACHE_NAME = 'wled-studio-v96';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -15,6 +15,7 @@ const APP_SHELL = [
   '/js/devices.js',
   '/js/calibration.js',
   '/js/sequencer.js',
+  '/js/studio3d.js',
   '/js/animator.js',
   '/js/templates.js',
   '/js/templates-small.js',

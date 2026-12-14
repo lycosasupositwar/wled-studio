@@ -398,6 +398,9 @@ export class DeviceManager {
       customMap: (this._pendingCustomMap && this._pendingCustomMap.length >= 4)
         ? this._pendingCustomMap
         : (existing?.customMap || []),
+      customMap3d: (this._pendingCustomMap3D && this._pendingCustomMap3D.length >= 6)
+        ? this._pendingCustomMap3D
+        : (existing?.customMap3d || []),
     };
 
     const url = id ? `api/devices/${encodeURIComponent(id)}` : 'api/devices';
@@ -437,7 +440,8 @@ export class DeviceManager {
         if (typeEl) { typeEl.value = 'string'; this._applyModalTypeUI('string', false); }
         if (Array.isArray(info.customMap) && info.customMap.length >= 4) {
           this._pendingCustomMap = info.customMap;
-          this.app.toast(`🎄 Twinkly détecté : ${info.name} (${info.ledCount} LEDs + carte 2D/3D importée !)`, 'ok');
+          this._pendingCustomMap3D = Array.isArray(info.customMap3d) ? info.customMap3d : null;
+          this.app.toast(`🎄 Twinkly détecté : ${info.name} (${info.ledCount} LEDs + carte ${info.is3d ? '3D' : '2D'} importée !)`, 'ok');
         } else {
           this.app.toast(`🎄 Twinkly détecté : ${info.name} (${info.ledCount} LEDs)`, 'ok');
         }
@@ -513,6 +517,7 @@ export class DeviceManager {
             const info = JSON.parse(b.dataset.addFound);
             if (info._kind === 'twinkly') {
               this._pendingCustomMap = Array.isArray(info.customMap) ? info.customMap : null;
+              this._pendingCustomMap3D = Array.isArray(info.customMap3d) ? info.customMap3d : null;
               this.openModal({
                 name: info.name || `Twinkly ${info.host}`,
                 host: info.host,

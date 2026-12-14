@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -129,6 +130,7 @@ func main() {
 				Addr:              *tlsAddr,
 				Handler:           srv.Handler(),
 				ReadHeaderTimeout: 10 * time.Second,
+				ErrorLog:          log.New(io.Discard, "", 0),
 			}
 			go func() {
 				log.Printf("WLED Studio HTTPS (Caméra/Micro LAN) sur https://0.0.0.0:%s", httpsPort)

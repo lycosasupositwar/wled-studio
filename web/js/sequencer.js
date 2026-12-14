@@ -307,6 +307,9 @@ export class SequencerPro {
     document.getElementById('seq-snap')?.addEventListener('change', (e) => { this.snapEnabled = e.target.checked; });
     document.getElementById('btn-seq-split')?.addEventListener('click', () => this.splitSelectedAtPlayhead());
     document.getElementById('btn-seq-dup')?.addEventListener('click', () => this.duplicateSelected());
+    document.querySelectorAll('[data-shift-lyrics]').forEach((btn) => {
+      btn.addEventListener('click', () => this.shiftAllLyrics(Number(btn.dataset.shiftLyrics)));
+    });
 
     window.addEventListener('keydown', (e) => {
       const seqView = document.getElementById('view-sequencer');
@@ -382,6 +385,26 @@ export class SequencerPro {
     this._syncInspector();
     this.renderTimeline();
     this.app.toast('✂️ Bloc d’effet coupé au curseur !', 'ok');
+  }
+
+  shiftAllLyrics(deltaSec) {
+    if (!deltaSec) return;
+    let moved = 0;
+    for (const tr of this.seq.tracks) {
+      for (const c of tr.clips) {
+        if (c.effect === 'singing' || c.effect === 'singing-prop') {
+          const dur = c.endSec - c.startSec;
+          const ns = Math.max(0, Math.min(this.seq.durationSec - 0.2, Math.round((c.startSec + deltaSec) * 100) / 100));
+          c.startSec = ns;
+          c.endSec = Math.min(this.seq.durationSec, Math.round((ns + dur) * 100) / 100);
+          moved++;
+        }
+      }
+    }
+    this._syncInspector();
+    this.renderTimeline();
+    this.renderStage(this.playTime);
+    this.app.toast(`🎶 ${moved} blocs paroles décalés de ${deltaSec > 0 ? '+' : ''}${deltaSec}s`, 'ok');
   }
 
   duplicateSelected() {
@@ -949,7 +972,21 @@ export class SequencerPro {
     if (!this.playing) return;
     const dt = Math.min(0.1, (now - this._lastRaf) / 1000);
     this._lastRaf = now;
-    this.playTime += dt;
+
+    const speakerId = document.getElementById('seq-speaker-select')?.value || 'browser';
+    const clips = this.seq.audioClips || [];
+    // Lock playhead directly to the browser <audio> clock when playing locally -> ZERO drift!
+    if (speakerId === 'browser' && clips.length > 0 && !this._audioEl.paused && this._activeAudioFile) {
+      const activeClip = clips.find((c) => c.file === this._activeAudioFile && this.playTime >= c.startSec - 0.2 && this.playTime <= c.startSec + c.durationSec + 0.5);
+      if (activeClip) {
+        this.playTime = activeClip.startSec + Math.max(0, (this._audioEl.currentTime || 0) - (activeClip.trimStartSec || 0));
+      } else {
+        this.playTime += dt;
+      }
+    } else {
+      this.playTime += dt;
+    }
+
     if (this.playTime >= this.seq.durationSec) {
       if (this.seq.loop) {
         this.playTime = 0;
@@ -958,8 +995,7 @@ export class SequencerPro {
         return;
       }
     }
-    const speakerId = document.getElementById('seq-speaker-select')?.value || 'browser';
-    if (speakerId === 'browser' && (this.seq.audioClips || []).length > 0) {
+    if (speakerId === 'browser' && clips.length > 0) {
       this._syncBrowserAudio(this.playTime, false);
     }
     this._updatePlayhead();
@@ -1366,8 +1402,13 @@ function phonemeForChar(ch) {
 
 function sampleSingingFaceRGB(x, y, w, h, t, c1, c2, clip) {
   const txt = (clip && clip.text) ? clip.text : 'LA LA LA !';
-  const ch = txt[Math.floor(Math.max(0, t) * 5.5) % txt.length] || 'A';
-  const mouth = phonemeForChar(ch);
+  const clipDur = clip ? Math.max(0.2, (clip.endSec || 5) - (clip.startSec || 0)) : 4;
+  const progress = Math.max(0, t) / clipDur;
+  let mouth = 0;
+  if (progress < 0.90 && txt.length > 0) {
+    const idx = Math.min(txt.length - 1, Math.floor((progress / 0.90) * txt.length));
+    mouth = phonemeForChar(txt[idx] || 'A');
+  }
   const blink = (t % 3.6) > 3.44;
   const char = (clip && clip.character) ? clip.character : 'tree';
 

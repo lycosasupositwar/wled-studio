@@ -22,7 +22,9 @@ type TwinklyInfo struct {
 	LEDCount    int    `json:"ledCount"`
 	LEDProfile  string `json:"ledProfile"` // "RGB" | "RGBW" | "AWW"
 	CustomMap   []int  `json:"customMap,omitempty"`
+	CustomMap3D []int  `json:"customMap3d,omitempty"`
 	HasLayout   bool   `json:"hasLayout"`
+	Is3D        bool   `json:"is3d"`
 }
 
 type twinklySession struct {
@@ -222,48 +224,53 @@ func TwinklyProbe(ctx context.Context, host string, includeLayout bool) (Twinkly
 	}
 
 	if includeLayout {
-		if cm, err := TwinklyFetchLayout(ctx, host); err == nil && len(cm) >= 4 {
-			info.CustomMap = cm
+		if cm2d, cm3d, is3d, err := TwinklyFetchLayout3D(ctx, host); err == nil && len(cm2d) >= 4 {
+			info.CustomMap = cm2d
+			info.CustomMap3D = cm3d
 			info.HasLayout = true
+			info.Is3D = is3d
 		}
 	}
 	return info, nil
 }
 
-// TwinklyFetchLayout downloads the controller's mapped LED coordinates from /xled/v1/led/layout/full
-// and normalizes them into WLED Studio's [x0, y0, x1, y1, ...] (0..1000) CustomMap format!
-func TwinklyFetchLayout(ctx context.Context, host string) ([]int, error) {
+// TwinklyFetchLayout3D downloads the controller's mapped 2D & 3D LED coordinates from /xled/v1/led/layout/full
+// and normalizes them into [x0, y0, ...] (2D) and [x0, y0, z0, ...] (3D) in 0..1000 space!
+func TwinklyFetchLayout3D(ctx context.Context, host string) ([]int, []int, bool, error) {
 	tokStr, _, err := twinklyLogin(ctx, strings.TrimSpace(host))
 	if err != nil {
-		return nil, err
+		return nil, nil, false, err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("http://%s/xled/v1/led/layout/full", strings.TrimSpace(host)), nil)
 	if err != nil {
-		return nil, err
+		return nil, nil, false, err
 	}
 	req.Header.Set("X-Auth-Token", tokStr)
 	resp, err := twHTTP.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, nil, false, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("twinkly layout HTTP %d", resp.StatusCode)
+		return nil, nil, false, fmt.Errorf("twinkly layout HTTP %d", resp.StatusCode)
 	}
 	var lay struct {
+		Source      string `json:"source"`
 		Coordinates []struct {
 			X float64 `json:"x"`
 			Y float64 `json:"y"`
+			Z float64 `json:"z"`
 		} `json:"coordinates"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&lay); err != nil {
-		return nil, err
+		return nil, nil, false, err
 	}
 	if len(lay.Coordinates) < 2 {
-		return nil, fmt.Errorf("no mapped coordinates in Twinkly")
+		return nil, nil, false, fmt.Errorf("no mapped coordinates in Twinkly")
 	}
 	minX, maxX := lay.Coordinates[0].X, lay.Coordinates[0].X
 	minY, maxY := lay.Coordinates[0].Y, lay.Coordinates[0].Y
+	minZ, maxZ := lay.Coordinates[0].Z, lay.Coordinates[0].Z
 	for _, c := range lay.Coordinates {
 		if c.X < minX {
 			minX = c.X
@@ -277,6 +284,12 @@ func TwinklyFetchLayout(ctx context.Context, host string) ([]int, error) {
 		if c.Y > maxY {
 			maxY = c.Y
 		}
+		if c.Z < minZ {
+			minZ = c.Z
+		}
+		if c.Z > maxZ {
+			maxZ = c.Z
+		}
 	}
 	spanX := maxX - minX
 	if spanX < 0.0001 {
@@ -286,25 +299,37 @@ func TwinklyFetchLayout(ctx context.Context, host string) ([]int, error) {
 	if spanY < 0.0001 {
 		spanY = 1
 	}
-	out := make([]int, len(lay.Coordinates)*2)
-	for i, c := range lay.Coordinates {
-		nx := int(((c.X - minX) / spanX) * 1000.0)
-		// Twinkly Y axis points upward (1 = top, 0 = bottom), invert for screen coordinates (0 = top)
-		ny := int((1.0 - (c.Y-minY)/spanY) * 1000.0)
-		if nx < 0 {
-			nx = 0
-		} else if nx > 1000 {
-			nx = 1000
-		}
-		if ny < 0 {
-			ny = 0
-		} else if ny > 1000 {
-			ny = 1000
-		}
-		out[i*2] = nx
-		out[i*2+1] = ny
+	spanZ := maxZ - minZ
+	is3D := spanZ > 0.001 || strings.Contains(strings.ToLower(lay.Source), "3d")
+	if spanZ < 0.0001 {
+		spanZ = 1
 	}
-	return out, nil
+
+	clamp1000 := func(v float64) int {
+		iv := int(v * 1000.0)
+		if iv < 0 {
+			return 0
+		}
+		if iv > 1000 {
+			return 1000
+		}
+		return iv
+	}
+
+	out2D := make([]int, len(lay.Coordinates)*2)
+	out3D := make([]int, len(lay.Coordinates)*3)
+	for i, c := range lay.Coordinates {
+		nx := clamp1000((c.X - minX) / spanX)
+		// Twinkly Y axis points upward (1 = top, 0 = bottom), invert for screen coordinates (0 = top)
+		ny := clamp1000(1.0 - (c.Y-minY)/spanY)
+		nz := clamp1000((c.Z - minZ) / spanZ)
+		out2D[i*2] = nx
+		out2D[i*2+1] = ny
+		out3D[i*3] = nx
+		out3D[i*3+1] = ny
+		out3D[i*3+2] = nz
+	}
+	return out2D, out3D, is3D, nil
 }
 
 // TwinklyDiscover finds all Twinkly controllers on the local LAN using BOTH:

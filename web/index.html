@@ -11,9 +11,9 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>WLED Studio</title>
-  <link rel="stylesheet" href="css/tokens.css?v=94" />
-  <link rel="stylesheet" href="css/style.css?v=94" />
-  <link rel="stylesheet" href="css/themes.css?v=94" />
+  <link rel="stylesheet" href="css/tokens.css?v=96" />
+  <link rel="stylesheet" href="css/style.css?v=96" />
+  <link rel="stylesheet" href="css/themes.css?v=96" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -997,6 +997,7 @@
           </div>
           <div class="subtabs-bar" data-subtabs="create">
             <button type="button" class="subtab-btn active" data-subtab="cr-editor">Éditeur Pixel Art</button>
+            <button type="button" class="subtab-btn" data-subtab="cr-3d">🎄 Studio 3D (Sapin 360°)</button>
             <button type="button" class="subtab-btn" data-subtab="cr-story" data-matrix-only="true">Storyboard</button>
             <button type="button" class="subtab-btn" data-subtab="cr-lib">Bibliothèque &amp; Texte</button>
           </div>
@@ -1227,6 +1228,83 @@
           </div>
 
           <!-- Storyboard Subtab -->
+          <div class="subpanel" data-subpanel="cr-3d">
+            <div class="card">
+              <div class="card-header" style="flex-wrap:wrap;gap:8px;">
+                <div>
+                  <h2>🎄 Studio de Peinture 3D (Rotation 360° — Twinkly 600 LEDs &amp; Sculptures)</h2>
+                  <p class="muted-sm">Tournez librement autour de votre sapin 3D, peignez directement sur la face visible (ou en anneau 360°), créez des frames et diffusez en direct ou 24/7.</p>
+                </div>
+                <div class="row-gap" style="flex-wrap:wrap;">
+                  <select id="s3d-device" class="select-sm" style="min-width:200px;"></select>
+                  <button type="button" id="btn-s3d-import-twinkly" class="btn btn-soft btn-sm">📥 Importer carte 3D Twinkly</button>
+                  <button type="button" id="btn-s3d-stream-server" class="btn btn-primary btn-sm">🟢 Diffuser 24/7 sur Serveur</button>
+                </div>
+              </div>
+
+              <div class="grid-2" style="align-items:start;">
+                <div>
+                  <div style="background:#060a14;border:1px solid var(--border);border-radius:14px;overflow:hidden;position:relative;">
+                    <canvas id="studio3d-canvas" width="560" height="420" style="width:100%;height:auto;display:block;touch-action:none;cursor:grab;"></canvas>
+                    <span id="s3d-map-info" class="badge" style="position:absolute;top:10px;left:10px;background:rgba(15,23,42,0.82);color:#e2e8f0;">Sapin 3D</span>
+                  </div>
+                  <div class="row-between mt-8" style="flex-wrap:wrap;gap:8px;">
+                    <label class="field-inline" style="flex:1;"><span>Rotation 360°</span><input type="range" id="s3d-roty" min="0" max="360" value="0" style="flex:1;" /><span id="val-s3d-roty" class="mono-sm">0°</span></label>
+                    <label class="field-inline"><span>Inclinaison</span><input type="range" id="s3d-rotx" min="-45" max="45" value="12" style="width:90px;" /></label>
+                    <label class="toggle-inline"><input type="checkbox" id="s3d-autorot" /><span>Auto-tourner</span></label>
+                  </div>
+                </div>
+
+                <div class="form-stack">
+                  <div>
+                    <div class="label-sm mb-8">Outil 3D (clic droit = toujours tourner)</div>
+                    <div class="row-gap" style="flex-wrap:wrap;">
+                      <button type="button" class="btn btn-soft btn-sm active" data-s3d-tool="orbit">🔄 Tourner 360°</button>
+                      <button type="button" class="btn btn-soft btn-sm" data-s3d-tool="paint">🖌️ Peindre 3D</button>
+                      <button type="button" class="btn btn-soft btn-sm" data-s3d-tool="ring">💍 Anneau 360°</button>
+                      <button type="button" class="btn btn-soft btn-sm" data-s3d-tool="erase">🧽 Gomme</button>
+                    </div>
+                  </div>
+                  <div class="row-gap" style="flex-wrap:wrap;">
+                    <label class="field-inline"><span>Couleur</span><input type="color" id="s3d-color" value="#ef4444" /></label>
+                    <label class="field-inline" style="flex:1;"><span>Pinceau</span><input type="range" id="s3d-brush" min="12" max="85" value="28" style="flex:1;" /><span id="val-s3d-brush" class="mono-sm">28 px</span></label>
+                  </div>
+                  <div class="row-gap" style="flex-wrap:wrap;">
+                    <button type="button" id="btn-s3d-fill" class="btn btn-soft btn-sm">🪣 Remplir tout</button>
+                    <button type="button" id="btn-s3d-clear" class="btn btn-ghost btn-sm">🗑️ Effacer frame</button>
+                    <label class="toggle-inline"><input type="checkbox" id="s3d-live" checked /><span>📡 Live sur le sapin</span></label>
+                  </div>
+
+                  <div style="padding-top:10px;border-top:1px solid var(--border);">
+                    <div class="row-between mb-8">
+                      <span class="label-sm">Frames d'animation 3D</span>
+                      <span id="s3d-frame-badge" class="badge mono-sm">Frame 1 / 1</span>
+                    </div>
+                    <div class="row-gap mb-8" style="flex-wrap:wrap;">
+                      <button type="button" id="btn-s3d-prev" class="btn btn-soft btn-sm">◀</button>
+                      <button type="button" id="btn-s3d-play" class="btn btn-primary btn-sm">▶ Lire Aperçu</button>
+                      <button type="button" id="btn-s3d-next" class="btn btn-soft btn-sm">▶</button>
+                      <button type="button" id="btn-s3d-add-frame" class="btn btn-soft btn-sm">+ Frame</button>
+                      <button type="button" id="btn-s3d-dup-frame" class="btn btn-soft btn-sm">Dupliquer</button>
+                      <button type="button" id="btn-s3d-del-frame" class="btn btn-danger btn-sm">✕</button>
+                    </div>
+                    <div class="row-gap mb-8">
+                      <label class="field-inline" style="flex:1;"><span>Vitesse</span><input type="range" id="s3d-fps" min="1" max="24" value="8" style="flex:1;" /><span id="val-s3d-fps" class="mono-sm">8 FPS</span></label>
+                    </div>
+                    <div class="row-gap" style="flex-wrap:wrap;">
+                      <select id="s3d-auto-style" class="select-sm" style="flex:1;">
+                        <option value="rotate360">🌀 Auto-Anim : Rotation 360° du dessin</option>
+                        <option value="spiral">🎄 Auto-Anim : Spirale montante</option>
+                        <option value="twinkle">✨ Auto-Anim : Scintillement de Noël</option>
+                      </select>
+                      <button type="button" id="btn-s3d-auto-anim" class="btn btn-soft btn-sm">✨ Générer 16 frames</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div class="subpanel" data-subpanel="cr-story">
             <div class="card">
               <div class="card-header compact">
@@ -1963,6 +2041,13 @@
                 <label class="toggle-inline" title="Aimante les blocs sur la grille"><input type="checkbox" id="seq-snap" checked /><span>🧲 Aimant</span></label>
                 <button type="button" id="btn-seq-split" class="btn btn-soft btn-sm" title="Couper le bloc sélectionné au curseur (S)">✂️ Couper</button>
                 <button type="button" id="btn-seq-dup" class="btn btn-soft btn-sm" title="Dupliquer le bloc sélectionné (Ctrl+D)">📋 Dupliquer</button>
+                <div class="row-gap" style="gap:3px;" title="Recale toutes les paroles chantantes d'un coup pour coller pile à la voix">
+                  <span class="muted-sm">Paroles :</span>
+                  <button type="button" class="btn btn-soft btn-sm" data-shift-lyrics="-1">-1s</button>
+                  <button type="button" class="btn btn-soft btn-sm" data-shift-lyrics="-0.25">-0.25s</button>
+                  <button type="button" class="btn btn-soft btn-sm" data-shift-lyrics="0.25">+0.25s</button>
+                  <button type="button" class="btn btn-soft btn-sm" data-shift-lyrics="1">+1s</button>
+                </div>
                 <div class="row-gap" style="gap:4px;">
                   <button type="button" id="btn-seq-zoom-out" class="btn btn-ghost btn-sm" title="Dézoomer">🔍−</button>
                   <input type="range" id="seq-zoom" min="6" max="80" value="24" style="width:85px;" aria-label="Zoom timeline" />
@@ -2256,6 +2341,6 @@
   <video id="hidden-video" playsinline muted class="hidden"></video>
   <img id="hidden-image" class="hidden" alt="" />
 
-  <script type="module" src="js/app.js?v=94"></script>
+  <script type="module" src="js/app.js?v=96"></script>
 </body>
 </html>

@@ -10,6 +10,7 @@ import { I18n } from './i18n.js';
 import { AppearanceManager } from './appearance.js';
 import { CalibrationStudio } from './calibration.js';
 import { SequencerPro } from './sequencer.js';
+import { Studio3D } from './studio3d.js';
 import { confirmDialog, initShellUI } from './ui.js';
 
 class WLEDStudioApp {
@@ -42,6 +43,7 @@ class WLEDStudioApp {
     this.appearance = new AppearanceManager(this);
     this.calibration = new CalibrationStudio(this);
     this.sequencer = new SequencerPro(this);
+    this.studio3d = new Studio3D(this);
 
     this._initNavigation();
     this._initControls();
@@ -124,6 +126,7 @@ class WLEDStudioApp {
       this._refreshTargetSelect();
       this.animator.refreshRelaySelectors();
       this.sequencer?.onConfigLoaded(this.config);
+      this.studio3d?.onConfigLoaded(this.config);
       if (this.config.singingProp) {
         const p = this.config.singingProp;
         const setVal = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };

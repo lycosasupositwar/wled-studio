@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -179,6 +180,11 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/twinkly/discover", s.handleTwinklyDiscover)
 	s.mux.HandleFunc("/api/twinkly/probe", s.handleTwinklyProbe)
 	s.mux.HandleFunc("/api/twinkly/power", s.handleTwinklyPower)
+	s.mux.HandleFunc("/api/twinkly/layout/import", s.handleTwinklyLayoutImport)
+
+	// 3D Tree / Sculpture Painter Studio (Live preview + 24/7 physical-LED playback)
+	s.mux.HandleFunc("/api/studio3d/frame", s.handleStudio3DFrame)
+	s.mux.HandleFunc("/api/studio3d/play", s.handleStudio3DPlay)
 	s.mux.HandleFunc("/api/macros", s.handleMacros)
 	s.mux.HandleFunc("/api/macros/", s.handleMacroByID)
 	s.mux.HandleFunc("/api/weather", s.handleWeather)
@@ -2026,6 +2032,104 @@ func (s *Server) handleTextStart(w http.ResponseWriter, r *http.Request) {
 	}
 	s.manager.TargetForStart(target).StartText(body.Text, body.Color, body.Bg, body.Speed)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleTwinklyLayoutImport(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	devID := strings.TrimSpace(r.URL.Query().Get("deviceId"))
+	cfg := s.store.Get()
+	var dev *config.Device
+	for i := range cfg.Devices {
+		if cfg.Devices[i].ID == devID {
+			d := cfg.Devices[i]
+			dev = &d
+			break
+		}
+	}
+	if dev == nil || dev.Host == "" {
+		writeError(w, http.StatusNotFound, "device not found")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
+	defer cancel()
+	cm2d, cm3d, is3d, err := protocol.TwinklyFetchLayout3D(ctx, dev.Host)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	dev.CustomMap = cm2d
+	dev.CustomMap3D = cm3d
+	if err := s.store.UpsertDevice(*dev); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":    true,
+		"count": len(cm3d) / 3,
+		"is3d":  is3d,
+	})
+}
+
+func (s *Server) handleStudio3DFrame(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	var body struct {
+		DeviceID string `json:"deviceId"`
+		RGB      string `json:"rgb"` // base64 raw RGB bytes (N * 3)
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	raw, err := base64.StdEncoding.DecodeString(body.RGB)
+	if err != nil || len(raw) < 3 {
+		writeError(w, http.StatusBadRequest, "invalid rgb payload")
+		return
+	}
+	cfg := s.store.Get()
+	for _, d := range cfg.Devices {
+		if d.ID == body.DeviceID {
+			s.manager.StopTarget(d.ID)
+			if err := s.dispatcher.SendRawPhysical(raw, d); err != nil {
+				writeError(w, http.StatusBadGateway, err.Error())
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+			return
+		}
+	}
+	writeError(w, http.StatusNotFound, "device not found")
+}
+
+func (s *Server) handleStudio3DPlay(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	var body struct {
+		DeviceID string   `json:"deviceId"`
+		Name     string   `json:"name"`
+		FPS      float64  `json:"fps"`
+		Frames   []string `json:"frames"` // base64 raw RGB frames
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	cfg := s.store.Get()
+	for _, d := range cfg.Devices {
+		if d.ID == body.DeviceID {
+			s.manager.TargetForStart(d.ID).StartPhysicalAnimation(body.Name, d, body.Frames, body.FPS)
+			writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+			return
+		}
+	}
+	writeError(w, http.StatusNotFound, "device not found")
 }
 
 func (s *Server) handleTwinklyDiscover(w http.ResponseWriter, r *http.Request) {

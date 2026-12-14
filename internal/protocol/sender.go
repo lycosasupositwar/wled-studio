@@ -309,6 +309,8 @@ func (d *Dispatcher) SendRawPhysical(rawRGB []byte, dev config.Device) error {
 		_, _, err = SendArtNet(d.conn, addr, rawRGB, dev.StartUniverse, d.artSeq)
 	case config.ProtocolE131:
 		_, _, err = SendE131(d.conn, addr, port, dev.Multicast, rawRGB, dev.StartUniverse, dev.Priority, d.e131Seq)
+	case config.ProtocolTwinkly:
+		_, _, err = sendTwinklyRT(d.conn, addr, dev.Host, rawRGB)
 	default:
 		_, _, err = SendDDP(d.conn, addr, rawRGB, d.ddpSeq)
 	}

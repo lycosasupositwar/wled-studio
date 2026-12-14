@@ -11,9 +11,9 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>WLED Studio</title>
-  <link rel="stylesheet" href="css/tokens.css?v=97" />
-  <link rel="stylesheet" href="css/style.css?v=97" />
-  <link rel="stylesheet" href="css/themes.css?v=97" />
+  <link rel="stylesheet" href="css/tokens.css?v=100" />
+  <link rel="stylesheet" href="css/style.css?v=100" />
+  <link rel="stylesheet" href="css/themes.css?v=100" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -2311,13 +2311,31 @@
           </div>
           <div class="mt-12" style="padding:10px;border-radius:10px;background:var(--bg-soft);border:1px solid var(--border);">
             <div class="row-between mb-8" style="flex-wrap:wrap;gap:6px;">
-              <span class="label-sm">🎄 Mappage 3D Multi-Passes (façon Twinkly : 🟢 OK • 🟠 Estimée • 🔴 Manquante)</span>
+              <span class="label-sm">🎄 Mappage Multi-Passes façon Twinkly (🟢 OK • 🟠 Estimée • 🔴 Manquante)</span>
               <span id="cal-twinkly-counts" class="badge mono-sm">Prêt</span>
             </div>
-            <p class="muted-sm mb-8">Passe 1 sur la face avant : les LEDs s'allument en Vert (identifiées), Orange (estimées via voisines) ou Rouge (cachées). Tournez autour du sapin puis lancez une passe suivante jusqu'à tout passer en Vert !</p>
+            <div class="row-gap mb-8" style="flex-wrap:wrap;">
+              <label class="field-inline">
+                <span>Mode :</span>
+                <select id="cal-twinkly-mode" class="select-sm">
+                  <option value="3d">🎄 3D Multi-Angles (0° / 90° / 180° / 270° → Studio 3D)</option>
+                  <option value="2d">📐 2D Multi-Passes (Face plane / Façade)</option>
+                </select>
+              </label>
+              <label class="field-inline">
+                <span>Angle passe :</span>
+                <select id="cal-twinkly-angle" class="select-sm">
+                  <option value="0">0° (Face avant)</option>
+                  <option value="90">90° (Côté droit)</option>
+                  <option value="180">180° (Dos)</option>
+                  <option value="270">270° (Côté gauche)</option>
+                </select>
+              </label>
+            </div>
+            <p class="muted-sm mb-8">Passe 1 face avant (0°) : les LEDs s'allument en Vert (identifiées), Orange (estimées) ou Rouge (cachées). En mode 3D, tournez de 90° autour du sapin et lancez les passes suivantes pour reconstruire les vraies coordonnées 3D (x, y, z) !</p>
             <div class="row-gap" style="flex-wrap:wrap;">
-              <button type="button" id="btn-cal-twinkly-start" class="btn btn-primary btn-sm">🎄 Scan 3D (Passe 1)</button>
-              <button type="button" id="btn-cal-twinkly-next" class="btn btn-soft btn-sm" disabled>➕ Passe suivante (Autre angle)</button>
+              <button type="button" id="btn-cal-twinkly-start" class="btn btn-primary btn-sm">🎄 Démarrer Scan (Passe 1)</button>
+              <button type="button" id="btn-cal-twinkly-next" class="btn btn-soft btn-sm" disabled>➕ Passe suivante</button>
               <button type="button" id="btn-cal-twinkly-finish" class="btn btn-soft btn-sm" disabled>✅ Valider &amp; Enregistrer Map</button>
             </div>
           </div>
@@ -2360,6 +2378,6 @@
   <video id="hidden-video" playsinline muted class="hidden"></video>
   <img id="hidden-image" class="hidden" alt="" />
 
-  <script type="module" src="js/app.js?v=97"></script>
+  <script type="module" src="js/app.js?v=100"></script>
 </body>
 </html>

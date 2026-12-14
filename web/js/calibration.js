@@ -652,17 +652,31 @@ export class CalibrationStudio {
         return;
       }
 
-      const spanX = Math.max(1, maxX - minX);
-      const spanY = Math.max(1, maxY - minY);
+      const xs = [], ys = [];
+      for (let i = 0; i < N; i++) {
+        if (cnt[i] > 0) {
+          xs.push(sumX[i] / cnt[i]);
+          ys.push(sumY[i] / cnt[i]);
+        }
+      }
+      xs.sort((a, b) => a - b);
+      ys.sort((a, b) => a - b);
+      const trim = xs.length >= 25 ? Math.floor(xs.length / 50) : 0;
+      const rMinX = xs[trim], rMaxX = xs[xs.length - 1 - trim];
+      const rMinY = ys[trim], rMaxY = ys[ys.length - 1 - trim];
+      const midX = (rMinX + rMaxX) * 0.5;
+      const midY = (rMinY + rMaxY) * 0.5;
+      const maxSpan = Math.max(1, rMaxX - rMinX, rMaxY - rMinY);
+      const usable = 920; // centered at 500 inside [40..960] with preserved proportions
       const customMap = new Array(N * 2);
       for (let i = 0; i < N; i++) {
         if (cnt[i] > 0) {
-          customMap[i * 2] = Math.max(0, Math.min(1000, Math.round(((sumX[i] / cnt[i] - minX) / spanX) * 1000)));
-          customMap[i * 2 + 1] = Math.max(0, Math.min(1000, Math.round(((sumY[i] / cnt[i] - minY) / spanY) * 1000)));
+          customMap[i * 2] = Math.max(0, Math.min(1000, Math.round(500 + ((sumX[i] / cnt[i] - midX) / maxSpan) * usable)));
+          customMap[i * 2 + 1] = Math.max(0, Math.min(1000, Math.round(500 + ((sumY[i] / cnt[i] - midY) / maxSpan) * usable)));
         } else {
           // Interpolate missed LED from nearest neighbor or logical fallback
-          customMap[i * 2] = Math.round(((i % W) / Math.max(1, W - 1)) * 1000);
-          customMap[i * 2 + 1] = Math.round((Math.floor(i / W) / Math.max(1, H - 1)) * 1000);
+          customMap[i * 2] = Math.round(40 + ((i % W) / Math.max(1, W - 1)) * usable);
+          customMap[i * 2 + 1] = Math.round(40 + (Math.floor(i / W) / Math.max(1, H - 1)) * usable);
         }
       }
 
@@ -689,19 +703,25 @@ export class CalibrationStudio {
     }
   }
 
-  /* ---- 3B. Twinkly-Style Multi-Pass 3D Mapper (Green=OK, Orange=Neighbor-Estimated, Red=Missing) ---- */
+  /* ---- 3B. Twinkly-Style Multi-Pass 2D / True 3D Mapper (Green=OK, Orange=Neighbor-Estimated, Red=Missing) ---- */
   async startTwinkly3DScan() {
     if (this.busy || !this.device) return;
     if (!this._requireCamera()) return;
     const N = Math.max(8, (this.device.width || 16) * (this.device.height || 16));
+    const mode = document.getElementById('cal-twinkly-mode')?.value || '3d';
+    const angEl = document.getElementById('cal-twinkly-angle');
+    if (angEl) angEl.value = '0';
     this._tw3d = {
       N,
+      mode, // '2d' | '3d'
       pass: 0,
       // state: 0 = Red (missing), 1 = Orange (neighbor-estimated / near), 2 = Green (confirmed)
       state: new Uint8Array(N),
       x: new Float64Array(N),
       y: new Float64Array(N),
+      z: new Float64Array(N),
       weight: new Float64Array(N),
+      obs: Array.from({ length: N }, () => []), // per-LED multi-angle observations [{ u, v, rad, w }] for 3D triangulation!
     };
     await this.runTwinkly3DPass();
   }
@@ -763,47 +783,107 @@ export class CalibrationStudio {
         }
       }
 
-      // Align new pass into Pass #1 coordinate space using shared already-Green LEDs!
-      let offX = 0, offY = 0, scaleX = 1, scaleY = 1;
-      if (s.pass > 1) {
-        const shared = [];
-        for (let i = 0; i < N; i++) {
-          if (s.state[i] === 2 && cnt[i] >= 2) {
-            shared.push({ ox: s.x[i], oy: s.y[i], nx: sumX[i] / cnt[i], ny: sumY[i] / cnt[i] });
-          }
-        }
-        if (shared.length >= 2) {
-          const mean = (arr, fn) => arr.reduce((a, b) => a + fn(b), 0) / arr.length;
-          const mOX = mean(shared, (p) => p.ox), mOY = mean(shared, (p) => p.oy);
-          const mNX = mean(shared, (p) => p.nx), mNY = mean(shared, (p) => p.ny);
-          const varOX = mean(shared, (p) => Math.abs(p.ox - mOX));
-          const varNX = mean(shared, (p) => Math.abs(p.nx - mNX));
-          const varOY = mean(shared, (p) => Math.abs(p.oy - mOY));
-          const varNY = mean(shared, (p) => Math.abs(p.ny - mNY));
-          if (varNX > 3) scaleX = Math.max(0.5, Math.min(2.0, varOX / varNX));
-          if (varNY > 3) scaleY = Math.max(0.5, Math.min(2.0, varOY / varNY));
-          offX = mOX - mNX * scaleX;
-          offY = mOY - mNY * scaleY;
-        }
-      }
-
-      // Merge newly detected LEDs
+      // Record centered, aspect-preserved view observations for true 3D multi-angle triangulation (0° / 90° / 180° / 270°)
+      const angDeg = Number(document.getElementById('cal-twinkly-angle')?.value || 0);
+      const rad = (angDeg * Math.PI) / 180;
+      const pxs = [], pys = [];
       for (let i = 0; i < N; i++) {
         if (cnt[i] >= 1) {
-          const ax = (sumX[i] / cnt[i]) * scaleX + offX;
-          const ay = (sumY[i] / cnt[i]) * scaleY + offY;
-          if (s.state[i] === 2) {
-            // Weighted refinement of already-confirmed LED
-            const wOld = s.weight[i];
-            const wNew = cnt[i];
-            s.x[i] = (s.x[i] * wOld + ax * wNew) / (wOld + wNew);
-            s.y[i] = (s.y[i] * wOld + ay * wNew) / (wOld + wNew);
-            s.weight[i] = wOld + wNew;
-          } else {
-            s.x[i] = ax;
-            s.y[i] = ay;
-            s.weight[i] = cnt[i];
-            s.state[i] = cnt[i] >= 2 ? 2 : 1; // 2=Green (clear), 1=Orange (weak single-pixel hit)
+          pxs.push(sumX[i] / cnt[i]);
+          pys.push(sumY[i] / cnt[i]);
+        }
+      }
+      pxs.sort((a, b) => a - b);
+      pys.sort((a, b) => a - b);
+      const pTrim = pxs.length >= 25 ? Math.floor(pxs.length / 50) : 0;
+      const pMinX = pxs.length ? pxs[pTrim] : 0;
+      const pMaxX = pxs.length ? pxs[pxs.length - 1 - pTrim] : 1;
+      const pMinY = pys.length ? pys[pTrim] : 0;
+      const pMaxY = pys.length ? pys[pys.length - 1 - pTrim] : 1;
+      const pMidX = (pMinX + pMaxX) * 0.5;
+      const pMidY = (pMinY + pMaxY) * 0.5;
+      const pMaxSpan = Math.max(1, pMaxX - pMinX, pMaxY - pMinY);
+
+      if (s.mode === '3d') {
+        for (let i = 0; i < N; i++) {
+          if (cnt[i] >= 1) {
+            const u = Math.max(-1, Math.min(1, ((sumX[i] / cnt[i] - pMidX) / (pMaxSpan * 0.5))));
+            const v = Math.max(-1, Math.min(1, ((sumY[i] / cnt[i] - pMidY) / (pMaxSpan * 0.5))));
+            s.obs[i].push({ u, v, rad, w: cnt[i] });
+            s.state[i] = (s.state[i] === 2 || cnt[i] >= 2) ? 2 : 1;
+          }
+        }
+        // Reconstruct true (x, y, z) from all collected camera angles!
+        for (let i = 0; i < N; i++) {
+          const list = s.obs[i];
+          if (list.length === 0) continue;
+          let sumY3 = 0, sumW = 0;
+          for (const o of list) { sumY3 += o.v * o.w; sumW += o.w; }
+          s.y[i] = sumY3 / Math.max(1, sumW);
+
+          if (list.length >= 2) {
+            // 2x2 least-squares triangulation: u_k = x*cos(rad_k) - z*sin(rad_k)
+            let a11 = 0, a12 = 0, a22 = 0, b1 = 0, b2 = 0;
+            for (const o of list) {
+              const c = Math.cos(o.rad), sn = -Math.sin(o.rad), w = o.w;
+              a11 += w * c * c; a12 += w * c * sn; a22 += w * sn * sn;
+              b1 += w * c * o.u; b2 += w * sn * o.u;
+            }
+            const det = a11 * a22 - a12 * a12;
+            if (Math.abs(det) > 0.05) {
+              s.x[i] = Math.max(-1, Math.min(1, (b1 * a22 - b2 * a12) / det));
+              s.z[i] = Math.max(-1, Math.min(1, (a11 * b2 - a12 * b1) / det));
+              continue;
+            }
+          }
+          // Single-view fallback: place LED on the camera-facing surface of the tree cone
+          const o0 = list[0];
+          const coneR = Math.max(0.15, 0.14 + ((s.y[i] + 1) / 2) * 0.78);
+          const uClamped = Math.max(-coneR, Math.min(coneR, o0.u));
+          const depth = Math.sqrt(Math.max(0, coneR * coneR - uClamped * uClamped));
+          s.x[i] = uClamped * Math.cos(o0.rad) + depth * Math.sin(o0.rad);
+          s.z[i] = -uClamped * Math.sin(o0.rad) + depth * Math.cos(o0.rad);
+        }
+        // Auto-advance angle selector (+90°) for the next pass!
+        const angEl = document.getElementById('cal-twinkly-angle');
+        if (angEl) angEl.value = String((angDeg + 90) % 360);
+      } else {
+        // 2D multi-pass alignment
+        let offX = 0, offY = 0, scaleX = 1, scaleY = 1;
+        if (s.pass > 1) {
+          const shared = [];
+          for (let i = 0; i < N; i++) {
+            if (s.state[i] === 2 && cnt[i] >= 2) {
+              shared.push({ ox: s.x[i], oy: s.y[i], nx: sumX[i] / cnt[i], ny: sumY[i] / cnt[i] });
+            }
+          }
+          if (shared.length >= 2) {
+            const mean = (arr, fn) => arr.reduce((a, b) => a + fn(b), 0) / arr.length;
+            const mOX = mean(shared, (p) => p.ox), mOY = mean(shared, (p) => p.oy);
+            const mNX = mean(shared, (p) => p.nx), mNY = mean(shared, (p) => p.ny);
+            const varOX = mean(shared, (p) => Math.abs(p.ox - mOX));
+            const varNX = mean(shared, (p) => Math.abs(p.nx - mNX));
+            const varOY = mean(shared, (p) => Math.abs(p.oy - mOY));
+            const varNY = mean(shared, (p) => Math.abs(p.ny - mNY));
+            if (varNX > 3) scaleX = Math.max(0.5, Math.min(2.0, varOX / varNX));
+            if (varNY > 3) scaleY = Math.max(0.5, Math.min(2.0, varOY / varNY));
+            offX = mOX - mNX * scaleX;
+            offY = mOY - mNY * scaleY;
+          }
+        }
+        for (let i = 0; i < N; i++) {
+          if (cnt[i] >= 1) {
+            const ax = (sumX[i] / cnt[i]) * scaleX + offX;
+            const ay = (sumY[i] / cnt[i]) * scaleY + offY;
+            if (s.state[i] === 2) {
+              const wOld = s.weight[i], wNew = cnt[i];
+              s.x[i] = (s.x[i] * wOld + ax * wNew) / (wOld + wNew);
+              s.y[i] = (s.y[i] * wOld + ay * wNew) / (wOld + wNew);
+              s.weight[i] = wOld + wNew;
+            } else {
+              s.x[i] = ax; s.y[i] = ay; s.weight[i] = cnt[i];
+              s.state[i] = cnt[i] >= 2 ? 2 : 1;
+            }
           }
         }
       }
@@ -876,6 +956,7 @@ export class CalibrationStudio {
         const f = (i - prev) / (next - prev);
         s.x[i] = s.x[prev] + (s.x[next] - s.x[prev]) * f;
         s.y[i] = s.y[prev] + (s.y[next] - s.y[prev]) * f;
+        s.z[i] = s.z[prev] + (s.z[next] - s.z[prev]) * f;
         s.state[i] = 1; // Orange (estimated from surrounding LEDs)
       }
     }
@@ -894,12 +975,19 @@ export class CalibrationStudio {
       }
     }
     if (!Number.isFinite(minX)) return;
-    const spanX = Math.max(1, maxX - minX);
-    const spanY = Math.max(1, maxY - minY);
+    const midX = (minX + maxX) * 0.5;
+    const midY = (minY + maxY) * 0.5;
+    const spanX = Math.max(0.001, maxX - minX);
+    const spanY = Math.max(0.001, maxY - minY);
+    const availW = Math.max(20, this.overlay.width - 28);
+    const availH = Math.max(20, this.overlay.height - 28);
+    const scale = Math.min(availW / spanX, availH / spanY);
+    const cx = this.overlay.width * 0.5;
+    const cy = this.overlay.height * 0.5;
     for (let i = 0; i < s.N; i++) {
       if (s.state[i] === 0) continue;
-      const px = 14 + ((s.x[i] - minX) / spanX) * (this.overlay.width - 28);
-      const py = 14 + ((s.y[i] - minY) / spanY) * (this.overlay.height - 28);
+      const px = cx + (s.x[i] - midX) * scale;
+      const py = cy + (s.y[i] - midY) * scale;
       ctx.fillStyle = s.state[i] === 2 ? '#22c55e' : '#f97316';
       ctx.beginPath();
       ctx.arc(px, py, 3.2, 0, Math.PI * 2);
@@ -924,42 +1012,77 @@ export class CalibrationStudio {
         const f = (i - prev) / (next - prev);
         s.x[i] = s.x[prev] + (s.x[next] - s.x[prev]) * f;
         s.y[i] = s.y[prev] + (s.y[next] - s.y[prev]) * f;
+        s.z[i] = s.z[prev] + (s.z[next] - s.z[prev]) * f;
         s.state[i] = 1;
       } else if (prev >= 0) {
-        s.x[i] = s.x[prev]; s.y[i] = s.y[prev]; s.state[i] = 1;
+        s.x[i] = s.x[prev]; s.y[i] = s.y[prev]; s.z[i] = s.z[prev]; s.state[i] = 1;
       } else if (next >= 0) {
-        s.x[i] = s.x[next]; s.y[i] = s.y[next]; s.state[i] = 1;
+        s.x[i] = s.x[next]; s.y[i] = s.y[next]; s.z[i] = s.z[next]; s.state[i] = 1;
       }
     }
 
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    const xs = [], ys = [], zs = [];
     for (let i = 0; i < N; i++) {
       if (s.state[i] > 0) {
-        if (s.x[i] < minX) minX = s.x[i]; if (s.x[i] > maxX) maxX = s.x[i];
-        if (s.y[i] < minY) minY = s.y[i]; if (s.y[i] > maxY) maxY = s.y[i];
+        xs.push(s.x[i]); ys.push(s.y[i]); zs.push(s.z[i]);
       }
     }
-    const spanX = Math.max(1, maxX - minX);
-    const spanY = Math.max(1, maxY - minY);
+    const robustBounds = (arr) => {
+      if (!arr.length) return [0, 1];
+      arr.sort((a, b) => a - b);
+      const trim = arr.length >= 25 ? Math.floor(arr.length / 50) : 0;
+      return [arr[trim], arr[arr.length - 1 - trim]];
+    };
+    const [minX, maxX] = robustBounds(xs);
+    const [minY, maxY] = robustBounds(ys);
+    const [minZ, maxZ] = robustBounds(zs);
+    const midX = (minX + maxX) * 0.5;
+    const midY = (minY + maxY) * 0.5;
+    const midZ = (minZ + maxZ) * 0.5;
+    const spanX = Math.max(0.001, maxX - minX);
+    const spanY = Math.max(0.001, maxY - minY);
+    const spanZ = Math.max(0.001, maxZ - minZ);
+    const maxSpan2D = Math.max(0.001, spanX, spanY);
+    const maxSpan3D = s.mode === '3d' ? Math.max(maxSpan2D, spanZ) : maxSpan2D;
+    const usable = 920; // strictly centered at (500, 500, 500) inside [40..960]
+
     const customMap = new Array(N * 2);
+    const customMap3d = s.mode === '3d' ? new Array(N * 3) : [];
     for (let i = 0; i < N; i++) {
-      if (s.state[i] > 0 && Number.isFinite(minX)) {
-        customMap[i * 2] = Math.max(0, Math.min(1000, Math.round(((s.x[i] - minX) / spanX) * 1000)));
-        customMap[i * 2 + 1] = Math.max(0, Math.min(1000, Math.round(((s.y[i] - minY) / spanY) * 1000)));
+      if (s.state[i] > 0 && xs.length > 0) {
+        const nx2 = Math.max(0, Math.min(1000, Math.round(500 + ((s.x[i] - midX) / maxSpan2D) * usable)));
+        const ny2 = Math.max(0, Math.min(1000, Math.round(500 + ((s.y[i] - midY) / maxSpan2D) * usable)));
+        customMap[i * 2] = nx2;
+        customMap[i * 2 + 1] = ny2;
+        if (s.mode === '3d') {
+          const nx3 = Math.max(0, Math.min(1000, Math.round(500 + ((s.x[i] - midX) / maxSpan3D) * usable)));
+          const ny3 = Math.max(0, Math.min(1000, Math.round(500 + ((s.y[i] - midY) / maxSpan3D) * usable)));
+          const nz3 = Math.max(0, Math.min(1000, Math.round(500 + ((s.z[i] - midZ) / maxSpan3D) * usable)));
+          customMap3d[i * 3] = nx3;
+          customMap3d[i * 3 + 1] = ny3;
+          customMap3d[i * 3 + 2] = nz3;
+        }
       } else {
-        customMap[i * 2] = Math.round(((i % W) / Math.max(1, W - 1)) * 1000);
-        customMap[i * 2 + 1] = Math.round((Math.floor(i / W) / Math.max(1, H - 1)) * 1000);
+        const nx = Math.round(40 + ((i % W) / Math.max(1, W - 1)) * usable);
+        const ny = Math.round(40 + (Math.floor(i / W) / Math.max(1, H - 1)) * usable);
+        customMap[i * 2] = nx;
+        customMap[i * 2 + 1] = ny;
+        if (s.mode === '3d') {
+          customMap3d[i * 3] = nx; customMap3d[i * 3 + 1] = ny; customMap3d[i * 3 + 2] = 500;
+        }
       }
     }
 
     this.device.customMap = customMap;
+    if (s.mode === '3d') this.device.customMap3d = customMap3d;
+    const savedMode = s.mode;
     this._tw3d = null;
     await this._saveDevice();
     this._updateMapBadge();
     this._drawMapEditor();
     this._syncCameraButtons();
-    this._setStatus(`✅ Map 3D enregistrée (${N} LEDs) ! Vous pouvez aussi l'exporter vers WLED (/ledmap.json) ou xLights.`);
-    this.app.toast(`🎄 Mappage 3D enregistré (${N} LEDs) !`, 'ok');
+    this._setStatus(`✅ Map ${savedMode.toUpperCase()} enregistrée (${N} LEDs) ! Disponible immédiatement dans le Studio 3D, WLED (/ledmap.json) et xLights.`);
+    this.app.toast(`🎄 Mappage ${savedMode.toUpperCase()} enregistré (${N} LEDs) !`, 'ok');
     await this.pushPattern('colorbars');
   }
 

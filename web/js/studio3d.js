@@ -202,22 +202,46 @@ export class Studio3D {
       }
       if (badge) badge.textContent = `✅ Carte 3D réelle (${count} LEDs)`;
     } else if (Array.isArray(dev.customMap) && dev.customMap.length >= 4) {
-      // Lift 2D customMap onto a realistic 3D cone so user can still orbit 360°!
+      // Project 2D customMap cleanly onto a full 3D conical surface so orbiting 360° shows real depth!
       const count = Math.floor(dev.customMap.length / 2);
       this.points = [];
       for (let i = 0; i < count; i++) {
         const nx = (dev.customMap[i * 2] / 500) - 1;
         const ny = (dev.customMap[i * 2 + 1] / 500) - 1;
-        const maxR = Math.max(0.12, ((ny + 1) / 2) * 0.85);
-        const z = Math.sqrt(Math.max(0, maxR * maxR - nx * nx)) * (i % 2 === 0 ? 1 : -1);
-        this.points.push({ x: nx, y: ny, z });
+        const coneR = Math.max(0.16, 0.14 + ((ny + 1) / 2) * 0.78);
+        const clampedX = Math.max(-coneR, Math.min(coneR, nx * 0.92));
+        const z = Math.sqrt(Math.max(0, coneR * coneR - clampedX * clampedX)) * ((i % 2 === 0) ? 1 : -1);
+        this.points.push({ x: clampedX, y: ny * 0.92, z });
       }
-      if (badge) badge.textContent = `📐 Carte 2D projetée en 3D (${count} LEDs) — cliquez "Importer 3D Twinkly" si dispo`;
+      if (badge) badge.textContent = `📐 Carte 2D projetée en 3D (${count} LEDs) — cliquez "Importer carte 3D Twinkly" si mappé 3D`;
     } else {
       this._initDefaultPoints(n);
       if (badge) badge.textContent = `🎄 Cône 3D généré (${n} LEDs) — cliquez "Importer 3D Twinkly" pour vos vraies positions`;
+      return;
     }
+    this._centerAndFitPoints();
     this._resetFrames();
+  }
+
+  _centerAndFitPoints() {
+    if (!this.points.length) return;
+    const xs = this.points.map((p) => p.x).sort((a, b) => a - b);
+    const ys = this.points.map((p) => p.y).sort((a, b) => a - b);
+    const zs = this.points.map((p) => p.z).sort((a, b) => a - b);
+    const trim = xs.length >= 25 ? Math.floor(xs.length / 50) : 0;
+    const minX = xs[trim], maxX = xs[xs.length - 1 - trim];
+    const minY = ys[trim], maxY = ys[ys.length - 1 - trim];
+    const minZ = zs[trim], maxZ = zs[zs.length - 1 - trim];
+    const cx = (minX + maxX) * 0.5;
+    const cy = (minY + maxY) * 0.5;
+    const cz = (minZ + maxZ) * 0.5;
+    const maxSpan = Math.max(0.001, maxX - minX, maxY - minY, maxZ - minZ);
+    const k = 1.72 / maxSpan; // fit cleanly inside [-0.86..+0.86] around (0, 0, 0)
+    for (const p of this.points) {
+      p.x = (p.x - cx) * k;
+      p.y = (p.y - cy) * k;
+      p.z = (p.z - cz) * k;
+    }
   }
 
   _initDefaultPoints(count) {
@@ -239,9 +263,7 @@ export class Studio3D {
 
   _resetFrames() {
     const N = this.points.length;
-    const f0 = new Uint8Array(N * 3);
-    // Subtle dark-green tree base so all 600 LEDs are immediately visible on the cone!
-    for (let i = 0; i < N; i++) { f0[i * 3] = 4; f0[i * 3 + 1] = 28; f0[i * 3 + 2] = 10; }
+    const f0 = new Uint8Array(N * 3); // Start OFF (0,0,0) -> rendered as crisp high-contrast silver LED beads!
     this.frames = [f0];
     this.curFrame = 0;
     this._updateFrameBadge();
@@ -449,25 +471,29 @@ export class Studio3D {
 
       const ctx = this.ctx;
       const cw = this.canvas.width, ch = this.canvas.height;
-      ctx.fillStyle = '#060a14';
+      // Rich dark slate gradient background for crisp contrast on both OFF and ON LEDs
+      const bgGrad = ctx.createRadialGradient(cw / 2, ch * 0.45, 20, cw / 2, ch * 0.5, cw * 0.65);
+      bgGrad.addColorStop(0, '#172033');
+      bgGrad.addColorStop(1, '#090e1a');
+      ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, cw, ch);
 
-      // Subtle 3D floor ellipse guide
-      ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+      // Subtle 3D floor ellipse & axis guide
+      ctx.strokeStyle = 'rgba(148,163,184,0.28)';
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.ellipse(cw / 2, ch * 0.88, cw * 0.28, ch * 0.06, 0, 0, Math.PI * 2);
+      ctx.ellipse(cw / 2, ch * 0.88, cw * 0.30, ch * 0.065, 0, 0, Math.PI * 2);
       ctx.stroke();
 
       const cosY = Math.cos(this.rotY), sinY = Math.sin(this.rotY);
       const cosX = Math.cos(this.rotX), sinX = Math.sin(this.rotX);
       const fr = this.frames[this.curFrame];
-      const scale = Math.min(cw, ch) * 0.40;
+      const scale = Math.min(cw, ch) * 0.41;
       const fov = 3.2;
 
       const proj = new Array(this.points.length);
       for (let i = 0; i < this.points.length; i++) {
         const p = this.points[i];
-        // Rotate around Y (360° orbit) then X (tilt)
         const x1 = p.x * cosY - p.z * sinY;
         const z1 = p.x * sinY + p.z * cosY;
         const y2 = p.y * cosX - z1 * sinX;
@@ -481,30 +507,43 @@ export class Studio3D {
           persp,
         };
       }
-      // Sort back-to-front (painter's algorithm)
       proj.sort((a, b) => a.rz - b.rz);
       this._projected = proj;
 
       for (const p of proj) {
-        const r = fr ? fr[p.idx * 3] : 20;
-        const g = fr ? fr[p.idx * 3 + 1] : 50;
-        const b = fr ? fr[p.idx * 3 + 2] : 25;
-        const lit = (r + g + b) > 20;
-        const rad = Math.max(2.0, (lit ? 4.2 : 2.6) * p.persp);
-        const depthAlpha = Math.max(0.28, Math.min(1, (p.rz + 1.3) / 2.0));
+        const r = fr ? fr[p.idx * 3] : 0;
+        const g = fr ? fr[p.idx * 3 + 1] : 0;
+        const b = fr ? fr[p.idx * 3 + 2] : 0;
+        const lit = (r + g + b) >= 24;
+        const front = p.rz >= -0.12;
+        const rad = Math.max(2.6, (lit ? 4.6 : (front ? 3.5 : 2.5)) * p.persp);
+        const depthAlpha = Math.max(0.38, Math.min(1, (p.rz + 1.35) / 1.95));
 
         if (lit) {
-          ctx.fillStyle = `rgba(${r},${g},${b},${(depthAlpha * 0.28).toFixed(2)})`;
+          // Bright luminous LED glow + crisp core
+          ctx.fillStyle = `rgba(${r},${g},${b},${(depthAlpha * 0.32).toFixed(2)})`;
           ctx.beginPath();
-          ctx.arc(p.sx, p.sy, rad * 2.1, 0, Math.PI * 2);
+          ctx.arc(p.sx, p.sy, rad * 2.2, 0, Math.PI * 2);
           ctx.fill();
+
+          ctx.fillStyle = `rgba(${r},${g},${b},${depthAlpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(p.sx, p.sy, rad, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // High-visibility OFF LED bead (silver-slate dot with bright rim so every LED is clearly visible!)
+          ctx.fillStyle = front
+            ? `rgba(148,163,184,${(depthAlpha * 0.78).toFixed(2)})`
+            : `rgba(100,116,139,${(depthAlpha * 0.42).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(p.sx, p.sy, rad, 0, Math.PI * 2);
+          ctx.fill();
+          if (front) {
+            ctx.strokeStyle = `rgba(226,232,240,${(depthAlpha * 0.55).toFixed(2)})`;
+            ctx.lineWidth = 0.9;
+            ctx.stroke();
+          }
         }
-        ctx.fillStyle = lit
-          ? `rgba(${r},${g},${b},${depthAlpha.toFixed(2)})`
-          : `rgba(71,85,105,${(depthAlpha * 0.55).toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(p.sx, p.sy, rad, 0, Math.PI * 2);
-        ctx.fill();
       }
     };
     requestAnimationFrame(render);

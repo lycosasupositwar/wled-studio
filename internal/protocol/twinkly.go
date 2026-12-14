@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -268,45 +269,55 @@ func TwinklyFetchLayout3D(ctx context.Context, host string) ([]int, []int, bool,
 	if len(lay.Coordinates) < 2 {
 		return nil, nil, false, fmt.Errorf("no mapped coordinates in Twinkly")
 	}
-	minX, maxX := lay.Coordinates[0].X, lay.Coordinates[0].X
-	minY, maxY := lay.Coordinates[0].Y, lay.Coordinates[0].Y
-	minZ, maxZ := lay.Coordinates[0].Z, lay.Coordinates[0].Z
-	for _, c := range lay.Coordinates {
-		if c.X < minX {
-			minX = c.X
-		}
-		if c.X > maxX {
-			maxX = c.X
-		}
-		if c.Y < minY {
-			minY = c.Y
-		}
-		if c.Y > maxY {
-			maxY = c.Y
-		}
-		if c.Z < minZ {
-			minZ = c.Z
-		}
-		if c.Z > maxZ {
-			maxZ = c.Z
-		}
+	n := len(lay.Coordinates)
+	xs := make([]float64, n)
+	ys := make([]float64, n)
+	zs := make([]float64, n)
+	for i, c := range lay.Coordinates {
+		xs[i] = c.X
+		ys[i] = c.Y
+		zs[i] = c.Z
 	}
+	robustBounds := func(vals []float64) (float64, float64) {
+		cp := make([]float64, len(vals))
+		copy(cp, vals)
+		sort.Float64s(cp)
+		loIdx, hiIdx := 0, len(cp)-1
+		if len(cp) >= 25 {
+			trim := len(cp) / 50 // 2% trim on each side to ignore stray outlier LEDs
+			loIdx = trim
+			hiIdx = len(cp) - 1 - trim
+		}
+		return cp[loIdx], cp[hiIdx]
+	}
+	minX, maxX := robustBounds(xs)
+	minY, maxY := robustBounds(ys)
+	minZ, maxZ := robustBounds(zs)
+
 	spanX := maxX - minX
-	if spanX < 0.0001 {
-		spanX = 1
-	}
 	spanY := maxY - minY
-	if spanY < 0.0001 {
-		spanY = 1
-	}
 	spanZ := maxZ - minZ
 	is3D := spanZ > 0.001 || strings.Contains(strings.ToLower(lay.Source), "3d")
-	if spanZ < 0.0001 {
-		spanZ = 1
+
+	midX := (minX + maxX) * 0.5
+	midY := (minY + maxY) * 0.5
+	midZ := (minZ + maxZ) * 0.5
+
+	// Preserve true aspect ratio and strictly center around (500, 500, 500) with 4% clean margin!
+	maxSpan2D := spanX
+	if spanY > maxSpan2D {
+		maxSpan2D = spanY
+	}
+	if maxSpan2D < 0.0001 {
+		maxSpan2D = 1
+	}
+	maxSpan3D := maxSpan2D
+	if is3D && spanZ > maxSpan3D {
+		maxSpan3D = spanZ
 	}
 
 	clamp1000 := func(v float64) int {
-		iv := int(v * 1000.0)
+		iv := int(v + 0.5)
 		if iv < 0 {
 			return 0
 		}
@@ -316,18 +327,25 @@ func TwinklyFetchLayout3D(ctx context.Context, host string) ([]int, []int, bool,
 		return iv
 	}
 
-	out2D := make([]int, len(lay.Coordinates)*2)
-	out3D := make([]int, len(lay.Coordinates)*3)
+	out2D := make([]int, n*2)
+	out3D := make([]int, n*3)
+	const usable = 920.0 // maps [-0.5..+0.5] into [40..960], centered at 500
 	for i, c := range lay.Coordinates {
-		nx := clamp1000((c.X - minX) / spanX)
+		nx2 := clamp1000(500.0 + ((c.X-midX)/maxSpan2D)*usable)
 		// Twinkly Y axis points upward (1 = top, 0 = bottom), invert for screen coordinates (0 = top)
-		ny := clamp1000(1.0 - (c.Y-minY)/spanY)
-		nz := clamp1000((c.Z - minZ) / spanZ)
-		out2D[i*2] = nx
-		out2D[i*2+1] = ny
-		out3D[i*3] = nx
-		out3D[i*3+1] = ny
-		out3D[i*3+2] = nz
+		ny2 := clamp1000(500.0 - ((c.Y-midY)/maxSpan2D)*usable)
+		out2D[i*2] = nx2
+		out2D[i*2+1] = ny2
+
+		nx3 := clamp1000(500.0 + ((c.X-midX)/maxSpan3D)*usable)
+		ny3 := clamp1000(500.0 - ((c.Y-midY)/maxSpan3D)*usable)
+		nz3 := 500
+		if is3D {
+			nz3 = clamp1000(500.0 + ((c.Z-midZ)/maxSpan3D)*usable)
+		}
+		out3D[i*3] = nx3
+		out3D[i*3+1] = ny3
+		out3D[i*3+2] = nz3
 	}
 	return out2D, out3D, is3D, nil
 }

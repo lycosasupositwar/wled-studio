@@ -493,28 +493,30 @@ export class DeviceManager {
         ...wledList.map((f) => ({ ...f, _kind: 'wled' })),
         ...twList.map((f) => ({ ...f, _kind: 'twinkly' })),
       ];
+      this._lastFound = found;
       if (found.length === 0) {
         this.discoveredEl.innerHTML = `<div class="muted">Aucun appareil WLED ou Twinkly détecté automatiquement sur le réseau local. Ajoutez-le manuellement avec son IP.</div>`;
       } else {
         this.discoveredEl.innerHTML = `
           <div class="row-between mb-8"><strong>${found.length} contrôleur(s) trouvé(s) (WLED + Twinkly) :</strong></div>
           <div class="row-gap">
-            ${found.map((f) => {
+            ${found.map((f, idx) => {
               const tag = f._kind === 'twinkly' ? '🎄 Twinkly' : '💡 WLED';
               const meta = f._kind === 'twinkly'
-                ? `${f.ledCount} LEDs${f.hasLayout ? ' + carte auto' : ''}`
+                ? `${f.ledCount} LEDs${f.is3d ? ' • Carte 3D prête' : (f.hasLayout ? ' • Carte 2D prête' : '')}`
                 : (f.matrixW ? `${f.matrixW}×${f.matrixH}` : `${f.ledCount} LEDs`);
               return `
-                <button class="btn btn-soft btn-sm" data-add-found='${escapeHTML(JSON.stringify(f))}'>
+                <button class="btn btn-soft btn-sm" data-add-idx="${idx}">
                   + ${tag} ${escapeHTML(f.name || f.host)} (${escapeHTML(f.host)} • ${meta})
                 </button>
               `;
             }).join('')}
           </div>
         `;
-        this.discoveredEl.querySelectorAll('button[data-add-found]').forEach((b) => {
+        this.discoveredEl.querySelectorAll('button[data-add-idx]').forEach((b) => {
           b.addEventListener('click', () => {
-            const info = JSON.parse(b.dataset.addFound);
+            const info = this._lastFound[Number(b.dataset.addIdx)];
+            if (!info) return;
             if (info._kind === 'twinkly') {
               this._pendingCustomMap = Array.isArray(info.customMap) ? info.customMap : null;
               this._pendingCustomMap3D = Array.isArray(info.customMap3d) ? info.customMap3d : null;
@@ -532,9 +534,14 @@ export class DeviceManager {
                 serpentine: false,
                 colorOrder: 'RGB',
                 customMap: info.customMap || [],
+                customMap3d: info.customMap3d || [],
               });
+              if (info.is3d) {
+                this.app.toast(`🎄 Carte 3D Twinkly (${Math.floor((info.customMap3d?.length || 0) / 3)} LEDs) déjà pré-chargée !`, 'ok');
+              }
             } else {
               this._pendingCustomMap = null;
+              this._pendingCustomMap3D = null;
               this.openModal({
                 name: info.name || `WLED ${info.host}`,
                 host: info.host,

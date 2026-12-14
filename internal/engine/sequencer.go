@@ -76,33 +76,31 @@ func (m *Manager) StartSequence(seq config.Sequence, animStore *config.Animation
 				if w <= 0 || h <= 0 {
 					continue
 				}
+				// Detect if this track hosts a Singing Character (Tree/Bulb/Snowman/Pumpkin/Coro Prop)
+				// so its outline & blinking eyes stay continuously lit with ZERO blackouts between lyrics!
+				var baseSinging *config.SequenceClip
+				for i := range tr.Clips {
+					if tr.Clips[i].Effect == "singing" || tr.Clips[i].Effect == "singing-prop" {
+						cCopy := tr.Clips[i]
+						baseSinging = &cCopy
+						break
+					}
+				}
+
 				// Check if an active clip on this track drives a physical Coro Singing Prop by exact LED zones!
 				var propClip *config.SequenceClip
-				var propLocalT, propAlpha float64
+				var propLocalT float64
 				for i := range tr.Clips {
 					clip := tr.Clips[i]
 					if elapsed >= clip.StartSec && elapsed <= clip.EndSec && clip.Effect == "singing-prop" {
-						lt := elapsed - clip.StartSec
-						cd := math.Max(0.05, clip.EndSec-clip.StartSec)
-						al := 1.0
-						if clip.FadeIn > 0 && lt < clip.FadeIn {
-							al = math.Min(al, lt/clip.FadeIn)
-						}
-						if clip.FadeOut > 0 && (cd-lt) < clip.FadeOut {
-							al = math.Min(al, (cd-lt)/clip.FadeOut)
-						}
-						if al < 0 {
-							al = 0
-						}
 						cCopy := clip
 						propClip = &cCopy
-						propLocalT = lt
-						propAlpha = al
+						propLocalT = elapsed - clip.StartSec
 						break
 					}
 				}
 				if propClip != nil {
-					m.renderSingingPropFrame(cfg, tr.TargetID, *propClip, propLocalT, propAlpha)
+					m.renderSingingPropFrame(cfg, tr.TargetID, *propClip, propLocalT, 1.0)
 					continue
 				}
 
@@ -158,19 +156,24 @@ func (m *Manager) StartSequence(seq config.Sequence, animStore *config.Animation
 				}
 
 				buf := make([]byte, w*h*3)
+				anyActive := false
 				for _, clip := range tr.Clips {
 					if elapsed >= clip.StartSec && elapsed <= clip.EndSec {
+						anyActive = true
 						localT := elapsed - clip.StartSec
 						clipDur := math.Max(0.05, clip.EndSec-clip.StartSec)
 						alpha := 1.0
-						if clip.FadeIn > 0 && localT < clip.FadeIn {
-							alpha = math.Min(alpha, localT/clip.FadeIn)
-						}
-						if clip.FadeOut > 0 && (clipDur-localT) < clip.FadeOut {
-							alpha = math.Min(alpha, (clipDur-localT)/clip.FadeOut)
-						}
-						if alpha < 0 {
-							alpha = 0
+						// Never fade singing character outlines to black between consecutive lyrics!
+						if clip.Effect != "singing" && clip.Effect != "singing-prop" {
+							if clip.FadeIn > 0 && localT < clip.FadeIn {
+								alpha = math.Min(alpha, localT/clip.FadeIn)
+							}
+							if clip.FadeOut > 0 && (clipDur-localT) < clip.FadeOut {
+								alpha = math.Min(alpha, (clipDur-localT)/clip.FadeOut)
+							}
+							if alpha < 0 {
+								alpha = 0
+							}
 						}
 						if clip.Effect == "animation" && clip.AnimationID != "" {
 							if entry, ok := animCache[clip.AnimationID]; ok && len(entry.frames) > 0 {
@@ -196,6 +199,20 @@ func (m *Manager) StartSequence(seq config.Sequence, animStore *config.Animation
 						}
 						renderSequenceClip(buf, w, h, clip, localT, alpha)
 					}
+				}
+				// Between lyric clips (intro, pauses, choir turns, outro), keep singing character outline & eyes lit!
+				if !anyActive && baseSinging != nil {
+					if baseSinging.Effect == "singing-prop" {
+						idleProp := *baseSinging
+						idleProp.Text = ""
+						idleProp.MouthTrack = "0"
+						m.renderSingingPropFrame(cfg, tr.TargetID, idleProp, elapsed, 1.0)
+						continue
+					}
+					idleClip := *baseSinging
+					idleClip.Text = ""
+					idleClip.MouthTrack = "0"
+					renderSequenceClip(buf, w, h, idleClip, elapsed, 1.0)
 				}
 				m.dispatcher.SendFrameTo(buf, w, h, "seq:"+seq.Name, cfg, tr.TargetID)
 			}

@@ -1003,8 +1003,8 @@ export class SequencerPro {
             color1: spec.color1,
             color2: spec.color2,
             speed: 1.0,
-            fadeIn: 0.08,
-            fadeOut: 0.08,
+            fadeIn: 0,
+            fadeOut: 0,
             text: ln.text,
           });
           added++;
@@ -1051,8 +1051,8 @@ export class SequencerPro {
       color1: spec.color1,
       color2: spec.color2,
       speed: 1.0,
-      fadeIn: 0.15,
-      fadeOut: 0.15,
+      fadeIn: 0,
+      fadeOut: 0,
       text: text.trim(),
     });
     this.selected = { trackIdx, clipIdx: tr.clips.length - 1 };
@@ -1556,12 +1556,19 @@ export class SequencerPro {
       ctx.fillRect(bx, by, boxW, boxH);
       ctx.strokeRect(bx, by, boxW, boxH);
 
-      const active = tr.clips.find((c) => tSec >= c.startSec && tSec <= c.endSec);
+      let active = tr.clips.find((c) => tSec >= c.startSec && tSec <= c.endSec);
+      if (!active) {
+        // Keep singing character outline & blinking eyes continuously lit between lyric phrases!
+        const baseSing = tr.clips.find((c) => c.effect === 'singing' || c.effect === 'singing-prop');
+        if (baseSing) {
+          active = { ...baseSing, startSec: 0, endSec: this.seq.durationSec, fadeIn: 0, fadeOut: 0, text: '', mouthTrack: '0' };
+        }
+      }
       const hasLight = Boolean(active && active.effect !== 'blackout');
       const localT = hasLight ? (tSec - active.startSec) * (active.speed || 1) : 0;
       const clipDur = hasLight ? Math.max(0.05, active.endSec - active.startSec) : 1;
       let alpha = 1;
-      if (hasLight) {
+      if (hasLight && active.effect !== 'singing' && active.effect !== 'singing-prop') {
         if (active.fadeIn > 0 && (tSec - active.startSec) < active.fadeIn) alpha = Math.min(alpha, (tSec - active.startSec) / active.fadeIn);
         if (active.fadeOut > 0 && (clipDur - (tSec - active.startSec)) < active.fadeOut) alpha = Math.min(alpha, (clipDur - (tSec - active.startSec)) / active.fadeOut);
       }

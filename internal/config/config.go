@@ -196,6 +196,7 @@ type SequenceClip struct {
 	Text        string  `json:"text,omitempty"`
 	Character   string  `json:"character,omitempty"`   // tree | bulb | snowman | pumpkin (for singing effect)
 	AnimationID string  `json:"animationId,omitempty"` // saved 2D Pixel Art or 3D Tree animation ID
+	MouthTrack  string  `json:"mouthTrack,omitempty"`  // 16 fps vocal-wave-synced mouth shapes ("0".."4")
 }
 
 // SequenceTrack binds a list of timed clips to a specific target ("all", deviceId, or "room:<id>").

@@ -53,7 +53,8 @@ export class SequencerPro {
     this._audioEl = new Audio();
     this._audioEl.crossOrigin = 'anonymous';
     this._activeAudioFile = '';
-    this._wavePeaksMap = new Map(); // file -> Float32Array
+    this._wavePeaksMap = new Map(); // file -> Float32Array (visual waveform)
+    this._vocalEnvMap = new Map();  // file -> { fps: 16, env: Float32Array } (300-3000 Hz vocal-band envelope!)
     this._stageBgImg = null;
     this._savedList = [];
 
@@ -690,13 +691,112 @@ export class SequencerPro {
       for (let i = 0; i < bins; i++) {
         peaks[i] = Math.min(1, Math.pow(peaks[i] / globalMax, 0.85));
       }
+
+      // Extract high-resolution 16 Hz (62.5 ms) VOCAL-BAND (300-3000 Hz) RMS envelope for real wave lip-sync!
+      const sr = buf.sampleRate || 8000;
+      const envFps = 16;
+      const hop = Math.max(1, Math.floor(sr / envFps));
+      const nFrames = Math.max(1, Math.ceil(ch.length / hop));
+      const vocalEnv = new Float32Array(nFrames);
+      // Simple 1st-order high-pass (~300 Hz, strips kick drums/bass) + low-pass (~3000 Hz, strips hi-hat hiss)
+      let hp = 0, prevX = 0, lp = 0;
+      let envMax = 0.001;
+      for (let f = 0; f < nFrames; f++) {
+        const start = f * hop;
+        const end = Math.min(ch.length, start + hop);
+        let sumSq = 0;
+        for (let i = start; i < end; i++) {
+          const x = ch[i];
+          hp = 0.78 * (hp + x - prevX);
+          prevX = x;
+          lp = lp + 0.55 * (hp - lp);
+          sumSq += lp * lp;
+        }
+        const rms = Math.sqrt(sumSq / Math.max(1, end - start));
+        vocalEnv[f] = rms;
+        if (rms > envMax) envMax = rms;
+      }
+      for (let f = 0; f < nFrames; f++) {
+        vocalEnv[f] = Math.min(1, vocalEnv[f] / envMax);
+      }
+      this._vocalEnvMap.set(remoteKey, { fps: envFps, env: vocalEnv });
     } catch {
       for (let i = 0; i < bins; i++) {
         peaks[i] = 0.15 + 0.55 * Math.abs(Math.sin(i * 0.25) * Math.cos(i * 0.09));
       }
     }
     this._wavePeaksMap.set(remoteKey, peaks);
+    this._bakeAllSingingMouthTracks();
     this.renderTimeline();
+  }
+
+  _bakeMouthTrackForClip(clip) {
+    if (!clip || (clip.effect !== 'singing' && clip.effect !== 'singing-prop')) return false;
+    const aClips = this.seq.audioClips || [];
+    const ac = aClips.find((c) => clip.startSec >= c.startSec - 0.5 && clip.startSec < c.startSec + c.durationSec);
+    if (!ac) return false;
+    const vData = this._vocalEnvMap.get(ac.file);
+    if (!vData || !vData.env || vData.env.length === 0) return false;
+
+    const fps = vData.fps || 16;
+    const env = vData.env;
+    const dur = Math.max(0.2, (clip.endSec || 5) - (clip.startSec || 0));
+    const nFrames = Math.max(2, Math.min(4800, Math.ceil(dur * fps)));
+    const baseFileSec = Math.max(0, (ac.trimStartSec || 0) + (clip.startSec - ac.startSec));
+
+    // Sample local vocal envelope slice for this lyric phrase
+    const vals = new Float32Array(nFrames);
+    const sorted = [];
+    for (let f = 0; f < nFrames; f++) {
+      const idx = Math.floor((baseFileSec + f / fps) * fps);
+      const v = (idx >= 0 && idx < env.length) ? env[idx] : 0;
+      vals[f] = v;
+      sorted.push(v);
+    }
+    sorted.sort((a, b) => a - b);
+    // Adaptive dynamic range per phrase so both soft verses & loud choruses articulate crisply!
+    const floor = sorted[Math.floor(sorted.length * 0.14)] || 0;
+    const ceil = Math.max(floor + 0.04, sorted[Math.floor(sorted.length * 0.94)] || 0.2);
+
+    let track = '';
+    let prevMouth = 0;
+    for (let f = 0; f < nFrames; f++) {
+      const v = vals[f];
+      const prevV = f > 0 ? vals[f - 1] : v;
+      const norm = Math.max(0, Math.min(1, (v - floor) / (ceil - floor)));
+      const rise = (v - prevV) / (ceil - floor);
+      const prog = f / nFrames;
+      const vowelHint = syllableMouthAtJS(clip.text || 'LA LA', prog, -1);
+
+      let m = 0;
+      if (v < 0.035 || (norm < 0.16 && rise < 0.08)) {
+        m = 0; // Real silence / breath dip -> mouth closed!
+      } else if (norm < 0.38) {
+        m = (vowelHint === 2) ? 2 : 1; // Soft vocal -> narrow E/I or small O
+      } else if (norm < 0.68) {
+        m = (vowelHint === 2) ? 2 : 3; // Medium vocal -> O or medium open
+      } else {
+        m = 4; // Strong vocal peak -> wide open A/belt!
+      }
+      // Gentle hysteresis on sudden 1-frame drop from wide open to closed
+      if (prevMouth === 4 && m === 0 && f + 1 < nFrames && vals[f + 1] > floor + (ceil - floor) * 0.3) {
+        m = 2;
+      }
+      prevMouth = m;
+      track += String(m);
+    }
+    clip.mouthTrack = track;
+    return true;
+  }
+
+  _bakeAllSingingMouthTracks() {
+    let count = 0;
+    for (const tr of (this.seq.tracks || [])) {
+      for (const c of (tr.clips || [])) {
+        if (this._bakeMouthTrackForClip(c)) count++;
+      }
+    }
+    return count;
   }
 
   async uploadAudio(file) {
@@ -896,10 +996,11 @@ export class SequencerPro {
     if (totalAligned === 0) {
       return this.app.toast('Aucun bloc chantant ou forme d’onde disponible à recaler', 'err');
     }
+    this._bakeAllSingingMouthTracks();
     this.renderTimeline();
     this.renderStage(this.playTime);
     const sign = lastShift >= 0 ? '+' : '';
-    this.app.toast(`🎯 ${totalAligned} blocs chantants recalés sur la forme d’onde (décalage ${sign}${lastShift.toFixed(1)}s) !`, 'ok');
+    this.app.toast(`🎯 ${totalAligned} blocs chantants recalés + synchro labiale vocale 16 Hz calculée (${sign}${lastShift.toFixed(1)}s) !`, 'ok');
   }
 
   async fetchSyncedLyricsForClip(audioClip, silentAuto = false) {
@@ -971,6 +1072,7 @@ export class SequencerPro {
       const firstTi = targetTrackIndices[0] || 0;
       const firstTr = this.seq.tracks[firstTi];
       this.selected = firstTr && firstTr.clips.length > 0 ? { trackIdx: firstTi, clipIdx: firstTr.clips.length - 1 } : null;
+      this._bakeAllSingingMouthTracks();
       this._syncInspector();
       this.renderTimeline();
       this.renderStage(this.playTime);
@@ -1012,6 +1114,7 @@ export class SequencerPro {
       text: text.trim(),
     });
     this.selected = { trackIdx, clipIdx: tr.clips.length - 1 };
+    this._bakeMouthTrackForClip(tr.clips[tr.clips.length - 1]);
     this._syncInspector();
     this.renderTimeline();
     this.renderStage(this.playTime);
@@ -1448,6 +1551,7 @@ export class SequencerPro {
         const onUp = () => {
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
+          this._bakeMouthTrackForClip(clip);
         };
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
@@ -1700,8 +1804,14 @@ function syllableMouthAtJS(text, progress, waveLvl = -1) {
 function sampleSingingFaceRGB(x, y, w, h, t, c1, c2, clip, waveLvl = -1) {
   const txt = (clip && clip.text) ? clip.text : 'LA LA LA !';
   const clipDur = clip ? Math.max(0.2, (clip.endSec || 5) - (clip.startSec || 0)) : 4;
-  const progress = Math.max(0, t) / clipDur;
-  const mouth = syllableMouthAtJS(txt, progress, waveLvl);
+  let mouth = 0;
+  if (clip && typeof clip.mouthTrack === 'string' && clip.mouthTrack.length > 0) {
+    const idx = Math.floor(Math.max(0, t) * 16);
+    mouth = (idx >= 0 && idx < clip.mouthTrack.length) ? (Number(clip.mouthTrack[idx]) || 0) : 0;
+  } else {
+    const progress = Math.max(0, t) / clipDur;
+    mouth = syllableMouthAtJS(txt, progress, waveLvl);
+  }
   const blink = (t % 3.6) > 3.44;
   const char = (clip && clip.character) ? clip.character : 'tree';
 

@@ -220,6 +220,32 @@ func (m *Manager) dimensionsForTarget(cfg config.AppConfig, targetID string) (in
 	return cfg.Matrix.Width, cfg.Matrix.Height
 }
 
+func mouthFromClip(clip config.SequenceClip, localT, clipDur float64) int {
+	if clip.MouthTrack != "" {
+		idx := int(localT * 16.0)
+		if idx < 0 || idx >= len(clip.MouthTrack) {
+			return 0
+		}
+		v := int(clip.MouthTrack[idx] - '0')
+		if v < 0 {
+			return 0
+		}
+		if v > 4 {
+			return 4
+		}
+		return v
+	}
+	spd := clip.Speed
+	if spd <= 0 {
+		spd = 1.0
+	}
+	txt := clip.Text
+	if txt == "" {
+		txt = "LA LA LA !"
+	}
+	return syllableMouthAt(txt, (localT*spd)/math.Max(0.2, clipDur))
+}
+
 func (m *Manager) renderSingingPropFrame(cfg config.AppConfig, targetID string, clip config.SequenceClip, localT, alpha float64) {
 	prop := cfg.SingingProp
 	or, og, ob := parseHexColor(prop.OutlineColor)
@@ -234,18 +260,9 @@ func (m *Manager) renderSingingPropFrame(cfg config.AppConfig, targetID string, 
 	if prop.MouthColor == "" {
 		mr, mg, mb = 255, 45, 95
 	}
-	spd := clip.Speed
-	if spd <= 0 {
-		spd = 1.0
-	}
-	txt := clip.Text
-	if txt == "" {
-		txt = "LA LA LA !"
-	}
 	clipDur := math.Max(0.2, clip.EndSec-clip.StartSec)
-	// Smooth syllable-weighted lip-sync across exact lyric duration
-	progress := (localT * spd) / clipDur
-	mouth := syllableMouthAt(txt, progress)
+	// Use baked 16 fps vocal-wave mouthTrack when available, fallback to syllable lip-sync
+	mouth := mouthFromClip(clip, localT, clipDur)
 	blink := math.Mod(localT, 3.6) > 3.44
 
 	scale := func(v byte) byte { return byte(float64(v) * alpha) }
@@ -520,18 +537,13 @@ func renderSequenceClip(buf []byte, w, h int, clip config.SequenceClip, localT, 
 		drawAutoText(tmp, w, h, txt, 0, h, int(t*14), r1, g1, b1)
 
 	case "singing":
-		// Singing Face (Tree / Bulb / Snowman / Pumpkin) proportionally lip-synced to clip duration!
-		txt := clip.Text
-		if txt == "" {
-			txt = "LA LA LA !"
-		}
+		// Singing Face (Tree / Bulb / Snowman / Pumpkin) locked to 16 fps vocal-wave mouthTrack!
 		char := clip.Character
 		if char == "" {
 			char = "tree"
 		}
 		clipDur := math.Max(0.2, clip.EndSec-clip.StartSec)
-		progress := t / clipDur
-		mouth := syllableMouthAt(txt, progress)
+		mouth := mouthFromClip(clip, localT, clipDur)
 		blink := math.Mod(localT, 3.6) > 3.44
 		drawSingingFace(tmp, w, h, char, mouth, blink, r1, g1, b1)
 

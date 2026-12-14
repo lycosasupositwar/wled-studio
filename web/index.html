@@ -11,9 +11,9 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>WLED Studio</title>
-  <link rel="stylesheet" href="css/tokens.css?v=89" />
-  <link rel="stylesheet" href="css/style.css?v=89" />
-  <link rel="stylesheet" href="css/themes.css?v=89" />
+  <link rel="stylesheet" href="css/tokens.css?v=90" />
+  <link rel="stylesheet" href="css/style.css?v=90" />
+  <link rel="stylesheet" href="css/themes.css?v=90" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -1852,6 +1852,7 @@
               <div class="row-gap" style="flex-wrap:wrap;">
                 <input type="file" id="seq-audio-file" accept="audio/*" class="hidden" />
                 <button type="button" id="btn-seq-upload-audio" class="btn btn-soft btn-sm">🎵 Importer Audio (MP3/WAV)</button>
+                <button type="button" id="btn-seq-auto-lyrics" class="btn btn-soft btn-sm" title="Cherche automatiquement les paroles horodatées (LRCLIB) et génère les blocs chantants sur la timeline">🎶 Auto-Paroles LRC</button>
                 <span id="seq-audio-label" class="muted-sm">Aucune piste audio</span>
               </div>
             </div>
@@ -2233,6 +2234,6 @@
   <video id="hidden-video" playsinline muted class="hidden"></video>
   <img id="hidden-image" class="hidden" alt="" />
 
-  <script type="module" src="js/app.js?v=89"></script>
+  <script type="module" src="js/app.js?v=90"></script>
 </body>
 </html>

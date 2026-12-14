@@ -623,3 +623,135 @@ func dlnaStop(ctx context.Context, ctrlURL string) error {
 	stopBody := `<u:Stop xmlns:u="urn:schemas-upnp-org:service:AVTransport:1"><InstanceID>0</InstanceID></u:Stop>`
 	return dlnaSOAP(ctx, ctrlURL, "Stop", stopBody)
 }
+
+/* ---- Automatic Synced Lyrics (LRC) Lookup via LRCLIB.net (Free, Open, Zero-Key API) ---- */
+
+type syncedLyricLine struct {
+	StartSec float64 `json:"startSec"`
+	EndSec   float64 `json:"endSec"`
+	Text     string  `json:"text"`
+}
+
+func parseLRC(lrc string, totalDuration float64) []syncedLyricLine {
+	var raw []syncedLyricLine
+	for _, line := range strings.Split(lrc, "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "[") {
+			continue
+		}
+		closeIdx := strings.IndexByte(line, ']')
+		if closeIdx < 4 {
+			continue
+		}
+		ts := line[1:closeIdx]
+		txt := strings.TrimSpace(line[closeIdx+1:])
+		if txt == "" {
+			continue
+		}
+		colon := strings.IndexByte(ts, ':')
+		if colon < 1 {
+			continue
+		}
+		var minF, secF float64
+		if _, err := fmt.Sscanf(ts[:colon], "%f", &minF); err != nil {
+			continue
+		}
+		if _, err := fmt.Sscanf(ts[colon+1:], "%f", &secF); err != nil {
+			continue
+		}
+		raw = append(raw, syncedLyricLine{
+			StartSec: minF*60.0 + secF,
+			Text:     txt,
+		})
+	}
+	for i := range raw {
+		if i+1 < len(raw) {
+			end := raw[i+1].StartSec - 0.1
+			if end < raw[i].StartSec+0.6 {
+				end = raw[i].StartSec + 0.6
+			}
+			raw[i].EndSec = end
+		} else {
+			end := raw[i].StartSec + 4.0
+			if totalDuration > raw[i].StartSec+0.5 && end > totalDuration {
+				end = totalDuration
+			}
+			raw[i].EndSec = end
+		}
+	}
+	return raw
+}
+
+func (s *Server) handleLyricsSync(w http.ResponseWriter, r *http.Request) {
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	if q == "" {
+		writeError(w, http.StatusBadRequest, "missing query q")
+		return
+	}
+	var wantDur float64
+	_, _ = fmt.Sscanf(r.URL.Query().Get("duration"), "%f", &wantDur)
+
+	apiURL := "https://lrclib.net/api/search?q=" + url.QueryEscape(q)
+	ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiURL, nil)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	req.Header.Set("User-Agent", "WLED-Studio/1.0 (https://github.com/lycosasupositwar/wled-studio)")
+	resp, err := (&http.Client{Timeout: 6 * time.Second}).Do(req)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "LRCLIB inaccessible: "+err.Error())
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		writeError(w, http.StatusBadGateway, fmt.Sprintf("LRCLIB HTTP %d", resp.StatusCode))
+		return
+	}
+
+	var results []struct {
+		TrackName    string  `json:"trackName"`
+		ArtistName   string  `json:"artistName"`
+		Duration     float64 `json:"duration"`
+		SyncedLyrics string  `json:"syncedLyrics"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&results); err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+
+	bestIdx := -1
+	bestDiff := 1e9
+	for i, res := range results {
+		if strings.TrimSpace(res.SyncedLyrics) == "" {
+			continue
+		}
+		diff := 0.0
+		if wantDur > 0 && res.Duration > 0 {
+			diff = res.Duration - wantDur
+			if diff < 0 {
+				diff = -diff
+			}
+		}
+		if bestIdx == -1 || diff < bestDiff {
+			bestIdx = i
+			bestDiff = diff
+		}
+	}
+	if bestIdx == -1 {
+		writeError(w, http.StatusNotFound, "Aucune parole synchronisée trouvée pour ce titre")
+		return
+	}
+
+	chosen := results[bestIdx]
+	lines := parseLRC(chosen.SyncedLyrics, wantDur)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":         true,
+		"trackName":  chosen.TrackName,
+		"artistName": chosen.ArtistName,
+		"duration":   chosen.Duration,
+		"lines":      lines,
+	})
+}

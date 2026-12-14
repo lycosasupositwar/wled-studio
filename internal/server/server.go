@@ -173,6 +173,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/sequences", s.handleSequences)
 	s.mux.HandleFunc("/api/sequences/", s.handleSequenceByID)
 	s.mux.HandleFunc("/api/sequences/play", s.handleSequencePlay)
+	s.mux.HandleFunc("/api/lyrics/sync", s.handleLyricsSync)
 
 	// Twinkly Native LAN Support (UDP 7777 RT v3 + Auto-Discovery + Layout Import + Power)
 	s.mux.HandleFunc("/api/twinkly/discover", s.handleTwinklyDiscover)

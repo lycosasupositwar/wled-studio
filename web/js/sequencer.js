@@ -203,6 +203,7 @@ export class SequencerPro {
       audioIn.value = '';
       await this.uploadAudio(file);
     });
+    document.getElementById('btn-seq-auto-lyrics')?.addEventListener('click', () => this.fetchSyncedLyrics(false));
 
     // Stage Background Photo (House / Room preview)
     const bgIn = document.getElementById('seq-stage-bg');
@@ -434,7 +435,85 @@ export class SequencerPro {
       ac.close().catch(() => {});
     } catch {}
     this.renderTimeline();
-    this.app.toast(`🎵 Piste "${this.seq.audioName}" prête (${this.seq.durationSec}s) !`, 'ok');
+    this.app.toast(`🎵 Piste "${this.seq.audioName}" prête (${this.seq.durationSec}s) — recherche auto des paroles...`, 'ok');
+    // Automatically look up synced LRC lyrics from the cleaned filename!
+    await this.fetchSyncedLyrics(true);
+  }
+
+  _cleanTitleFromFilename(name) {
+    return String(name || '')
+      .replace(/\.[^.]+$/, '')
+      .replace(/^\d+[\s._-]+/, '')
+      .replace(/[\(\[][^\)\]]*(official|video|lyrics|audio|hd|4k|hq|remix|remaster)[^\)\]]*[\)\]]/gi, '')
+      .replace(/[_]+/g, ' ')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+
+  async fetchSyncedLyrics(silentAuto = false) {
+    const defaultQuery = this._cleanTitleFromFilename(this.seq.audioName || this.seq.name);
+    const query = silentAuto
+      ? defaultQuery
+      : prompt('Titre & artiste de la chanson pour synchroniser automatiquement les paroles (LRC) :', defaultQuery);
+    if (!query || !query.trim()) return;
+
+    if (!silentAuto) this.app.toast(`🔍 Recherche des paroles synchronisées pour "${query.trim()}"...`, 'ok');
+    try {
+      const url = `api/lyrics/sync?q=${encodeURIComponent(query.trim())}&duration=${encodeURIComponent(this.seq.durationSec || 0)}`;
+      const resp = await fetch(url);
+      if (!resp.ok) {
+        if (!silentAuto) this.app.toast('Aucune parole synchronisée trouvée pour ce titre — essayez "Artiste Titre".', 'err');
+        return;
+      }
+      const data = await resp.json();
+      const lines = data.lines || [];
+      if (lines.length === 0) {
+        if (!silentAuto) this.app.toast('Paroles trouvées sans timestamps LRC.', 'err');
+        return;
+      }
+
+      if (this.seq.tracks.length === 0) this.syncTracksFromDevices(false);
+      const trackIdx = this.selected ? this.selected.trackIdx : 0;
+      const tr = this.seq.tracks[trackIdx];
+      if (!tr) return;
+
+      // Use physical Coro Prop effect automatically if user configured Coro LED zones, otherwise 2D Singing Face!
+      const hasCoroProp = Boolean(this.app.config?.singingProp?.outline || this.app.config?.singingProp?.mouthRest);
+      const fx = hasCoroProp ? 'singing-prop' : 'singing';
+
+      // Expand sequence duration if song is longer
+      const lastEnd = lines[lines.length - 1].endSec || this.seq.durationSec;
+      if (lastEnd > this.seq.durationSec) {
+        this.seq.durationSec = Math.min(600, Math.ceil(lastEnd + 2));
+        const durEl = document.getElementById('seq-duration');
+        if (durEl) durEl.value = String(this.seq.durationSec);
+      }
+
+      // Replace existing singing clips on this track with the freshly synced lyrics!
+      tr.clips = tr.clips.filter((c) => c.effect !== 'singing' && c.effect !== 'singing-prop');
+      lines.forEach((ln, i) => {
+        tr.clips.push({
+          id: `lrc-${Date.now()}-${i}`,
+          effect: fx,
+          startSec: Math.round(ln.startSec * 10) / 10,
+          endSec: Math.round(ln.endSec * 10) / 10,
+          color1: '#22c55e',
+          color2: '#ff2e63',
+          speed: 1.0,
+          fadeIn: 0.1,
+          fadeOut: 0.1,
+          text: ln.text,
+        });
+      });
+
+      this.selected = { trackIdx, clipIdx: Math.max(0, tr.clips.length - lines.length) };
+      this._syncInspector();
+      this.renderTimeline();
+      this.renderStage(this.playTime);
+      this.app.toast(`🎶 ${lines.length} lignes synchronisées (${data.artistName} — ${data.trackName}) ajoutées sur "${tr.name}" !`, 'ok');
+    } catch {
+      if (!silentAuto) this.app.toast('Erreur lors de la récupération des paroles synchronisées', 'err');
+    }
   }
 
   loadDemoShow() {

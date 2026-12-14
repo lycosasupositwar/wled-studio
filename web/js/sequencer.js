@@ -657,26 +657,41 @@ export class SequencerPro {
   }
 
   async _decodeWaveformSafe(file, remoteKey, durSec) {
-    // Ultra-light zero-RAM waveform sampler: reads only 120 tiny 64-byte slices (~7.5 KB total!)
-    // Never calls AudioContext.decodeAudioData() so it can NEVER crash or OOM the browser tab.
-    const bins = Math.min(160, Math.max(60, Math.round(durSec * 1.2)));
+    // True acoustic waveform decoded at 8 kHz via OfflineAudioContext (~6x less RAM than 48 kHz AudioContext!)
+    const bins = Math.min(600, Math.max(120, Math.round(durSec * 3)));
     const peaks = new Float32Array(bins);
     try {
-      const sz = Math.max(1, file.size || 1);
-      const startOff = Math.min(4096, Math.floor(sz * 0.02)); // skip ID3 header
-      const span = Math.max(1, sz - startOff);
+      const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!OAC || file.size > 30 * 1024 * 1024) throw new Error('skip');
+      const ab = await file.arrayBuffer();
+      const oac = new OAC(1, 1, 8000); // 8 kHz target rate -> ~7-15 MB instead of 100+ MB!
+      const buf = await oac.decodeAudioData(ab);
+      const ch = buf.getChannelData(0);
+      const step = Math.max(1, Math.floor(ch.length / bins));
+      let globalMax = 0.001;
       for (let i = 0; i < bins; i++) {
-        const pos = startOff + Math.floor((i / bins) * span);
-        const ab = await file.slice(pos, Math.min(sz, pos + 64)).arrayBuffer();
-        const bytes = new Uint8Array(ab);
-        let energy = 0;
-        for (let j = 1; j < bytes.length; j++) energy += Math.abs(bytes[j] - bytes[j - 1]);
-        const norm = bytes.length > 1 ? energy / ((bytes.length - 1) * 128) : 0.35;
-        peaks[i] = Math.max(0.18, Math.min(1.0, norm * 1.35));
+        const off = i * step;
+        let peak = 0;
+        let sumSq = 0;
+        let cnt = 0;
+        const stride = Math.max(1, Math.floor(step / 64));
+        for (let j = 0; j < step && off + j < ch.length; j += stride) {
+          const v = Math.abs(ch[off + j]);
+          if (v > peak) peak = v;
+          sumSq += v * v;
+          cnt++;
+        }
+        const rms = Math.sqrt(sumSq / Math.max(1, cnt));
+        const val = rms * 0.65 + peak * 0.35; // Audacity/xLights style dynamic blend
+        peaks[i] = val;
+        if (val > globalMax) globalMax = val;
+      }
+      for (let i = 0; i < bins; i++) {
+        peaks[i] = Math.min(1, Math.pow(peaks[i] / globalMax, 0.85));
       }
     } catch {
       for (let i = 0; i < bins; i++) {
-        peaks[i] = 0.28 + 0.52 * Math.abs(Math.sin(i * 0.37) * Math.cos(i * 0.13));
+        peaks[i] = 0.15 + 0.55 * Math.abs(Math.sin(i * 0.25) * Math.cos(i * 0.09));
       }
     }
     this._wavePeaksMap.set(remoteKey, peaks);
@@ -1133,11 +1148,19 @@ export class SequencerPro {
         const i1 = Math.max(i0 + 1, Math.floor(endRatio * peaks.length));
         const sliceLen = i1 - i0;
         wctx.clearRect(0, 0, cv.width, cv.height);
-        wctx.fillStyle = 'rgba(255,255,255,0.45)';
+        const midY = cv.height / 2;
         const barW = cv.width / sliceLen;
+        // Subtle center axis
+        wctx.fillStyle = 'rgba(255,255,255,0.18)';
+        wctx.fillRect(0, midY - 0.5, cv.width, 1);
         for (let i = 0; i < sliceLen; i++) {
-          const h = Math.max(2, peaks[i0 + i] * 34);
-          wctx.fillRect(i * barW, (cv.height - h) / 2, Math.max(1, barW - 0.5), h);
+          const amp = Math.max(1.5, peaks[i0 + i] * (cv.height * 0.44));
+          const x = i * barW;
+          const w = Math.max(1, barW - 0.6);
+          wctx.fillStyle = 'rgba(255,255,255,0.68)';
+          wctx.fillRect(x, midY - amp, w, amp);
+          wctx.fillStyle = 'rgba(255,255,255,0.38)';
+          wctx.fillRect(x, midY, w, amp);
         }
       });
 

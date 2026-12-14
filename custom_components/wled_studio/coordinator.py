@@ -35,10 +35,18 @@ class WLEDStudioCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 config = await r2.json()
             async with self.session.get(f"{self.base_url}/api/animations", timeout=5) as r3:
                 animations = await r3.json()
+            pet: dict[str, Any] = {}
+            try:
+                async with self.session.get(f"{self.base_url}/api/pet/state", timeout=5) as r4:
+                    if r4.status == 200:
+                        pet = await r4.json()
+            except Exception:
+                pet = {}
             return {
                 "stats": stats,
                 "config": config,
                 "animations": animations or [],
+                "pet": pet or {},
             }
         except Exception as err:
             raise UpdateFailed(f"Error communicating with WLED Studio: {err}") from err

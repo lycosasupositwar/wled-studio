@@ -231,6 +231,61 @@ entities:
     name: Blackout (Éteindre)
 ```
 
+### 🐾 Carte Tamagotchi dans Home Assistant (2 options)
+
+#### Option A — Carte Visuelle Animée (`webpage` / iframe)
+Affiche le **vrai sprite LED pixel-art animé en direct**, les barres Faim / Bonheur et les boutons d'action en 1 clic :
+```yaml
+type: iframe
+url: http://<IP_WLED_STUDIO>:8090/pet-card.html
+aspect_ratio: 62%
+```
+> Ajoutez `?theme=dark` ou `?theme=light` à la fin de l'URL pour forcer le thème de la carte.
+
+#### Option B — Carte Native Lovelace (entités HACS)
+```yaml
+type: entities
+title: 🐾 Mon Tamagotchi LED
+entities:
+  - entity: sensor.wled_studio_tamagotchi
+    name: État
+  - entity: sensor.wled_studio_tamagotchi_faim
+    name: Faim
+  - entity: sensor.wled_studio_tamagotchi_bonheur
+    name: Bonheur
+  - entity: button.wled_studio_tamagotchi_nourrir
+    name: 🍖 Nourrir
+  - entity: button.wled_studio_tamagotchi_jouer
+    name: 🎮 Jouer
+  - entity: button.wled_studio_tamagotchi_nettoyer
+    name: 🧹 Nettoyer
+  - entity: button.wled_studio_tamagotchi_soigner
+    name: 💊 Soigner
+  - entity: button.wled_studio_tamagotchi_lumiere
+    name: 💡 Lumière / Dormir
+  - entity: button.wled_studio_tamagotchi_afficher_led
+    name: 📺 Afficher sur le panneau LED
+  - entity: button.wled_studio_tamagotchi_eclore_oeuf
+    name: 🥚 Faire éclore un œuf
+```
+
+#### 🔔 Notification téléphone quand le Tamagotchi a faim ou est malade
+```yaml
+alias: "Tamagotchi LED - Alerte Soins"
+trigger:
+  - platform: numeric_state
+    entity_id: sensor.wled_studio_tamagotchi_faim
+    below: 25
+  - platform: state
+    entity_id: sensor.wled_studio_tamagotchi
+    to: "malade"
+action:
+  - service: notify.mobile_app_mon_telephone
+    data:
+      title: "🐾 Tamagotchi LED"
+      message: "Votre compagnon a besoin de soins ({{ states('sensor.wled_studio_tamagotchi') }}, faim {{ states('sensor.wled_studio_tamagotchi_faim') }} %) !"
+```
+
 ---
 
 ## 6. Mises à jour

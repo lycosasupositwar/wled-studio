@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WLED Studio — Carte Tamagotchi HA</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f4f6fb;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #7c6cff;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111827;
+        --surface: #1e293b;
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --border: #334155;
+      }
+    }
+    html[data-theme="dark"] {
+      --bg: #111827; --surface: #1e293b; --text: #f8fafc; --muted: #94a3b8; --border: #334155;
+    }
+    html[data-theme="light"] {
+      --bg: #ffffff; --surface: #f4f6fb; --text: #0f172a; --muted: #64748b; --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 12px;
+      user-select: none;
+    }
+    .card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      max-width: 440px;
+      margin: 0 auto;
+    }
+    .top {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+    .screen-wrap {
+      flex: 0 0 auto;
+      background: #090e1a;
+      border-radius: 12px;
+      padding: 6px;
+      border: 2px solid var(--border);
+      position: relative;
+    }
+    canvas {
+      display: block;
+      width: 96px;
+      height: 96px;
+      image-rendering: pixelated;
+    }
+    .attn {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      background: var(--err);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 99px;
+      display: none;
+      animation: pulse 1s infinite;
+    }
+    @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+    .info { flex: 1; min-width: 0; }
+    .title {
+      font-weight: 700;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 99px;
+      background: rgba(124,108,255,0.16);
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+    .sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .bars { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+    .bar-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+    .bar-lbl { width: 66px; color: var(--muted); font-weight: 600; }
+    .bar-track {
+      flex: 1; height: 8px; border-radius: 99px; background: var(--surface);
+      overflow: hidden; border: 1px solid var(--border);
+    }
+    .bar-fill { height: 100%; border-radius: 99px; transition: width 0.3s ease; }
+    .bar-val { width: 34px; text-align: right; font-weight: 700; font-size: 11px; }
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 12px;
+    }
+    button {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.15s;
+    }
+    button:hover { background: rgba(124,108,255,0.14); border-color: var(--accent); }
+    button:active { transform: scale(0.96); }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .hatch-wrap { margin-top: 10px; display: none; }
+    .hatch-wrap button { width: 100%; padding: 10px; font-size: 13px; }
+    .msg { margin-top: 8px; font-size: 11px; color: var(--muted); text-align: center; min-height: 15px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="top">
+      <div class="screen-wrap">
+        <canvas id="cv" width="16" height="16"></canvas>
+        <div id="attn" class="attn">🔔</div>
+      </div>
+      <div class="info">
+        <div class="title">
+          <span id="pet-name">🥚 Aucun Compagnon</span>
+          <span id="pet-rarity" class="pill" style="display:none;"></span>
+        </div>
+        <div id="pet-sub" class="sub">Faites éclore un œuf pour commencer !</div>
+        <div class="bars">
+          <div class="bar-row">
+            <span class="bar-lbl">🍖 Faim</span>
+            <div class="bar-track"><div id="bar-hunger" class="bar-fill" style="width:0%;background:var(--ok);"></div></div>
+            <span id="val-hunger" class="bar-val">0%</span>
+          </div>
+          <div class="bar-row">
+            <span class="bar-lbl">💛 Bonheur</span>
+            <div class="bar-track"><div id="bar-happy" class="bar-fill" style="width:0%;background:var(--accent);"></div></div>
+            <span id="val-happy" class="bar-val">0%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="actions" class="actions">
+      <button type="button" data-act="feed">🍖 Nourrir</button>
+      <button type="button" data-act="play">🎮 Jouer</button>
+      <button type="button" data-act="clean">🧹 Nettoyer</button>
+      <button type="button" data-act="heal">💊 Soigner</button>
+      <button type="button" data-act="light">💡 Lumière</button>
+      <button type="button" id="btn-show" class="primary">📺 LED</button>
+    </div>
+
+    <div id="hatch-wrap" class="hatch-wrap">
+      <button type="button" id="btn-hatch" class="primary">🥚 Faire éclore un œuf aléatoire</button>
+    </div>
+
+    <div id="msg" class="msg"></div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    if (params.get('theme')) document.documentElement.setAttribute('data-theme', params.get('theme'));
+
+    const SPECIES_LBL = { cat: '🐱 Chat', robot: '🤖 Robot', alien: '👾 Alien', dragon: '🐉 Dragon', dino: '🦖 Dino', ghost: '👻 Fantôme' };
+    const SPECIES_COL = { cat: '#f59e0b', robot: '#38bdf8', alien: '#4ade80', dragon: '#ef4444', dino: '#22c55e', ghost: '#c084fc' };
+    let pet = {};
+    let tick = 0;
+
+    async function refresh() {
+      try {
+        const r = await fetch('api/pet/state');
+        if (!r.ok) return;
+        pet = await r.json();
+        renderUI();
+      } catch {}
+    }
+
+    function renderUI() {
+      const hasPet = Boolean(pet && pet.species);
+      const alive = Boolean(hasPet && pet.alive);
+      const nameEl = document.getElementById('pet-name');
+      const rarEl = document.getElementById('pet-rarity');
+      const subEl = document.getElementById('pet-sub');
+      const attnEl = document.getElementById('attn');
+
+      if (!hasPet) {
+        nameEl.textContent = '🥚 Aucun Compagnon';
+        rarEl.style.display = 'none';
+        subEl.textContent = 'Cliquez ci-dessous pour faire éclore un œuf !';
+      } else if (!alive) {
+        nameEl.textContent = `🪦 ${SPECIES_LBL[pet.species] || pet.species} (Ange)`;
+        rarEl.style.display = 'inline-block';
+        rarEl.textContent = pet.rarity || 'common';
+        subEl.textContent = `Gen ${pet.generation || 1} • ${pet.deathCause || 'Parti au paradis des LEDs'}`;
+      } else {
+        const sp = SPECIES_LBL[pet.species] || pet.species;
+        nameEl.textContent = `${sp}${pet.variant ? ' ' + pet.variant : ''}`;
+        rarEl.style.display = 'inline-block';
+        rarEl.textContent = pet.rarity || 'common';
+        const flags = [];
+        if (pet.stage) flags.push(pet.stage);
+        flags.push(`Gen ${pet.generation || 1}`);
+        flags.push(`Âge ${pet.age || 0}`);
+        if (pet.sick) flags.push('🤒 Malade');
+        if (pet.poopCount > 0) flags.push(`💩×${pet.poopCount}`);
+        if (pet.lightsOff) flags.push('🌙 Dort');
+        subEl.textContent = flags.join(' • ');
+      }
+
+      attnEl.style.display = (alive && pet.needsAttention) ? 'block' : 'none';
+      const h = alive ? Math.max(0, Math.min(100, pet.hunger || 0)) : 0;
+      const ha = alive ? Math.max(0, Math.min(100, pet.happiness || 0)) : 0;
+      const bh = document.getElementById('bar-hunger');
+      const bha = document.getElementById('bar-happy');
+      bh.style.width = `${h}%`;
+      bh.style.background = h < 30 ? 'var(--err)' : (h < 60 ? 'var(--warn)' : 'var(--ok)');
+      bha.style.width = `${ha}%`;
+      bha.style.background = ha < 30 ? 'var(--err)' : 'var(--accent)';
+      document.getElementById('val-hunger').textContent = `${h}%`;
+      document.getElementById('val-happy').textContent = `${ha}%`;
+
+      document.getElementById('actions').style.display = alive ? 'grid' : 'none';
+      document.getElementById('hatch-wrap').style.display = alive ? 'none' : 'block';
+    }
+
+    async function interact(action) {
+      const msgEl = document.getElementById('msg');
+      try {
+        const r = await fetch('api/pet/interact', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action }),
+        });
+        if (!r.ok) {
+          const e = await r.json().catch(() => ({}));
+          msgEl.textContent = e.error || 'Action impossible';
+          return;
+        }
+        pet = await r.json();
+        msgEl.textContent = action === 'revive' ? '🐣 Nouvel œuf éclos !' : '✅ Action envoyée !';
+        renderUI();
+      } catch {
+        msgEl.textContent = 'Serveur WLED Studio injoignable';
+      }
+    }
+
+    document.querySelectorAll('[data-act]').forEach((b) => {
+      b.addEventListener('click', () => interact(b.dataset.act));
+    });
+    document.getElementById('btn-hatch').addEventListener('click', () => interact('revive'));
+    document.getElementById('btn-show').addEventListener('click', async () => {
+      const msgEl = document.getElementById('msg');
+      await fetch('api/pet/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+      msgEl.textContent = '📺 Affiché sur le panneau LED !';
+    });
+
+    // Crisp 16x16 animated LED sprite renderer
+    const cv = document.getElementById('cv');
+    const ctx = cv.getContext('2d');
+    function drawSprite() {
+      tick++;
+      ctx.fillStyle = (pet.alive && pet.lightsOff) ? '#050814' : '#0b1222';
+      ctx.fillRect(0, 0, 16, 16);
+      // Subtle floor
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 14, 16, 2);
+
+      const bob = (tick % 2 === 0) ? 0 : -1;
+      if (!pet || !pet.species) {
+        // Egg pixel art
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(6, 5 + bob, 4, 8);
+        ctx.fillRect(5, 7 + bob, 6, 5);
+        ctx.fillStyle = '#7c6cff';
+        ctx.fillRect(6, 8 + bob, 2, 2);
+        ctx.fillRect(9, 10 + bob, 1, 1);
+      } else if (!pet.alive) {
+        // Angel ghost + halo
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(6, 3 + bob, 4, 1);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(5, 5 + bob, 6, 6);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(6, 7 + bob, 1, 1);
+        ctx.fillRect(9, 7 + bob, 1, 1);
+      } else {
+        const col = pet.rarity === 'shiny'
+          ? `hsl(${(tick * 25) % 360}, 90%, 62%)`
+          : (SPECIES_COL[pet.species] || '#7c6cff');
+        const y0 = 6 + (pet.lightsOff ? 1 : bob);
+        // Body
+        ctx.fillStyle = col;
+        ctx.fillRect(4, y0, 8, 6);
+        ctx.fillRect(5, y0 - 1, 6, 1);
+        ctx.fillRect(5, y0 + 6, 2, 1);
+        ctx.fillRect(9, y0 + 6, 2, 1);
+        // Ears
+        ctx.fillRect(4, y0 - 2, 2, 2);
+        ctx.fillRect(10, y0 - 2, 2, 2);
+        // Eyes
+        ctx.fillStyle = pet.lightsOff ? '#64748b' : '#ffffff';
+        ctx.fillRect(5, y0 + 1, 2, pet.lightsOff ? 1 : 2);
+        ctx.fillRect(9, y0 + 1, 2, pet.lightsOff ? 1 : 2);
+        if (!pet.lightsOff) {
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(6, y0 + 2, 1, 1);
+          ctx.fillRect(10, y0 + 2, 1, 1);
+        }
+        // Sick indicator
+        if (pet.sick) {
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(13, 2, 2, 2);
+        }
+        // Poops on floor
+        for (let i = 0; i < Math.min(3, pet.poopCount || 0); i++) {
+          ctx.fillStyle = '#92400e';
+          ctx.fillRect(1 + i * 3, 12, 2, 2);
+        }
+      }
+    }
+
+    refresh();
+    drawSprite();
+    setInterval(refresh, 4000);
+    setInterval(drawSprite, 600);
+  </script>
+</body>
+</html>

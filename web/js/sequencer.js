@@ -212,6 +212,7 @@ export class SequencerPro {
       }
     });
     document.getElementById('btn-seq-auto-lyrics')?.addEventListener('click', () => this.fetchAllSyncedLyrics(false));
+    document.getElementById('btn-seq-align-wave')?.addEventListener('click', () => this.alignExistingSingingClipsToWaveform());
     document.getElementById('btn-seq-gen-sing')?.addEventListener('click', () => this.generateSingingBlock());
 
     // Stage Background Photo (House / Room preview)
@@ -733,10 +734,10 @@ export class SequencerPro {
       this.renderTimeline();
       this.app.toast(`🎵 "${newClip.name}" ajouté (${Math.round(durSec)}s) — durée totale : ${this.seq.durationSec}s !`, 'ok');
 
-      // Decode waveform safely in the background (never blocks or OOMs the UI)
-      this._decodeWaveformSafe(file, info.file, durSec);
+      // Decode real 8 kHz acoustic waveform first so LRC lyrics can auto-align onto vocal onsets!
+      await this._decodeWaveformSafe(file, info.file, durSec);
 
-      // Automatically look up synced LRC lyrics for this newly added song at its exact startSec offset!
+      // Automatically look up synced LRC lyrics and align them to the acoustic waveform!
       await this.fetchSyncedLyricsForClip(newClip, true);
     } catch (err) {
       console.error('[Sequencer] uploadAudio error:', err);
@@ -770,6 +771,137 @@ export class SequencerPro {
     await this.fetchSyncedLyricsForClip({ name: this.seq.name, startSec: 0, durationSec: this.seq.durationSec }, false);
   }
 
+  _alignLyricsToWaveform(lines, audioClip, force = false) {
+    const peaks = audioClip?.file ? this._wavePeaksMap.get(audioClip.file) : null;
+    if (!peaks || peaks.length < 30 || !lines || lines.length === 0) {
+      return { lines, shiftSec: 0, aligned: false };
+    }
+    const origDur = Math.max(1, Number(audioClip.origDurationSec || audioClip.durationSec) || 30);
+    const trimStart = Number(audioClip.trimStartSec) || 0;
+    const binsPerSec = peaks.length / origDur;
+
+    // Precompute smoothed onset (positive energy attack) per bin
+    const onset = new Float32Array(peaks.length);
+    let meanP = 0;
+    for (let i = 0; i < peaks.length; i++) {
+      meanP += peaks[i];
+      if (i > 0) onset[i] = Math.max(0, peaks[i] - peaks[i - 1] * 0.85);
+    }
+    meanP /= peaks.length;
+
+    const sampleEnergy = (tLocal) => {
+      const idx = Math.floor((tLocal + trimStart) * binsPerSec);
+      if (idx < 0 || idx >= peaks.length) return 0;
+      return peaks[idx];
+    };
+    const sampleOnset = (tLocal) => {
+      const idx = Math.floor((tLocal + trimStart) * binsPerSec);
+      if (idx < 1 || idx >= peaks.length - 1) return 0;
+      return Math.max(onset[idx - 1], onset[idx], onset[idx + 1]);
+    };
+
+    // 1. Global cross-correlation sweep (-6.0s .. +6.0s in 0.1s steps) to fix intro / version offset!
+    const scoreShift = (shift) => {
+      let score = 0;
+      for (const ln of lines) {
+        const s = ln.startSec + shift;
+        const e = ln.endSec + shift;
+        if (s < 0 || s >= origDur) { score -= 1.2; continue; }
+        // Strong reward for vocal attack right at phrase start + sustained energy during phrase
+        score += sampleOnset(s) * 2.4;
+        const mid = (s + Math.min(origDur, e)) * 0.5;
+        score += (sampleEnergy(s + 0.15) + sampleEnergy(mid) - meanP * 1.1) * 1.1;
+        // Slight reward if energy right before phrase start is lower (pause before singing)
+        score += (sampleEnergy(s + 0.15) - sampleEnergy(s - 0.25)) * 0.7;
+      }
+      // Small gentle prior favoring smaller shifts when scores are tied
+      return score - Math.abs(shift) * 0.04;
+    };
+
+    const baseScore = scoreShift(0);
+    let bestShift = 0;
+    let bestScore = baseScore;
+    for (let k = -60; k <= 60; k++) {
+      const sh = Math.round(k * 0.1 * 10) / 10;
+      const sc = scoreShift(sh);
+      if (sc > bestScore) {
+        bestScore = sc;
+        bestShift = sh;
+      }
+    }
+    // Only apply global shift if it meaningfully improves alignment (or user clicked manual align)
+    if (!force && bestScore < baseScore * 1.06) {
+      bestShift = 0;
+    }
+
+    // 2. Per-line micro-snap (±0.45s) onto local vocal attack + trailing silence trim
+    const out = lines.map((ln) => {
+      let s = Math.max(0, ln.startSec + bestShift);
+      let e = Math.max(s + 0.4, ln.endSec + bestShift);
+
+      let bestLocalS = s;
+      let bestAttack = sampleOnset(s) + (sampleEnergy(s + 0.15) - sampleEnergy(s - 0.2)) * 0.6;
+      for (let d = -0.45; d <= 0.45; d += 0.08) {
+        const cand = s + d;
+        if (cand < 0 || cand >= e - 0.35) continue;
+        const atk = sampleOnset(cand) + (sampleEnergy(cand + 0.15) - sampleEnergy(cand - 0.2)) * 0.6 - Math.abs(d) * 0.12;
+        if (atk > bestAttack + 0.04) {
+          bestAttack = atk;
+          bestLocalS = cand;
+        }
+      }
+      s = Math.round(bestLocalS * 10) / 10;
+      // Gently trim dead silence at the very end of long phrases
+      while (e - s > 0.8 && sampleEnergy(e - 0.1) < meanP * 0.22) {
+        e -= 0.15;
+      }
+      e = Math.max(s + 0.4, Math.round(e * 10) / 10);
+      return { ...ln, startSec: s, endSec: e };
+    });
+
+    return { lines: out, shiftSec: bestShift, aligned: true };
+  }
+
+  alignExistingSingingClipsToWaveform() {
+    const aClips = this.seq.audioClips || [];
+    if (aClips.length === 0) return this.app.toast('Importez d’abord une musique pour aligner sur sa forme d’onde', 'err');
+    let totalAligned = 0;
+    let lastShift = 0;
+    for (const ac of aClips) {
+      if (!this._wavePeaksMap.get(ac.file)) continue;
+      const baseOff = Number(ac.startSec) || 0;
+      const maxEnd = baseOff + (Number(ac.durationSec) || this.seq.durationSec);
+      for (const tr of this.seq.tracks) {
+        const singingClips = tr.clips.filter((c) =>
+          (c.effect === 'singing' || c.effect === 'singing-prop') &&
+          c.startSec >= baseOff - 0.5 && c.startSec < maxEnd
+        );
+        if (singingClips.length === 0) continue;
+        const relLines = singingClips.map((c) => ({
+          startSec: Math.max(0, c.startSec - baseOff),
+          endSec: Math.max(0.4, c.endSec - baseOff),
+          text: c.text || '',
+        }));
+        const res = this._alignLyricsToWaveform(relLines, ac, true);
+        if (res.aligned) {
+          singingClips.forEach((c, idx) => {
+            c.startSec = Math.round((baseOff + res.lines[idx].startSec) * 10) / 10;
+            c.endSec = Math.min(maxEnd, Math.round((baseOff + res.lines[idx].endSec) * 10) / 10);
+          });
+          totalAligned += singingClips.length;
+          lastShift = res.shiftSec;
+        }
+      }
+    }
+    if (totalAligned === 0) {
+      return this.app.toast('Aucun bloc chantant ou forme d’onde disponible à recaler', 'err');
+    }
+    this.renderTimeline();
+    this.renderStage(this.playTime);
+    const sign = lastShift >= 0 ? '+' : '';
+    this.app.toast(`🎯 ${totalAligned} blocs chantants recalés sur la forme d’onde (décalage ${sign}${lastShift.toFixed(1)}s) !`, 'ok');
+  }
+
   async fetchSyncedLyricsForClip(audioClip, silentAuto = false) {
     const defaultQuery = this._cleanTitleFromFilename(audioClip.name || this.seq.name);
     const query = silentAuto
@@ -786,8 +918,10 @@ export class SequencerPro {
         return 0;
       }
       const data = await resp.json();
-      const lines = data.lines || [];
-      if (lines.length === 0) return 0;
+      const rawLines = data.lines || [];
+      if (rawLines.length === 0) return 0;
+      const alignedRes = this._alignLyricsToWaveform(rawLines, audioClip, false);
+      const lines = alignedRes.lines;
 
       if (this.seq.tracks.length === 0) this.syncTracksFromDevices(false);
       const pickMode = document.getElementById('seq-sing-style')?.value || 'choir';
@@ -842,7 +976,10 @@ export class SequencerPro {
       this.renderStage(this.playTime);
       if (silentAuto) {
         const modeTxt = targetTrackIndices.length > 1 ? `en chœur sur ${targetTrackIndices.length} pistes` : `sur "${firstTr?.name}"`;
-        this.app.toast(`🎶 ${added} blocs chantants (${data.artistName} — ${data.trackName}) générés ${modeTxt} !`, 'ok');
+        const waveTxt = alignedRes.aligned && Math.abs(alignedRes.shiftSec) >= 0.1
+          ? ` • recalé onde ${alignedRes.shiftSec >= 0 ? '+' : ''}${alignedRes.shiftSec.toFixed(1)}s`
+          : (alignedRes.aligned ? ' • calé sur l’onde' : '');
+        this.app.toast(`🎶 ${added} blocs chantants (${data.artistName} — ${data.trackName}) générés ${modeTxt}${waveTxt} !`, 'ok');
       }
       return added;
     } catch {

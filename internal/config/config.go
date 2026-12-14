@@ -153,6 +153,28 @@ type Scene struct {
 	Items []SceneItem `json:"items"`
 }
 
+// SingingPropConfig defines physical LED index ranges (1-based, e.g. "1-48, 50-55") for Coro singing props
+// (Singing Christmas Tree, Singing Bulb, Pumpkin, Snowman) just like xLights Face Definitions!
+type SingingPropConfig struct {
+	Outline      string `json:"outline"`      // e.g. "1-48"
+	EyesOpen     string `json:"eyesOpen"`     // e.g. "49-64"
+	EyesClosed   string `json:"eyesClosed"`   // e.g. "65-72"
+	MouthRest    string `json:"mouthRest"`    // e.g. "73-84" (closed / E-I smile)
+	MouthO       string `json:"mouthO"`       // e.g. "85-96" (small round O / U)
+	MouthOpen    string `json:"mouthOpen"`    // e.g. "97-115" (wide open A / loud)
+	OutlineColor string `json:"outlineColor"` // default "#22c55e"
+	EyesColor    string `json:"eyesColor"`    // default "#ffffff"
+	MouthColor   string `json:"mouthColor"`   // default "#ff2e63"
+}
+
+// SavedSpeaker represents a manually added Home Assistant or Wi-Fi DLNA speaker persisted in config.json.
+type SavedSpeaker struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Kind   string `json:"kind"`   // "ha" | "dlna"
+	Target string `json:"target"` // "media_player.salon" or DLNA control URL / IP
+}
+
 // HomeAssistantConfig allows connecting to Home Assistant media_player speakers even outside HAOS Add-on mode.
 type HomeAssistantConfig struct {
 	URL   string `json:"url"`
@@ -288,6 +310,8 @@ type AppConfig struct {
 	AutoDim        AutoDimConfig       `json:"autoDim"`
 	MQTT           MQTTConfig          `json:"mqtt"`
 	HomeAssistant  HomeAssistantConfig `json:"homeAssistant"`
+	SingingProp    SingingPropConfig   `json:"singingProp"`
+	Speakers       []SavedSpeaker      `json:"speakers,omitempty"`
 	Sequences      []Sequence          `json:"sequences,omitempty"`
 }
 
@@ -590,6 +614,45 @@ func (s *Store) UpdateHomeAssistant(ha HomeAssistantConfig) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.cfg.HomeAssistant = ha
+	return s.saveLocked()
+}
+
+// UpdateSingingProp saves Coro Singing Prop LED zone definitions.
+func (s *Store) UpdateSingingProp(p SingingPropConfig) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cfg.SingingProp = p
+	return s.saveLocked()
+}
+
+// UpsertSpeaker adds or updates a manually configured speaker.
+func (s *Store) UpsertSpeaker(sp SavedSpeaker) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if sp.ID == "" {
+		sp.ID = fmt.Sprintf("spk-%d", time.Now().UnixMilli())
+	}
+	for i := range s.cfg.Speakers {
+		if s.cfg.Speakers[i].ID == sp.ID {
+			s.cfg.Speakers[i] = sp
+			return s.saveLocked()
+		}
+	}
+	s.cfg.Speakers = append(s.cfg.Speakers, sp)
+	return s.saveLocked()
+}
+
+// DeleteSpeaker removes a manually configured speaker by ID.
+func (s *Store) DeleteSpeaker(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := s.cfg.Speakers[:0]
+	for _, sp := range s.cfg.Speakers {
+		if sp.ID != id {
+			out = append(out, sp)
+		}
+	}
+	s.cfg.Speakers = out
 	return s.saveLocked()
 }
 

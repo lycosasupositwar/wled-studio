@@ -124,6 +124,19 @@ class WLEDStudioApp {
       this._refreshTargetSelect();
       this.animator.refreshRelaySelectors();
       this.sequencer?.onConfigLoaded(this.config);
+      if (this.config.singingProp) {
+        const p = this.config.singingProp;
+        const setVal = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
+        setVal('prop-outline', p.outline);
+        setVal('prop-eyes-open', p.eyesOpen);
+        setVal('prop-eyes-closed', p.eyesClosed);
+        setVal('prop-mouth-rest', p.mouthRest);
+        setVal('prop-mouth-o', p.mouthO);
+        setVal('prop-mouth-open', p.mouthOpen);
+        setVal('prop-col-outline', p.outlineColor);
+        setVal('prop-col-eyes', p.eyesColor);
+        setVal('prop-col-mouth', p.mouthColor);
+      }
 
       // Sync Adaptive Day/Night Brightness UI
       if (this.config.autoDim) {
@@ -2163,6 +2176,105 @@ action:
           this.toast(`Statut "${btn.textContent.trim()}" affiché !`, 'ok');
         }
       });
+    });
+
+    // 5B. Singing Faces (Talking Tree, Singing Bulb, Snowman, Pumpkin)
+    document.getElementById('btn-sing-start')?.addEventListener('click', async () => {
+      this.stopStream();
+      const character = document.getElementById('sing-char')?.value || 'tree';
+      const reactive = (document.getElementById('sing-mode')?.value || 'text') === 'audio';
+      const color = document.getElementById('sing-color')?.value || '#22c55e';
+      const text = document.getElementById('sing-text')?.value.trim() || 'LA LA LA !';
+      const resp = await fetch('api/singing/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ character, text, color, reactive, speed: 1.0, target: this.targetDevice || 'all' }),
+      });
+      if (resp.ok) {
+        this.serverRunning = true;
+        this._updateStreamButton();
+        this.toast(`🎤 Forme chantante (${character}) lancée sur le serveur !`, 'ok');
+      }
+    });
+    document.getElementById('sing-char')?.addEventListener('change', (e) => {
+      const defaults = { tree: '#22c55e', bulb: '#facc15', snowman: '#e2e8f0', pumpkin: '#f97316' };
+      const colEl = document.getElementById('sing-color');
+      if (colEl && defaults[e.target.value]) colEl.value = defaults[e.target.value];
+    });
+    document.getElementById('btn-sing-speak')?.addEventListener('click', () => {
+      document.getElementById('btn-sing-start')?.click();
+      const text = document.getElementById('sing-text')?.value.trim();
+      if (text && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = 'fr-FR';
+          window.speechSynthesis.speak(u);
+        } catch {}
+      }
+    });
+
+    // Coro Singing Prop LED-zone finder & runner
+    const readPropForm = () => ({
+      outline: document.getElementById('prop-outline')?.value.trim() || '',
+      eyesOpen: document.getElementById('prop-eyes-open')?.value.trim() || '',
+      eyesClosed: document.getElementById('prop-eyes-closed')?.value.trim() || '',
+      mouthRest: document.getElementById('prop-mouth-rest')?.value.trim() || '',
+      mouthO: document.getElementById('prop-mouth-o')?.value.trim() || '',
+      mouthOpen: document.getElementById('prop-mouth-open')?.value.trim() || '',
+      outlineColor: document.getElementById('prop-col-outline')?.value || '#22c55e',
+      eyesColor: document.getElementById('prop-col-eyes')?.value || '#ffffff',
+      mouthColor: document.getElementById('prop-col-mouth')?.value || '#ff2e63',
+    });
+    const probePropLED = async (ledNum) => {
+      const idx = Math.max(1, Number(ledNum) || 1);
+      const sl = document.getElementById('prop-led-finder');
+      const lbl = document.getElementById('val-prop-led-idx');
+      if (sl) sl.value = String(idx);
+      if (lbl) lbl.textContent = `LED #${idx}`;
+      const devs = this.config?.devices || [];
+      const dev = devs.find((d) => d.id === this.targetDevice) || devs[0];
+      if (!dev) return this.toast('Ajoutez d’abord un contrôleur WLED / Twinkly', 'err');
+      await fetch('api/calibrate/raw', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deviceId: dev.id, mode: 'led', index: idx - 1, level: 220 }),
+      });
+    };
+    document.getElementById('prop-led-finder')?.addEventListener('input', (e) => probePropLED(e.target.value));
+    document.getElementById('btn-prop-led-prev')?.addEventListener('click', () => {
+      const cur = Number(document.getElementById('prop-led-finder')?.value || 1);
+      probePropLED(Math.max(1, cur - 1));
+    });
+    document.getElementById('btn-prop-led-next')?.addEventListener('click', () => {
+      const cur = Number(document.getElementById('prop-led-finder')?.value || 1);
+      probePropLED(cur + 1);
+    });
+    document.getElementById('btn-prop-save')?.addEventListener('click', async () => {
+      const prop = readPropForm();
+      const resp = await fetch('api/singing/prop', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(prop),
+      });
+      if (resp.ok) this.toast('💾 Zones LED du Prop Coro enregistrées !', 'ok');
+    });
+    document.getElementById('btn-prop-start')?.addEventListener('click', async () => {
+      this.stopStream();
+      const prop = readPropForm();
+      const reactive = (document.getElementById('sing-mode')?.value || 'text') === 'audio';
+      const text = document.getElementById('sing-text')?.value.trim() || 'JOYEUX NOEL A TOUS !';
+      await fetch('api/singing/prop', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(prop) });
+      const resp = await fetch('api/singing/prop/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prop, text, reactive, speed: 1.0, target: this.targetDevice || 'all' }),
+      });
+      if (resp.ok) {
+        this.serverRunning = true;
+        this._updateStreamButton();
+        this.toast('🎄 Prop Coro chantant lancé sur le serveur 24/7 !', 'ok');
+      }
     });
 
     // 6. Decision Wheel / Random Picker

@@ -154,6 +154,9 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/wled/handover", s.handleWLEDHandover)
 	s.mux.HandleFunc("/api/status-sign", s.handleStatusSign)
 	s.mux.HandleFunc("/api/wheel/spin", s.handleWheelSpin)
+	s.mux.HandleFunc("/api/singing/start", s.handleSingingStart)
+	s.mux.HandleFunc("/api/singing/prop", s.handleSingingPropConfig)
+	s.mux.HandleFunc("/api/singing/prop/start", s.handleSingingPropStart)
 	s.mux.HandleFunc("/guest", s.handleGuestPage)
 	s.mux.HandleFunc("/api/guest/action", s.handleGuestAction)
 
@@ -163,6 +166,8 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/audio", s.handleAudioServe)
 	s.mux.HandleFunc("/api/ha-config", s.handleHAConfig)
 	s.mux.HandleFunc("/api/speakers", s.handleSpeakersList)
+	s.mux.HandleFunc("/api/speakers/custom", s.handleCustomSpeakers)
+	s.mux.HandleFunc("/api/speakers/custom/", s.handleCustomSpeakerByID)
 	s.mux.HandleFunc("/api/speakers/play", s.handleSpeakerPlay)
 	s.mux.HandleFunc("/api/speakers/stop", s.handleSpeakerStop)
 	s.mux.HandleFunc("/api/sequences", s.handleSequences)
@@ -2132,6 +2137,73 @@ func (s *Server) handleWLEDMatrixCfgPush(w http.ResponseWriter, r *http.Request)
 		"mpc":    len(panels),
 		"panels": panels,
 	})
+}
+
+func (s *Server) handleSingingStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	var body struct {
+		Character string  `json:"character"` // tree | bulb | snowman | pumpkin
+		Text      string  `json:"text"`
+		Color     string  `json:"color"`
+		Reactive  bool    `json:"reactive"`
+		Speed     float64 `json:"speed"`
+		Target    string  `json:"target"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	s.manager.TargetForStart(target).StartSingingFace(body.Character, body.Text, body.Color, body.Reactive, body.Speed)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleSingingPropConfig(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		writeJSON(w, http.StatusOK, s.store.Get().SingingProp)
+	case http.MethodPut, http.MethodPost:
+		var p config.SingingPropConfig
+		if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if err := s.store.UpdateSingingProp(p); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, p)
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
+}
+
+func (s *Server) handleSingingPropStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	var body struct {
+		Prop     *config.SingingPropConfig `json:"prop"`
+		Text     string                    `json:"text"`
+		Reactive bool                      `json:"reactive"`
+		Speed    float64                   `json:"speed"`
+		Target   string                    `json:"target"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	prop := s.store.Get().SingingProp
+	if body.Prop != nil {
+		prop = *body.Prop
+	}
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	s.manager.TargetForStart(target).StartSingingProp(prop, body.Text, body.Reactive, body.Speed)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (s *Server) handleStatusSign(w http.ResponseWriter, r *http.Request) {

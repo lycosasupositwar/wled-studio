@@ -54,6 +54,36 @@ func (m *Manager) StartSequence(seq config.Sequence) {
 				if w <= 0 || h <= 0 {
 					continue
 				}
+				// Check if an active clip on this track drives a physical Coro Singing Prop by exact LED zones!
+				var propClip *config.SequenceClip
+				var propLocalT, propAlpha float64
+				for i := range tr.Clips {
+					clip := tr.Clips[i]
+					if elapsed >= clip.StartSec && elapsed <= clip.EndSec && clip.Effect == "singing-prop" {
+						lt := elapsed - clip.StartSec
+						cd := math.Max(0.05, clip.EndSec-clip.StartSec)
+						al := 1.0
+						if clip.FadeIn > 0 && lt < clip.FadeIn {
+							al = math.Min(al, lt/clip.FadeIn)
+						}
+						if clip.FadeOut > 0 && (cd-lt) < clip.FadeOut {
+							al = math.Min(al, (cd-lt)/clip.FadeOut)
+						}
+						if al < 0 {
+							al = 0
+						}
+						cCopy := clip
+						propClip = &cCopy
+						propLocalT = lt
+						propAlpha = al
+						break
+					}
+				}
+				if propClip != nil {
+					m.renderSingingPropFrame(cfg, tr.TargetID, *propClip, propLocalT, propAlpha)
+					continue
+				}
+
 				buf := make([]byte, w*h*3)
 				for _, clip := range tr.Clips {
 					if elapsed >= clip.StartSec && elapsed <= clip.EndSec {
@@ -93,6 +123,79 @@ func (m *Manager) dimensionsForTarget(cfg config.AppConfig, targetID string) (in
 		}
 	}
 	return cfg.Matrix.Width, cfg.Matrix.Height
+}
+
+func (m *Manager) renderSingingPropFrame(cfg config.AppConfig, targetID string, clip config.SequenceClip, localT, alpha float64) {
+	prop := cfg.SingingProp
+	or, og, ob := parseHexColor(prop.OutlineColor)
+	if prop.OutlineColor == "" {
+		or, og, ob = 34, 197, 94
+	}
+	er, eg, eb := parseHexColor(prop.EyesColor)
+	if prop.EyesColor == "" {
+		er, eg, eb = 255, 255, 255
+	}
+	mr, mg, mb := parseHexColor(prop.MouthColor)
+	if prop.MouthColor == "" {
+		mr, mg, mb = 255, 45, 95
+	}
+	spd := clip.Speed
+	if spd <= 0 {
+		spd = 1.0
+	}
+	txt := clip.Text
+	if txt == "" {
+		txt = "LA LA LA !"
+	}
+	runes := []rune(txt)
+	mouth := phonemeForRune(runes[int(localT*5.5*spd)%len(runes)])
+	blink := math.Mod(localT, 3.6) > 3.44
+
+	scale := func(v byte) byte { return byte(float64(v) * alpha) }
+
+	for _, d := range cfg.Devices {
+		if !d.Enabled || d.Host == "" {
+			continue
+		}
+		if targetID != "" && targetID != "all" && d.ID != targetID {
+			continue
+		}
+		n := d.Width * d.Height
+		if n <= 0 {
+			n = 150
+		}
+		raw := make([]byte, n*3)
+		paint := func(indices []int, r, g, b byte) {
+			sr, sg, sb := scale(r), scale(g), scale(b)
+			for _, idx := range indices {
+				o := idx * 3
+				raw[o], raw[o+1], raw[o+2] = sr, sg, sb
+			}
+		}
+		paint(parseLEDRanges(prop.Outline, n), or, og, ob)
+		if blink && prop.EyesClosed != "" {
+			paint(parseLEDRanges(prop.EyesClosed, n), er, eg, eb)
+		} else {
+			paint(parseLEDRanges(prop.EyesOpen, n), er, eg, eb)
+		}
+		switch mouth {
+		case 0, 1:
+			paint(parseLEDRanges(prop.MouthRest, n), mr, mg, mb)
+		case 2:
+			if prop.MouthO != "" {
+				paint(parseLEDRanges(prop.MouthO, n), mr, mg, mb)
+			} else {
+				paint(parseLEDRanges(prop.MouthRest, n), mr, mg, mb)
+			}
+		default:
+			if prop.MouthOpen != "" {
+				paint(parseLEDRanges(prop.MouthOpen, n), mr, mg, mb)
+			} else {
+				paint(parseLEDRanges(prop.MouthRest, n), mr, mg, mb)
+			}
+		}
+		_ = m.dispatcher.SendRawPhysical(raw, d)
+	}
 }
 
 // renderSequenceClip renders xLights-inspired procedural effects cleanly into buf with fade alpha.
@@ -318,6 +421,17 @@ func renderSequenceClip(buf []byte, w, h int, clip config.SequenceClip, localT, 
 			txt = "SHOW"
 		}
 		drawAutoText(tmp, w, h, txt, 0, h, int(t*14), r1, g1, b1)
+
+	case "singing":
+		// Singing Face (Christmas Tree / Bulb) lip-synced to clip.Text right on the Sequencer Pro timeline!
+		txt := clip.Text
+		if txt == "" {
+			txt = "LA LA LA !"
+		}
+		runes := []rune(txt)
+		mouth := phonemeForRune(runes[int(t*5.5)%len(runes)])
+		blink := math.Mod(localT, 3.6) > 3.44
+		drawSingingFace(tmp, w, h, "tree", mouth, blink, r1, g1, b1)
 
 	default: // "rainbow"
 		for y := 0; y < h; y++ {

@@ -19,12 +19,14 @@ import (
 	"wledsync/internal/wled"
 )
 
-// SpeakerInfo represents a discovered Home Assistant media_player or LAN Wi-Fi DLNA/UPnP speaker.
+// SpeakerInfo represents a discovered or manually saved Home Assistant media_player or LAN Wi-Fi DLNA/UPnP speaker.
 type SpeakerInfo struct {
-	ID    string `json:"id"`    // "ha:media_player.salon" or "dlna:http://192.168.1.50:1400/..."
-	Name  string `json:"name"`
-	Kind  string `json:"kind"`  // "ha" | "dlna"
-	State string `json:"state"` // "idle" | "playing" | "available"
+	ID       string `json:"id"`                 // "ha:media_player.salon" or "dlna:http://..."
+	CustomID string `json:"customId,omitempty"` // non-empty when manually saved in config.json
+	Name     string `json:"name"`
+	Kind     string `json:"kind"`               // "ha" | "dlna"
+	Target   string `json:"target,omitempty"`
+	State    string `json:"state"`              // "idle" | "playing" | "available" | "manual"
 }
 
 func (s *Server) audioDir() string {
@@ -176,8 +178,30 @@ func (s *Server) handleHAConfig(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleSpeakersList(w http.ResponseWriter, r *http.Request) {
 	out := make([]SpeakerInfo, 0, 8)
+	seen := map[string]bool{}
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
+
+	// 0. Include manually saved speakers first
+	for _, sp := range s.store.Get().Speakers {
+		fullID := sp.Kind + ":" + sp.Target
+		if seen[fullID] {
+			continue
+		}
+		seen[fullID] = true
+		ico := "📶 "
+		if sp.Kind == "ha" {
+			ico = "🏠 "
+		}
+		out = append(out, SpeakerInfo{
+			ID:       fullID,
+			CustomID: sp.ID,
+			Name:     ico + sp.Name,
+			Kind:     sp.Kind,
+			Target:   sp.Target,
+			State:    "manual",
+		})
+	}
 
 	// 1. Query Home Assistant media_player.* entities (if HA Add-on or configured)
 	if haURL, haTok := s.haEndpoint(); haURL != "" {
@@ -196,15 +220,21 @@ func (s *Server) handleSpeakersList(w http.ResponseWriter, r *http.Request) {
 						if !strings.HasPrefix(st.EntityID, "media_player.") || st.State == "unavailable" {
 							continue
 						}
+						fullID := "ha:" + st.EntityID
+						if seen[fullID] {
+							continue
+						}
+						seen[fullID] = true
 						name := st.EntityID
 						if fn, ok := st.Attrs["friendly_name"].(string); ok && fn != "" {
 							name = fn
 						}
 						out = append(out, SpeakerInfo{
-							ID:    "ha:" + st.EntityID,
-							Name:  "🏠 " + name,
-							Kind:  "ha",
-							State: st.State,
+							ID:     fullID,
+							Name:   "🏠 " + name,
+							Kind:   "ha",
+							Target: st.EntityID,
+							State:  st.State,
 						})
 					}
 				}
@@ -215,12 +245,64 @@ func (s *Server) handleSpeakersList(w http.ResponseWriter, r *http.Request) {
 
 	// 2. Discover local Wi-Fi DLNA / UPnP MediaRenderers via UDP SSDP (zero external deps!)
 	dlna := discoverDLNASpeakers(900 * time.Millisecond)
-	out = append(out, dlna...)
+	for _, d := range dlna {
+		if !seen[d.ID] {
+			seen[d.ID] = true
+			out = append(out, d)
+		}
+	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"speakers":    out,
 		"haConnected": os.Getenv("SUPERVISOR_TOKEN") != "" || (s.store.Get().HomeAssistant.URL != "" && s.store.Get().HomeAssistant.Token != ""),
 	})
+}
+
+func (s *Server) handleCustomSpeakers(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	var sp config.SavedSpeaker
+	if err := json.NewDecoder(r.Body).Decode(&sp); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	sp.Name = strings.TrimSpace(sp.Name)
+	sp.Target = strings.TrimSpace(sp.Target)
+	if sp.Kind != "ha" && sp.Kind != "dlna" {
+		sp.Kind = "dlna"
+	}
+	if sp.Name == "" || sp.Target == "" {
+		writeError(w, http.StatusBadRequest, "nom et cible requis")
+		return
+	}
+	// Convenience: if user entered a bare IP for Sonos/DLNA, expand to Sonos standard AVTransport URL
+	if sp.Kind == "dlna" && !strings.HasPrefix(sp.Target, "http://") && !strings.HasPrefix(sp.Target, "https://") {
+		sp.Target = "http://" + sp.Target + ":1400/MediaRenderer/AVTransport/Control"
+	}
+	if sp.Kind == "ha" && !strings.HasPrefix(sp.Target, "media_player.") {
+		sp.Target = "media_player." + sp.Target
+	}
+	if err := s.store.UpsertSpeaker(sp); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, sp)
+}
+
+func (s *Server) handleCustomSpeakerByID(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimPrefix(r.URL.Path, "/api/speakers/custom/")
+	if id == "" {
+		writeError(w, http.StatusBadRequest, "missing id")
+		return
+	}
+	if r.Method == http.MethodDelete {
+		_ = s.store.DeleteSpeaker(id)
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+		return
+	}
+	writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 }
 
 func (s *Server) buildLANAudioURL(audioFile string) string {

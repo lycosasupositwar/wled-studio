@@ -11,9 +11,9 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>WLED Studio</title>
-  <link rel="stylesheet" href="css/tokens.css?v=85" />
-  <link rel="stylesheet" href="css/style.css?v=85" />
-  <link rel="stylesheet" href="css/themes.css?v=85" />
+  <link rel="stylesheet" href="css/tokens.css?v=89" />
+  <link rel="stylesheet" href="css/style.css?v=89" />
+  <link rel="stylesheet" href="css/themes.css?v=89" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -786,6 +786,73 @@
                   <div id="buzzer-scores" class="row-gap" style="flex-wrap:wrap;"></div>
                 </div>
               </div>
+            </div>
+
+            <!-- Singing Faces (Talking Tree, Singing Bulb, Snowman, Pumpkin — 2D Matrix, CustomMap & 1D Strip) -->
+            <div class="card mt-16">
+              <div class="card-header compact">
+                <div>
+                  <div class="row-gap"><h3>🎤 Formes Parlantes &amp; Chantantes</h3><span class="mode-badge server">Serveur 24/7</span></div>
+                  <p class="muted-sm">Animez un sapin chantant, une ampoule parlante, un bonhomme de neige ou une citrouille (synchro lèvres sur texte ou réactif au micro WLED) — compatible matrices, guirlandes mappées et rubans LED !</p>
+                </div>
+              </div>
+              <div class="form-grid-3 mb-12">
+                <label class="field">
+                  <span>Personnage</span>
+                  <select id="sing-char">
+                    <option value="tree">🎄 Sapin Chantant</option>
+                    <option value="bulb">💡 Ampoule Chantante</option>
+                    <option value="snowman">⛄ Bonhomme de Neige</option>
+                    <option value="pumpkin">🎃 Citrouille Parlante</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Mode d'animation bouche</span>
+                  <select id="sing-mode">
+                    <option value="text">💬 Synchro Lèvres (Texte)</option>
+                    <option value="audio">🎵 Réactif au son (Micro WLED)</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Couleur silhouette</span>
+                  <input type="color" id="sing-color" value="#22c55e" />
+                </label>
+              </div>
+              <div class="row-gap" style="flex-wrap:wrap;">
+                <input type="text" id="sing-text" value="JOYEUX NOEL A TOUS ! LA LA LA !" placeholder="Paroles ou phrase à prononcer…" style="flex:1;min-width:200px;" />
+                <button type="button" id="btn-sing-start" class="btn btn-primary btn-sm">🎤 Lancer 24/7</button>
+                <button type="button" id="btn-sing-speak" class="btn btn-soft btn-sm" title="Lit aussi la phrase à voix haute sur le navigateur en synchro">🔊 Parler + LED</button>
+              </div>
+              <details class="mt-12" style="padding:10px;border-radius:10px;background:var(--bg-soft);border:1px solid var(--border);">
+                <summary style="cursor:pointer;font-weight:700;font-size:13px;">🎄 Mode Prop Coro percé (Zones d'indices LED — Sapin / Ampoule / Citrouille Coroplast)</summary>
+                <p class="muted-sm mt-8 mb-8">Utilisez le curseur « Repérer LED #N » pour allumer une LED à la fois sur votre sapin, puis indiquez les plages (ex : <code>1-48</code> ou <code>1-20, 40-55</code>) :</p>
+                <div class="row-gap mb-12" style="flex-wrap:wrap;padding:8px;border-radius:8px;background:var(--bg-card);border:1px solid var(--border);">
+                  <span class="label-sm">🔦 Repérer LED # :</span>
+                  <button type="button" id="btn-prop-led-prev" class="btn btn-soft btn-sm">-1</button>
+                  <input type="range" id="prop-led-finder" min="1" max="300" value="1" style="flex:1;min-width:120px;" />
+                  <button type="button" id="btn-prop-led-next" class="btn btn-soft btn-sm">+1</button>
+                  <strong id="val-prop-led-idx" class="badge mono-sm">LED #1</strong>
+                </div>
+                <div class="form-grid-3 mb-8">
+                  <label class="field"><span>Contour (Outline)</span><input type="text" id="prop-outline" placeholder="1-48" /></label>
+                  <label class="field"><span>Yeux ouverts</span><input type="text" id="prop-eyes-open" placeholder="49-64" /></label>
+                  <label class="field"><span>Yeux fermés (clign.)</span><input type="text" id="prop-eyes-closed" placeholder="65-72" /></label>
+                  <label class="field"><span>Bouche fermée / Sourire</span><input type="text" id="prop-mouth-rest" placeholder="73-84" /></label>
+                  <label class="field"><span>Bouche « O / U »</span><input type="text" id="prop-mouth-o" placeholder="85-96" /></label>
+                  <label class="field"><span>Bouche grande ouverte</span><input type="text" id="prop-mouth-open" placeholder="97-115" /></label>
+                </div>
+                <div class="row-between" style="flex-wrap:wrap;gap:8px;">
+                  <div class="row-gap">
+                    <label class="field-inline"><span>Contour</span><input type="color" id="prop-col-outline" value="#22c55e" /></label>
+                    <label class="field-inline"><span>Yeux</span><input type="color" id="prop-col-eyes" value="#ffffff" /></label>
+                    <label class="field-inline"><span>Bouche</span><input type="color" id="prop-col-mouth" value="#ff2e63" /></label>
+                  </div>
+                  <div class="row-gap">
+                    <button type="button" id="btn-prop-save" class="btn btn-soft btn-sm">💾 Enregistrer Zones</button>
+                    <button type="button" id="btn-prop-start" class="btn btn-primary btn-sm">🎄 Animer mon Prop Coro</button>
+                  </div>
+                </div>
+              </details>
             </div>
 
             <!-- Decision Wheel / Random Picker -->
@@ -1602,6 +1669,40 @@
               <pre id="ha-yaml-preview" style="margin:0;padding:10px;border-radius:10px;background:var(--bg-soft);font-size:11px;overflow-x:auto;white-space:pre-wrap;"></pre>
             </div>
           </div>
+
+          <!-- Dedicated Audio Speakers Section (Home Assistant media_player + Wi-Fi DLNA + Manual Add) -->
+          <div class="card mt-16">
+            <div class="card-header">
+              <div>
+                <h2>🔊 Enceintes Audio (Wi-Fi DLNA &amp; Home Assistant)</h2>
+                <p class="muted-sm">Découvrez automatiquement vos enceintes Wi-Fi / HA ou ajoutez-en manuellement pour diffuser la musique des shows LED.</p>
+              </div>
+              <button type="button" id="btn-scan-speakers-section" class="btn btn-primary btn-sm">🔍 Scanner les enceintes</button>
+            </div>
+            <div class="form-grid-3 mb-12" style="align-items:end;">
+              <label class="field">
+                <span>Nom de l'enceinte</span>
+                <input type="text" id="spk-add-name" placeholder="Sonos Salon / Google Home" />
+              </label>
+              <label class="field">
+                <span>Type</span>
+                <select id="spk-add-kind">
+                  <option value="ha">🏠 Home Assistant (media_player)</option>
+                  <option value="dlna">📶 Enceinte Wi-Fi DLNA / Sonos (IP ou URL)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Entité HA ou IP / URL DLNA</span>
+                <div class="input-with-btn">
+                  <input type="text" id="spk-add-target" placeholder="media_player.salon ou 192.168.1.50" />
+                  <button type="button" id="btn-spk-add" class="btn btn-primary btn-sm">+ Ajouter</button>
+                </div>
+              </label>
+            </div>
+            <div id="speakers-section-list" class="form-stack">
+              <div class="muted-sm">Cliquez sur « Scanner les enceintes » ou ajoutez-en une manuellement ci-dessus.</div>
+            </div>
+          </div>
         </section>
 
         <!-- ================= VIEW 8: PARAMÈTRES ================= -->
@@ -1815,6 +1916,8 @@
                       <option value="gradient">🎨 Dégradé mouvant</option>
                       <option value="solid">🟦 Couleur unie</option>
                       <option value="text">💬 Texte bitmap net</option>
+                      <option value="singing">🎤 Forme Chantante (2D / Matrice)</option>
+                      <option value="singing-prop">🎄 Prop Coro Chantant (Zones LED)</option>
                       <option value="blackout">⬛ Blackout</option>
                     </select>
                   </label>
@@ -2130,6 +2233,6 @@
   <video id="hidden-video" playsinline muted class="hidden"></video>
   <img id="hidden-image" class="hidden" alt="" />
 
-  <script type="module" src="js/app.js?v=85"></script>
+  <script type="module" src="js/app.js?v=89"></script>
 </body>
 </html>

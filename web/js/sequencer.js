@@ -13,6 +13,8 @@ const FX_LABELS = {
   gradient: '🎨 Dégradé',
   solid: '🟦 Uni',
   text: '💬 Texte',
+  singing: '🎤 Chantant',
+  'singing-prop': '🎄 Prop Coro',
   blackout: '⬛ Blackout',
 };
 
@@ -119,6 +121,40 @@ export class SequencerPro {
     document.getElementById('btn-test-speakers')?.addEventListener('click', async () => {
       const count = await this.refreshSpeakers();
       this.app.toast(`🔊 ${count} enceinte(s) HA / Wi-Fi DLNA trouvée(s) !`, count > 0 ? 'ok' : 'err');
+    });
+
+    // Dedicated Speakers Section in Contrôleurs WLED & réseau
+    document.getElementById('btn-scan-speakers-section')?.addEventListener('click', async () => {
+      const btn = document.getElementById('btn-scan-speakers-section');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Scan en cours...'; }
+      try {
+        const count = await this.refreshSpeakers();
+        this.app.toast(`🔊 ${count} enceinte(s) détectée(s) / enregistrée(s)`, count > 0 ? 'ok' : 'err');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🔍 Scanner les enceintes'; }
+      }
+    });
+    document.getElementById('btn-spk-add')?.addEventListener('click', async () => {
+      const nameEl = document.getElementById('spk-add-name');
+      const kindEl = document.getElementById('spk-add-kind');
+      const tgtEl = document.getElementById('spk-add-target');
+      const name = nameEl?.value.trim() || '';
+      const kind = kindEl?.value || 'ha';
+      const target = tgtEl?.value.trim() || '';
+      if (!name || !target) return this.app.toast('Indiquez un nom et une entité HA ou IP/URL DLNA', 'err');
+      const resp = await fetch('api/speakers/custom', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, kind, target }),
+      });
+      if (resp.ok) {
+        if (nameEl) nameEl.value = '';
+        if (tgtEl) tgtEl.value = '';
+        await this.refreshSpeakers();
+        this.app.toast(`🔊 Enceinte "${name}" ajoutée !`, 'ok');
+      } else {
+        this.app.toast('Impossible d’ajouter cette enceinte', 'err');
+      }
     });
 
     // Sequencer Transport & Metadata
@@ -256,6 +292,7 @@ export class SequencerPro {
     if (this.seq.tracks.length === 0) {
       this.syncTracksFromDevices(false);
     }
+    this.refreshSpeakers();
   }
 
   syncTracksFromDevices(notify = false) {
@@ -280,16 +317,76 @@ export class SequencerPro {
 
   async refreshSpeakers() {
     const sel = document.getElementById('seq-speaker-select');
-    if (!sel) return 0;
-    const prev = sel.value;
+    const listEl = document.getElementById('speakers-section-list');
+    const prev = sel?.value || 'browser';
     try {
       const resp = await fetch('api/speakers');
       if (!resp.ok) return 0;
       const data = await resp.json();
       const list = data.speakers || [];
-      sel.innerHTML = `<option value="browser">💻 Navigateur local (aperçu)</option>` +
-        list.map((sp) => `<option value="${sp.id}">${sp.name}</option>`).join('');
-      if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
+      if (sel) {
+        sel.innerHTML = `<option value="browser">💻 Navigateur local (aperçu)</option>` +
+          list.map((sp) => `<option value="${sp.id}">${sp.name}</option>`).join('');
+        if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
+      }
+      if (listEl) {
+        listEl.textContent = '';
+        if (list.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'muted-sm';
+          empty.textContent = 'Aucune enceinte détectée pour le moment. Connectez Home Assistant dans Paramètres ou ajoutez une enceinte manuellement ci-dessus.';
+          listEl.append(empty);
+        } else {
+          for (const sp of list) {
+            const row = document.createElement('div');
+            row.className = 'pl-row';
+            const left = document.createElement('div');
+            const title = document.createElement('strong');
+            title.textContent = sp.name;
+            left.append(title);
+            const badge = document.createElement('span');
+            badge.className = 'badge';
+            badge.style.marginLeft = '8px';
+            badge.textContent = sp.customId ? 'Manuelle' : (sp.kind === 'ha' ? 'Home Assistant' : 'Wi-Fi DLNA');
+            left.append(badge);
+            if (sp.target) {
+              const sub = document.createElement('div');
+              sub.className = 'muted-sm mono-sm';
+              sub.textContent = sp.target;
+              left.append(sub);
+            }
+            const right = document.createElement('div');
+            right.className = 'row-gap';
+            const stopBtn = document.createElement('button');
+            stopBtn.type = 'button';
+            stopBtn.className = 'btn btn-soft btn-sm';
+            stopBtn.textContent = '🔇 Stop';
+            stopBtn.addEventListener('click', async () => {
+              await fetch('api/speakers/stop', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ speakerId: sp.id }),
+              });
+              this.app.toast(`🔇 Stop envoyé à ${sp.name}`, 'ok');
+            });
+            right.append(stopBtn);
+            if (sp.customId) {
+              const delBtn = document.createElement('button');
+              delBtn.type = 'button';
+              delBtn.className = 'btn btn-danger btn-sm';
+              delBtn.textContent = '✕';
+              delBtn.addEventListener('click', async () => {
+                await fetch(`api/speakers/custom/${encodeURIComponent(sp.customId)}`, { method: 'DELETE' });
+                await this.refreshSpeakers();
+                this.app.toast('Enceinte supprimée', 'ok');
+              });
+              right.append(delBtn);
+            }
+            row.append(left, right);
+            listEl.append(row);
+          }
+        }
+      }
       return list.length;
     } catch {
       return 0;

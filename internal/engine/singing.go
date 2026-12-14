@@ -109,9 +109,9 @@ func (e *Engine) StartSingingProp(prop config.SingingPropConfig, text string, re
 
 			mouth := 0
 			if reactive && e.audioSync != nil {
-				as := e.audioSync.Status()
+				as := e.audioSync.Latest()
 				if as.Active {
-					lvl := as.SampleAvg / 60.0
+					lvl := float64(as.SampleSmth) / 60.0
 					if lvl < 0.14 {
 						mouth = 0
 					} else if lvl < 0.45 {
@@ -253,9 +253,9 @@ func (e *Engine) StartSingingFace(character, text, colorHex string, reactive boo
 
 				mouth := 0
 				if reactive && e.audioSync != nil {
-					as := e.audioSync.Status()
+					as := e.audioSync.Latest()
 					if as.Active {
-						lvl := as.SampleAvg / 60.0
+						lvl := float64(as.SampleSmth) / 60.0
 						if lvl < 0.12 {
 							mouth = 0
 						} else if lvl < 0.30 {

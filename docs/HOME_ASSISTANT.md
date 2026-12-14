@@ -8,8 +8,9 @@ Ce guide explique comment intégrer **WLED Studio** dans **Home Assistant** (Add
 
 L'Add-on exécute **WLED Studio** directement sur votre box Home Assistant (~8,5 Mo RAM/disque) avec :
 - **Barre latérale Ingress** (accessible dans le navigateur et dans l'app mobile Home Assistant Companion),
-- **`host_network: true`** (scan automatique de vos contrôleurs WLED + réception du micro WLED AudioSync UDP `11988`),
-- **Sauvegarde automatique** de vos configurations et animations dans les backups Home Assistant (`/data`).
+- **`host_network: true`** (scan automatique de vos contrôleurs **WLED & Twinkly**, découverte **Wi-Fi DLNA**, et réception du micro WLED AudioSync UDP `11988`),
+- **Détection automatique des enceintes Home Assistant (`media_player.*`)** via `SUPERVISOR_TOKEN` pour diffuser la musique des shows du **Séquenceur Pro (type xLights)** directement sur vos Sonos, Google Home, Chromecast, AirPlay ou Music Assistant !
+- **Sauvegarde automatique** de vos configurations, séquences, fichiers audio et animations dans les backups Home Assistant (`/data`).
 
 ### Installation en 1 clic
 [![Open your Home Assistant instance and show the add add-on repository dialog with a specific repository URL pre-filled.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Flycosasupositwar%2Fwled-studio)

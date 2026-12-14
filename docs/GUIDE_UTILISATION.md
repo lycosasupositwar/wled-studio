@@ -26,10 +26,11 @@ WLED Studio est organisé en **8 espaces dédiés** (barre latérale desktop ré
 2. **Effets & scènes** : galerie d'effets 24/7 avec barre de recherche en direct, Auto-VJ, Zen (*Aquarium, Aurores, Feu d'artifice*) et Spatiaux 360°.
 3. **Studio créatif** : éditeur Pixel Art à grille haute lisibilité (damier + repères + pastille *Non enregistré* + raccourcis clavier), **🌈 Créateur de Dégradés & Scintillements 1D** (pour rubans & guirlandes), Storyboard Multi-Matrices et Bibliothèque.
 4. **Audio & vidéo** : Visualiseur Audio (Micro WLED AudioSync UDP `11988` ou local), Partage d'écran, Vidéo/Image/GIF, Caméra et Ambilight.
-5. **Outils & jeux** : *Infos & Utilitaires* (Horloges, Météo, Pomodoro, AQI/UV, Tickers) et *Jeux & Détente* (**7 mini-jeux + Manettes Smartphone `/pad`**, **🚨 Buzzer Quiz `/buzzer`**, **🎡 Roulette LED**, **🥚 Tamagotchi 1996 24/7**, Dé, Pile ou Face, Respiration).
-6. **Automatisations** : Scènes multi-panneaux, Playlist 24/7, Planificateur, Jour/Nuit Auto, Sleep Timer, Alertes, Uptime et Journal d'événements.
-7. **Panneaux & réseau** : Contrôleurs WLED (**Matrice 2D / Ruban 1D / Guirlande**), Mosaïque 2D, Calibration Couleurs & Caméra / xLights `.xmodel`, MQTT, Home Assistant YAML, Sauvegarde/Restauration et Mode Kiosque PIN.
-8. **Paramètres** : Thème (**Clair par défaut** / Sombre Pro), Densité (**Confortable / Compact expert**), Accent, Style LED, Langue (`FR/EN/DE/ES`), **🔔 Notifications navigateur** et QR Codes (`/remote`, `/draw`, `/pad`, `/buzzer`, `/guest`).
+5. **Outils & divertissement** : *Infos & Utilitaires* (Horloges, Météo, Texte 24/7 net, Pomodoro, AQI/UV, Tickers) et *Jeux & Détente* (**7 mini-jeux + Manettes Smartphone `/pad`**, **🚨 Buzzer Quiz `/buzzer`** avec *Manche suivante / Scores à 0 / Vider participants*, **🎤 Formes Parlantes & Chantantes + Éditeur Prop Coro**, **🎡 Roulette LED**, **🥚 Tamagotchi 1996 24/7** sans compagnon au démarrage, Dé, Pile ou Face, Respiration).
+6. **Automatisations** : Scènes multi-contrôleurs, Playlist 24/7, Planificateur, Jour/Nuit Auto, Sleep Timer, Alertes, Uptime et Journal d'événements.
+7. **Contrôleurs WLED & réseau** : Contrôleurs **WLED & Twinkly** (**Matrice 2D / Ruban 1D / Guirlande / Prop Coro**), Mosaïque 2D, **🔊 Section dédiée Enceintes Audio (Home Assistant + Wi-Fi DLNA + Ajout manuel)**, Calibration Couleurs & **Mappage Caméra 3D façon Twinkly (🟢/🟠/🔴) + Push `/json/cfg`**, MQTT, Home Assistant YAML, Sauvegarde/Restauration et Mode Kiosque PIN.
+8. **Paramètres** : Thème (**Clair par défaut** / Sombre Pro), Densité (**Confortable / Compact expert**), Accent, Style LED, Langue (`FR/EN/DE/ES`), **🔔 Notifications navigateur**, **🎛️ Interrupteur Studio Avancé (Séquenceur Pro type xLights) + Connexion Home Assistant** et QR Codes (`/remote`, `/draw`, `/pad`, `/buzzer`, `/guest`).
+9. **🎛️ Séquenceur Pro *(optionnel, activable dans Paramètres)*** : Timeline multi-pistes façon xLights avec waveform audio, **auto-paroles LRC (`LRCLIB.net`)**, 14 effets (dont **Prop Coro Chantant**), aperçu scène multi-LEDs et diffusion synchro sur **enceintes HA / Wi-Fi DLNA**.
 
 ---
 
@@ -64,13 +65,14 @@ Le service `systemd` (`wled-studio.service`) démarre automatiquement au boot.
 
 ## 2. Connecter & Calibrer vos matrices WLED
 
-### Ajouter un contrôleur WLED
-1. Ouvrez l'onglet **Contrôleurs & Mur** (`WLED` sur mobile).
-2. Cliquez sur **🔍 Scanner le réseau** : WLED Studio détecte automatiquement tous les contrôleurs WLED présents sur votre box.
-3. Cliquez sur un appareil trouvé (ou sur **+ Ajouter** puis **Auto** après avoir saisi son IP) : le nom et la résolution 2D (`8×8`, `16×16`, `32×32`...) sont remplis automatiquement depuis `/json/info`.
-4. Choisissez le protocole :
-   - **DDP (`4048`)** : **recommandé** pour WLED (le plus rapide et fluide).
-   - **Art-Net (`6454`)** ou **E1.31 / sACN (`5568`)** : pour d'autres contrôleurs DMX ou le multicast.
+### Ajouter un contrôleur WLED ou Twinkly
+1. Ouvrez l'onglet **Contrôleurs WLED & réseau**.
+2. Cliquez sur **🔍 Scanner le réseau** : WLED Studio détecte automatiquement tous les contrôleurs **WLED** et **Twinkly** présents sur votre réseau local (avec import automatique de la carte 2D/3D pour les sapins/rideaux Twinkly).
+3. Choisissez le protocole :
+   - **DDP (`4048`)** : **recommandé** pour WLED.
+   - **Art-Net (`6454`)** ou **E1.31 / sACN (`5568`)** : pour contrôleurs DMX ou multicast.
+   - **Twinkly (`7777`)** : streaming temps réel natif Twinkly RT v3 (Strings, Curtain, Squares, Flex, Dots).
+4. Pour calibrer une matrice (mono ou multi-dalles `4×4`/`8×8`/`16×16`…) ou un sapin en 3D : ouvrez **🎯 Calibrer**, **activez d'abord la caméra**, puis utilisez **Auto-Orientation & Serpentin** (+ **Corriger config 2D WLED** pour écrire `mpc: N` dans `/json/cfg`) ou **🎄 Scan 3D (Passe 1 → Passe suivante)** avec retour couleur **🟢 Vert / 🟠 Orange / 🔴 Rouge** directement sur vos LEDs.
 
 ### Vérifier l'orientation & le câblage en 5 secondes
 Allez dans **Mode Serveur 24/7** et lancez **📐 Mire Calibration** :

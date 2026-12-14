@@ -6,13 +6,13 @@
 
 [![Docker Size](https://img.shields.io/badge/Docker-~8.5%20Mo%20(scratch)-2496ED?style=for-the-badge&logo=docker&logoColor=white)](#-démarrage-rapide)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Add--on%20%2B%20Ingress-18BCF2?style=for-the-badge&logo=homeassistant&logoColor=white)](#-add-on-home-assistant-haos--supervised--ingress)
-[![Go](https://img.shields.io/badge/Go-1.23%20Zero--Dep-00ADD8?style=for-the-badge&logo=go&logoColor=white)](#-architecture)
-[![Protocols](https://img.shields.io/badge/DDP%20%7C%20Art--Net%20%7C%20E1.31-7C6CFF?style=for-the-badge)](#-protocoles-supportés)
+[![Go](https://img.shields.io/badge/Go-1.27%20Zero--Dep-00ADD8?style=for-the-badge&logo=go&logoColor=white)](#-architecture)
+[![Protocols](https://img.shields.io/badge/DDP%20%7C%20Art--Net%20%7C%20E1.31%20%7C%20Twinkly-7C6CFF?style=for-the-badge)](#-architecture)
 [![PWA Ready](https://img.shields.io/badge/Mobile%20PWA-iOS%20%26%20Android-10B981?style=for-the-badge&logo=pwa&logoColor=white)](#-application-mobile-pwa--qr-code)
 [![Linux & RPi](https://img.shields.io/badge/Linux%20%26%20Raspberry%20Pi-amd64%20%7C%20arm64-F59E0B?style=for-the-badge&logo=linux&logoColor=white)](#-linux-natif--raspberry-pi)
 
 <p>
-  <strong>Pilotez vos matrices LED 2D, rubans LED 1D et guirlandes WLED depuis une interface Web &amp; PWA moderne à 8 espaces de travail : effets 24/7, Studio Pixel Art, Dégradés 1D, Calibration Caméra &amp; xLights, Mini-jeux multijoueurs (/pad), Buzzer Quiz (/buzzer), Portail Invités (/guest) et intégration Home Assistant.</strong>
+  <strong>Pilotez TOUS vos contrôleurs LED WLED &amp; Twinkly (matrices 2D, rubans LED 1D, guirlandes, sapins &amp; props Coro) depuis une interface Web &amp; PWA ultra-légère (~8,5 Mo) : Séquenceur Pro multi-pistes façon xLights avec enceintes Home Assistant / Wi-Fi DLNA &amp; auto-paroles LRC, Formes Parlantes/Chantantes, Mappage Caméra 3D façon Twinkly, Studio Pixel Art, Mini-jeux (/pad), Buzzer Quiz (/buzzer) et intégration Home Assistant.</strong>
 </p>
 
 [📖 Guide d'utilisation](docs/GUIDE_UTILISATION.md) • [🏠 Guide Home Assistant & HACS](docs/HOME_ASSISTANT.md) • [Fonctionnalités](#-fonctionnalités) • [Démarrage rapide](#-démarrage-rapide) • [Studio Pixel Art](#-studio-danimation-pixel-art) • [API](#-api-rest--websocket)
@@ -34,14 +34,16 @@
 | Catégorie | Ce que WLED Studio sait faire |
 | :--- | :--- |
 | 🧭 **8 Espaces de Travail, Thème Clair/Sombre & Densité** | Interface entièrement repensée : barre latérale desktop **rétractable**, barre mobile **4 onglets + tiroir « Plus »**, barre supérieure persistante (statut `Connecté/Hors-ligne`, luminosité, sélecteur panneau), **Thème Clair par défaut + Sombre Pro**, **6 couleurs d'accent**, **Mode Compact expert**, **4 langues** (`FR / EN / DE / ES`) et confirmations sur actions destructrices. |
-| 🟦 **Adaptation Auto au Type de LED & Résolution** | Déclarez chaque contrôleur en **🟦 Matrice 2D**, **➖ Ruban LED 1D** ou **🎄 Guirlande / Sapin / Façade** : l'aperçu (grille, barre 1D, guirlande ou forme réelle) et les onglets s'adaptent automatiquement, avec conversion en panneau 2D en 1 clic. Police auto-scalée `3×5` / `4×5` + défilement auto pour un rendu net sur `8×8`, `16×16`, `32×8`, `32×32`, `64×64`. |
-| 🔴 **Statuts Rapides, Mode Éco & Handover WLED Natif** | Boutons 1-clic **🔴 En réunion / 🎙️ On Air / 🎮 En game / ☕ Pause / 🟢 Dispo** (aussi via API/HA/Stream Deck), **🌿 Mode Éco (-40 % luminosité)**, compteur **Watts & coût mensuel `€/mois`**, et bouton **⚡ Mode WLED natif** pour rendre instantanément la main aux effets internes de l'ESP32. |
+| 🟦 **WLED + Twinkly Natif & Tous Types de LEDs** | Pilotez **WLED** (`DDP 4048`, `Art-Net 6454`, `E1.31 5568`) **et Twinkly** (`RT v3 UDP 7777` + découverte UDP `5555` & HTTP `/24` + **import auto de la carte 2D/3D Twinkly**). Adaptation automatique **🟦 Matrice 2D**, **➖ Ruban LED 1D** (effets 1D dédiés) et **🎄 Guirlande / Sapin / Prop Coro**. |
+| 🎛️ **Studio Avancé — Séquenceur Pro (type xLights)** | Activable en 1 clic dans *Paramètres* : **timeline multi-pistes** avec **forme d'onde audio (waveform)** & grille BPM, **14 effets xLights**, aperçu scène multi-LEDs (matrices, rubans, guirlandes & formes réelles sur photo décor), **auto-paroles synchronisées LRC (`LRCLIB.net`)** à l'import MP3, et diffusion **audio serveur sur enceintes Home Assistant (`media_player.*`) & Wi-Fi DLNA/Sonos** avec décalage Wi-Fi (`-2000..+2000 ms`). |
+| 🎤 **Formes Parlantes/Chantantes & Props Coro** | Animez un **🎄 Sapin Chantant**, **💡 Ampoule Chantante**, **⛄ Bonhomme de Neige** ou **🎃 Citrouille** (synchro lèvres 5 phonèmes sur texte, **🔊 Parler + LED**, ou réactif au micro WLED). Inclut un **Éditeur Prop Coro percé (Zones LED exactes façon xLights *Face Definition*)** avec curseur **🔦 Repérer LED #N**, utilisable 24/7 et dans le Séquenceur Pro. |
+| 💬 **Texte Serveur 24/7 Pixel-Perfect & Statuts Rapides** | **Texte défilant/fixe 24/7** rendu sur le serveur en **police bitmap pure** (zéro bavure anti-aliasing, `{TIME}`/`{DATE}` live), boutons **🔴 En réunion / 🎙️ On Air / 🎮 En game / ☕ Pause / 🟢 Dispo**, **🌿 Mode Éco (-40 %)**, compteur **Watts & `€/mois`**, et **⚡ Handover WLED natif**. |
 | 🎨 **Studio Créatif (Pixel Art + Dégradés 1D + Flash WLED)** | Éditeur Pixel Art avec **grille haute lisibilité** (damier + repères 4/8 px + pastille *Non enregistré* + raccourcis clavier), multi-frames, **Import GIF/Image/SpriteSheet/JSON**, **Export GIF/JSON/C++ FastLED**, **📤 Flasher WLED hors-ligne** (`#100..#200`), **🌉 Storyboard Multi-Matrices**, et **🌈 Créateur de Dégradés & Scintillements 1D** (2 à 4 couleurs, *Glissement / Scintillement Sapin / Respiration / Fixe*). |
 | 🖥️ **Audio & Vidéo (Ambilight, Filtres & HTTPS LAN Auto)** | Capture d'**écran / fenêtre**, **vidéos**, **GIFs/WebP**, **images**, **caméra PC/Mobile** (grâce au **HTTPS LAN auto-signé `:8443`**), **📺 Ambilight** (*Ambiance / Bords TV* + lissage), **🎨 Filtres Artistiques Live** (*GameBoy, Thermique FLIR, Cyberpunk, Tramage*), et **Visualiseur Audio FFT 6 modes** (Micro WLED AudioSync UDP `11988` ou micro local). |
 | 🔁 **Mode Serveur 24/7, Widgets, Automatisations & MQTT** | **18 effets autonomes** + recherche live + **Auto-VJ** + **Tap Tempo**, **4 Horloges + Météo**, **Fenêtre Météo**, **🍅 Pomodoro**, **🍃 AQI & UV**, **🌅 Aube**, **📈 Sparkline**, **🎵 Now Playing**, **Flux RSS & Crypto**, **Scènes Multi-Panneaux**, **Playlist 24/7**, **Planificateur**, **Jour/Nuit Auto**, **Sleep Timer**, **🩺 Uptime**, **🔔 Notifications navigateur**, **📡 MQTT Natif** (secrets masqués) et **🔒 Kiosque PIN**. |
 | 🎮 **Arcade 2J (`/pad`), Buzzer Quiz (`/buzzer`), Roulette & Invités (`/guest`)** | **7 mini-jeux LED** (*Snake, Tetris, Space Invaders, Pong, Pong 2J, Morpion 2J, Casse-Briques*) avec **🎮 Manettes Smartphone dédiées (`/pad?p=1` & `/pad?p=2` + QR Codes)**, **🚨 Buzzer Quiz 2–4 joueurs (`/buzzer`)**, **🎡 Roulette de Décision LED**, **🎲 Dé 1–6**, **🪙 Pile ou Face**, **🎉 Portail Invités sécurisé (`/guest`, anti-spam 10 s)**, **🖌️ Tableau Blanc Collaboratif (`/draw`)** et **📱 Télécommande Murale (`/remote`)**. |
 | 🥚 **Authentique Tamagotchi 1996 (24/7) & Tamadex** | **1 seul compagnon actif** vivant **24/7 en arrière-plan** (persisté dans `config.json`), **tirage 100 % aléatoire** (**6 espèces** × **5 raretés** jusqu'au **✨ Shiny 1 %**), **4 cœurs Faim/Bonheur**, **mini-jeu « Gauche / Droite »**, **💡 Lumière nuit**, **cacas cumulables → maladie → mort réelle (👼 Ange)**, **📖 Tamadex** & **🪦 Mémorial des générations**. |
-| 🎯 **Calibration Couleurs Pro, Caméra Gray-Code & xLights `.xmodel`** | **Gains R/G/B**, **Température**, **Gamma**, **Mires**, **📷 Caméra Smartphone** (**Auto-RGB/GRB**, **Auto-Orientation 4 flashes**, **Code de Gray 3 s**), **📸 Photo Fond AR**, **🧭 Angle/Zoom**, **6 Formes 1-clic** (*Sapin, Cercle, Spirale, Contour TV, Cœur, Losange*), **4 Effets Spatiaux 360° + ⭐ Étoile Sapin**, **📤 Export `/ledmap.json` WLED** et **📤/📥 Export & Import xLights (`.xmodel`)**. |
+| 🎯 **Calibration 3D façon Twinkly, Multi-Dalles & WLED `/json/cfg`** | **Gains R/G/B**, **Température**, **Gamma**, **Mires**, **📷 Caméra obligatoire** avec **flashes lents moyennés** : **Auto-RGB/GRB**, **Topologie mono & multi-dalles** (`4×4`, `8×8`, `8×16`, `16×8`, `16×16`, `32×8` → ex. 4× `8×8` = `16×16`), **📤 Push config 2D (`mpc: N`) direct vers WLED `/json/cfg`**, **🎄 Mappage 3D Multi-Passes façon Twinkly** (feedback physique **🟢 Vert / 🟠 Orange / 🔴 Rouge** sur vos LEDs + reconstruction par voisinage), **📤 `/ledmap.json`** et **xLights `.xmodel`**. |
 | 🏠 **Home Assistant (Add-on Ingress & HACS)** | **Add-on HAOS (Ingress)** + **Intégration HACS** + **Générateur YAML 1 clic**, **Backup/Restore JSON**, **Découverte LAN WLED** et **QR Code** d'accès mobile immédiat. |
 
 ---
@@ -163,12 +165,14 @@ flowchart LR
 
     subgraph Hardware ["💡 Contrôleurs LED"]
         W1["WLED #1 (DDP :4048)"]
-        W2["WLED #2 (Art-Net :6454)"]
-        W3["WLED #3 (E1.31 :5568)"]
+        W2["WLED #2 (Art-Net :6454 / E1.31 :5568)"]
+        W3["Twinkly (RT v3 UDP :7777)"]
+        SPK["🔊 Enceintes HA / Wi-Fi DLNA"]
     end
 
     P -- "Trames RGB brutes (WS)" --> WS
     UDP --> W1 & W2 & W3
+    ENG --> SPK
 ```
 
 <details>
@@ -253,6 +257,12 @@ flowchart LR
 | `GET / PUT` | `/api/schedules` | Règles du planificateur quotidien (`HH:MM`) |
 | `GET` | `/api/preview/frame?target=...` | Flux binaire temps réel de la dernière image diffusée par le serveur |
 | `GET` | `/api/audiosync` | État live & 16 bandes FFT reçues du micro WLED (UDP 11988) |
+| `POST` | `/api/text/start` | Texte bitmap 24/7 net au pixel près sur le serveur (`{TIME}`, `{DATE}`) |
+| `POST / GET / PUT` | `/api/singing/start`, `/api/singing/prop`, `/api/singing/prop/start` | Formes Parlantes/Chantantes 2D & Props Coro percés par zones d'indices LED |
+| `GET / POST / DELETE` | `/api/sequences`, `/api/sequences/play`, `/api/lyrics/sync` | Séquenceur Pro multi-pistes (xLights-like) + auto-paroles synchronisées LRC (`LRCLIB.net`) |
+| `GET / POST / DELETE` | `/api/audio/upload`, `/api/audio/{file}`, `/api/speakers*`, `/api/ha-config` | Hébergement audio HTTP Range + découverte/ajout & pilotage enceintes Home Assistant & Wi-Fi DLNA |
+| `GET / POST` | `/api/twinkly/discover`, `/api/twinkly/probe`, `/api/twinkly/power` | Découverte LAN Twinkly (UDP 5555 + `/24`), import carte 2D/3D & contrôle ON/OFF |
+| `POST` | `/api/wled/matrix-cfg/push` & `/api/wled/ledmap/export` | Envoi config 2D (`mpc: N`, First LED, Serpentin) vers `/json/cfg` & export `/ledmap.json` |
 | `GET` | `/api/stats` | Télémétrie temps réel (FPS, paquets/s, kbps, statut serveur & AudioSync) |
 
 </details>

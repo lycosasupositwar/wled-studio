@@ -1465,6 +1465,18 @@ export class SequencerPro {
     document.querySelectorAll('.seq-playhead[data-ph="1"]').forEach((ph) => { ph.style.left = px; });
   }
 
+  _waveLevelAt(tSec) {
+    const aClips = this.seq.audioClips || [];
+    const ac = aClips.find((c) => tSec >= c.startSec && tSec < c.startSec + c.durationSec);
+    if (!ac) return -1;
+    const peaks = this._wavePeaksMap.get(ac.file);
+    if (!peaks || peaks.length === 0) return -1;
+    const origDur = Math.max(1, Number(ac.origDurationSec || ac.durationSec) || 30);
+    const localT = (ac.trimStartSec || 0) + (tSec - ac.startSec);
+    const idx = Math.max(0, Math.min(peaks.length - 1, Math.floor((localT / origDur) * peaks.length)));
+    return peaks[idx];
+  }
+
   renderStage(tSec) {
     if (!this.stageCtx || !this.stageCanvas) return;
     const ctx = this.stageCtx;
@@ -1484,6 +1496,7 @@ export class SequencerPro {
     const boxH = ch - 46;
 
     const devs = this.app.config?.devices || [];
+    const waveLvl = this._waveLevelAt(tSec);
     tracks.forEach((tr, idx) => {
       const bx = pad + idx * (boxW + pad);
       const by = 14;
@@ -1508,6 +1521,19 @@ export class SequencerPro {
       const c1 = hasLight ? hexToRGB(active.color1 || '#7c6cff') : [0, 0, 0];
       const c2 = hasLight ? hexToRGB(active.color2 || '#22d3ee') : [0, 0, 0];
 
+      const drawStageLed = (cx, cy, rad, r, g, b, lit) => {
+        if (lit && (r + g + b) >= 18) {
+          ctx.fillStyle = `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
+          ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.fillStyle = 'rgba(148,163,184,0.52)';
+          ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(226,232,240,0.42)';
+          ctx.lineWidth = 0.75;
+          ctx.stroke();
+        }
+      };
+
       if (customMap) {
         // Real physical shape preview (Christmas tree, facade, heart, camera-mapped string)
         const nPts = Math.floor(customMap.length / 2);
@@ -1515,15 +1541,12 @@ export class SequencerPro {
         for (let i = 0; i < nPts; i += step) {
           const nx = customMap[i * 2] / 1000;
           const ny = customMap[i * 2 + 1] / 1000;
-          let r = 20, g = 25, b = 38;
+          let r = 0, g = 0, b = 0;
           if (hasLight) {
-            [r, g, b] = sampleEffectRGB(active.effect, nx * 15, ny * 15, 16, 16, localT, c1, c2, active);
+            [r, g, b] = sampleEffectRGB(active.effect, nx * 15, ny * 15, 16, 16, localT, c1, c2, active, waveLvl);
             r *= alpha; g *= alpha; b *= alpha;
           }
-          ctx.fillStyle = `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
-          ctx.beginPath();
-          ctx.arc(bx + 8 + nx * (boxW - 16), by + 8 + ny * (boxH - 16), 3.2, 0, Math.PI * 2);
-          ctx.fill();
+          drawStageLed(bx + 8 + nx * (boxW - 16), by + 8 + ny * (boxH - 16), 3.2, r, g, b, hasLight);
         }
       } else if (dtype === 'strip') {
         // 1D LED Strip horizontal rail preview!
@@ -1534,21 +1557,18 @@ export class SequencerPro {
         ctx.beginPath(); ctx.moveTo(bx + 10, railY); ctx.lineTo(bx + boxW - 10, railY); ctx.stroke();
         ctx.lineWidth = 1;
         for (let i = 0; i < count; i++) {
-          let r = 24, g = 30, b = 44;
+          let r = 0, g = 0, b = 0;
           if (hasLight) {
-            [r, g, b] = sampleEffectRGB(active.effect, i, 0, count, 1, localT, c1, c2, active);
+            [r, g, b] = sampleEffectRGB(active.effect, i, 0, count, 1, localT, c1, c2, active, waveLvl);
             r *= alpha; g *= alpha; b *= alpha;
           }
-          ctx.fillStyle = `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
           const px = bx + 12 + (i / (count - 1)) * (boxW - 24);
-          ctx.beginPath();
-          ctx.arc(px, railY, Math.max(2.5, (boxW - 24) / (count * 2.5)), 0, Math.PI * 2);
-          ctx.fill();
+          drawStageLed(px, railY, Math.max(2.6, (boxW - 24) / (count * 2.5)), r, g, b, hasLight);
         }
       } else if (dtype === 'string') {
         // Draped LED garland / string preview!
         const count = 24;
-        ctx.strokeStyle = 'rgba(148,163,184,0.28)';
+        ctx.strokeStyle = 'rgba(148,163,184,0.32)';
         ctx.beginPath();
         for (let i = 0; i < count; i++) {
           const u = i / (count - 1);
@@ -1561,31 +1581,26 @@ export class SequencerPro {
           const u = i / (count - 1);
           const px = bx + 12 + u * (boxW - 24);
           const py = by + 26 + Math.abs(Math.sin(u * Math.PI * 3)) * (boxH - 52);
-          let r = 24, g = 30, b = 44;
+          let r = 0, g = 0, b = 0;
           if (hasLight) {
-            [r, g, b] = sampleEffectRGB(active.effect, u * 15, (py - by) / boxH * 15, 16, 16, localT, c1, c2, active);
+            [r, g, b] = sampleEffectRGB(active.effect, u * 15, (py - by) / boxH * 15, 16, 16, localT, c1, c2, active, waveLvl);
             r *= alpha; g *= alpha; b *= alpha;
           }
-          ctx.fillStyle = `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
-          ctx.beginPath();
-          ctx.arc(px, py, 3.6, 0, Math.PI * 2);
-          ctx.fill();
+          drawStageLed(px, py, 3.6, r, g, b, hasLight);
         }
       } else {
         // 2D Matrix grid preview (16x16 so Singing Faces & detailed effects are crisp!)
         const cols = 16, rows = 16;
         const cellW = boxW / cols, cellH = boxH / rows;
+        const rad = Math.min(cellW, cellH) * 0.36;
         for (let y = 0; y < rows; y++) {
           for (let x = 0; x < cols; x++) {
-            let r = 16, g = 22, b = 34;
+            let r = 0, g = 0, b = 0;
             if (hasLight) {
-              [r, g, b] = sampleEffectRGB(active.effect, x, y, cols, rows, localT, c1, c2, active);
+              [r, g, b] = sampleEffectRGB(active.effect, x, y, cols, rows, localT, c1, c2, active, waveLvl);
               r *= alpha; g *= alpha; b *= alpha;
             }
-            ctx.fillStyle = `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
-            ctx.beginPath();
-            ctx.arc(bx + (x + 0.5) * cellW, by + (y + 0.5) * cellH, Math.min(cellW, cellH) * 0.36, 0, Math.PI * 2);
-            ctx.fill();
+            drawStageLed(bx + (x + 0.5) * cellW, by + (y + 0.5) * cellH, rad, r, g, b, hasLight);
           }
         }
       }
@@ -1621,15 +1636,72 @@ function phonemeForChar(ch) {
   return 3;
 }
 
-function sampleSingingFaceRGB(x, y, w, h, t, c1, c2, clip) {
+const _syllableCache = new Map();
+const _VOWELS_RE = /[aàâeéèêiîïoôuûùy]/;
+
+function buildSyllableTimelineJS(text) {
+  const key = String(text || '').toLowerCase().trim();
+  if (_syllableCache.has(key)) return _syllableCache.get(key);
+  const segs = [];
+  for (let i = 0; i < key.length;) {
+    const ch = key[i];
+    if (ch === "'" || ch === '’' || ch === '"' || ch === 'h') { i++; continue; }
+    if (',;:.!?-'.includes(ch)) { segs.push({ mouth: 0, w: 1.5 }); i++; continue; }
+    if (ch === ' ' || ch === '\t' || ch === '\n') {
+      segs.push({ mouth: 0, w: 0.75 });
+      while (i < key.length && (key[i] === ' ' || key[i] === '\t')) i++;
+      continue;
+    }
+    if (ch === 'm' || ch === 'b' || ch === 'p') { segs.push({ mouth: 0, w: 0.45 }); i++; continue; }
+    if (_VOWELS_RE.test(ch)) {
+      let j = i, hasO = false, hasA = false;
+      while (j < key.length && _VOWELS_RE.test(key[j])) {
+        if ('oôuûù'.includes(key[j])) hasO = true;
+        else if ('aàâ'.includes(key[j])) hasA = true;
+        j++;
+      }
+      if (j - i === 1 && ch === 'e' && i > 0 && !_VOWELS_RE.test(key[i - 1]) && (j === key.length || ' ,.'.includes(key[j]))) {
+        i = j; continue;
+      }
+      if (hasA && !hasO) segs.push({ mouth: 4, w: 3.0 });
+      else if (hasO) segs.push({ mouth: 2, w: 2.8 });
+      else segs.push({ mouth: 1, w: 2.6 });
+      i = j; continue;
+    }
+    let j = i;
+    while (j < key.length && !_VOWELS_RE.test(key[j]) && !" mbp'’\",.!?".includes(key[j])) j++;
+    segs.push({ mouth: 3, w: 0.55 });
+    i = Math.max(i + 1, j);
+  }
+  const totalW = segs.reduce((a, s) => a + s.w, 0);
+  const res = { segs, totalW };
+  if (_syllableCache.size > 200) _syllableCache.clear();
+  _syllableCache.set(key, res);
+  return res;
+}
+
+function syllableMouthAtJS(text, progress, waveLvl = -1) {
+  if (progress < 0 || progress >= 0.93) return 0;
+  // Acoustic silence gating: close mouth cleanly when audio track is quiet!
+  if (waveLvl >= 0 && waveLvl < 0.14) return 0;
+  const { segs, totalW } = buildSyllableTimelineJS(text);
+  if (!segs.length || totalW <= 0) return 0;
+  const target = (progress / 0.93) * totalW;
+  let acc = 0, mouth = 0;
+  for (const s of segs) {
+    acc += s.w;
+    if (target <= acc) { mouth = s.mouth; break; }
+  }
+  // Boost mouth opening slightly on loud chorus peaks!
+  if (waveLvl > 0.72 && mouth === 3) mouth = 4;
+  return mouth;
+}
+
+function sampleSingingFaceRGB(x, y, w, h, t, c1, c2, clip, waveLvl = -1) {
   const txt = (clip && clip.text) ? clip.text : 'LA LA LA !';
   const clipDur = clip ? Math.max(0.2, (clip.endSec || 5) - (clip.startSec || 0)) : 4;
   const progress = Math.max(0, t) / clipDur;
-  let mouth = 0;
-  if (progress < 0.90 && txt.length > 0) {
-    const idx = Math.min(txt.length - 1, Math.floor((progress / 0.90) * txt.length));
-    mouth = phonemeForChar(txt[idx] || 'A');
-  }
+  const mouth = syllableMouthAtJS(txt, progress, waveLvl);
   const blink = (t % 3.6) > 3.44;
   const char = (clip && clip.character) ? clip.character : 'tree';
 
@@ -1718,9 +1790,9 @@ function sampleSingingFaceRGB(x, y, w, h, t, c1, c2, clip) {
   return [8, 12, 20];
 }
 
-function sampleEffectRGB(fx, x, y, w, h, t, c1, c2, clip = null) {
+function sampleEffectRGB(fx, x, y, w, h, t, c1, c2, clip = null, waveLvl = -1) {
   if (fx === 'singing' || fx === 'singing-prop') {
-    return sampleSingingFaceRGB(x, y, w, h, t, c1, c2, clip);
+    return sampleSingingFaceRGB(x, y, w, h, t, c1, c2, clip, waveLvl);
   }
   const cx = (w - 1) / 2, cy = (h - 1) / 2;
   if (fx === 'solid') return c1;

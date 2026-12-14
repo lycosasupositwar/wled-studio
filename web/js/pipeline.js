@@ -355,14 +355,24 @@ export class LEDPipeline {
     const pw = this.previewCanvas.width;
     const ph = this.previewCanvas.height;
 
-    pCtx.fillStyle = '#05070b';
+    pCtx.fillStyle = '#0b1222';
     pCtx.fillRect(0, 0, pw, ph);
+
+    const drawOffBead = (cx, cy, rad) => {
+      pCtx.fillStyle = 'rgba(148,163,184,0.55)';
+      pCtx.beginPath(); pCtx.arc(cx, cy, rad, 0, Math.PI * 2); pCtx.fill();
+      if (rad >= 2.2) {
+        pCtx.strokeStyle = 'rgba(226,232,240,0.42)';
+        pCtx.lineWidth = 0.8;
+        pCtx.stroke();
+      }
+    };
 
     // Real-Shape LED Preview when a CustomMap (Tree, Ring, Spiral, Camera Scan...) is active!
     if (Array.isArray(this.customMap) && this.customMap.length >= 4) {
       const n = Math.floor(this.customMap.length / 2);
       const pad = 16;
-      const rad = Math.max(2.5, Math.min(7, Math.sqrt((pw * ph) / Math.max(16, n)) * 0.24));
+      const rad = Math.max(2.6, Math.min(7, Math.sqrt((pw * ph) / Math.max(16, n)) * 0.24));
       const twoPi = Math.PI * 2;
       for (let i = 0; i < n; i++) {
         const nx = this.customMap[i * 2] / 1000;
@@ -377,10 +387,10 @@ export class LEDPipeline {
           pCtx.fillStyle = `rgba(${R},${G},${B},0.28)`;
           pCtx.beginPath(); pCtx.arc(cx, cy, rad * 1.7, 0, twoPi); pCtx.fill();
           pCtx.fillStyle = `rgb(${R},${G},${B})`;
+          pCtx.beginPath(); pCtx.arc(cx, cy, rad, 0, twoPi); pCtx.fill();
         } else {
-          pCtx.fillStyle = '#182032';
+          drawOffBead(cx, cy, rad);
         }
-        pCtx.beginPath(); pCtx.arc(cx, cy, rad, 0, twoPi); pCtx.fill();
       }
       return;
     }
@@ -392,10 +402,10 @@ export class LEDPipeline {
       const barW = pw - pad * 2;
       const cy = ph / 2;
       const step = barW / count;
-      const rad = Math.max(2, Math.min(9, step * 0.42));
+      const rad = Math.max(2.4, Math.min(9, step * 0.42));
       const twoPi = Math.PI * 2;
       // Subtle dark PCB strip rail
-      pCtx.fillStyle = '#111827';
+      pCtx.fillStyle = '#151e32';
       pCtx.fillRect(pad - 6, cy - rad - 6, barW + 12, (rad + 6) * 2);
       for (let x = 0; x < count; x++) {
         const off = x * 4;
@@ -405,10 +415,10 @@ export class LEDPipeline {
           pCtx.fillStyle = `rgba(${R},${G},${B},0.22)`;
           pCtx.beginPath(); pCtx.arc(cx, cy, rad * 2.6, 0, twoPi); pCtx.fill();
           pCtx.fillStyle = `rgb(${R},${G},${B})`;
+          pCtx.beginPath(); pCtx.arc(cx, cy, rad, 0, twoPi); pCtx.fill();
         } else {
-          pCtx.fillStyle = '#1e293b';
+          drawOffBead(cx, cy, rad);
         }
-        pCtx.beginPath(); pCtx.arc(cx, cy, rad, 0, twoPi); pCtx.fill();
       }
       return;
     }
@@ -418,9 +428,9 @@ export class LEDPipeline {
       const total = Math.min(180, w * h);
       const pad = 18;
       const twoPi = Math.PI * 2;
-      const rad = Math.max(2.5, Math.min(6.5, 38 / Math.sqrt(total)));
+      const rad = Math.max(2.6, Math.min(6.5, 38 / Math.sqrt(total)));
       // Draw subtle dark wire along draped garland curve
-      pCtx.strokeStyle = 'rgba(148,163,184,0.22)';
+      pCtx.strokeStyle = 'rgba(148,163,184,0.34)';
       pCtx.lineWidth = 1.5;
       pCtx.beginPath();
       for (let i = 0; i < total; i++) {
@@ -450,10 +460,10 @@ export class LEDPipeline {
           pCtx.fillStyle = `rgba(${R},${G},${B},0.28)`;
           pCtx.beginPath(); pCtx.arc(cx, cy, rad * 1.9, 0, twoPi); pCtx.fill();
           pCtx.fillStyle = `rgb(${R},${G},${B})`;
+          pCtx.beginPath(); pCtx.arc(cx, cy, rad, 0, twoPi); pCtx.fill();
         } else {
-          pCtx.fillStyle = '#182032';
+          drawOffBead(cx, cy, rad);
         }
-        pCtx.beginPath(); pCtx.arc(cx, cy, rad, 0, twoPi); pCtx.fill();
       }
       return;
     }
@@ -482,7 +492,7 @@ export class LEDPipeline {
         const cx = (x + 0.5) * cellW;
 
         if (R + G + B < 12) {
-          pCtx.fillStyle = '#121622';
+          drawOffBead(cx, cy, r);
         } else {
           if (glowOn) {
             pCtx.fillStyle = `rgba(${R},${G},${B},0.28)`;
@@ -491,10 +501,10 @@ export class LEDPipeline {
             pCtx.fill();
           }
           pCtx.fillStyle = `rgb(${R},${G},${B})`;
+          pCtx.beginPath();
+          pCtx.arc(cx, cy, r, 0, twoPi);
+          pCtx.fill();
         }
-        pCtx.beginPath();
-        pCtx.arc(cx, cy, r, 0, twoPi);
-        pCtx.fill();
       }
     }
   }

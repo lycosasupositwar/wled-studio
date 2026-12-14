@@ -968,6 +968,18 @@ export class AnimationStudio {
         if (buf[o] + buf[o + 1] + buf[o + 2] > 0) {
           ctx.fillStyle = `rgb(${buf[o]},${buf[o + 1]},${buf[o + 2]})`;
           ctx.fillRect(x * cellW, y * cellH, Math.ceil(cellW), Math.ceil(cellH));
+        } else if (cellW >= 7 && cellH >= 7) {
+          // High-visibility OFF LED bead inside every empty pixel cell
+          const cx = (x + 0.5) * cellW;
+          const cy = (y + 0.5) * cellH;
+          const rad = Math.min(cellW, cellH) * 0.28;
+          ctx.fillStyle = 'rgba(148,163,184,0.34)';
+          ctx.beginPath();
+          ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(226,232,240,0.28)';
+          ctx.lineWidth = 0.75;
+          ctx.stroke();
         }
       }
     }

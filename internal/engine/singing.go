@@ -177,6 +177,129 @@ func (e *Engine) StartSingingProp(prop config.SingingPropConfig, text string, re
 	}()
 }
 
+type phonemeSeg struct {
+	mouth  int
+	weight float64
+}
+
+func isVowelRune(r rune) bool {
+	switch r {
+	case 'a', 'à', 'â', 'e', 'é', 'è', 'ê', 'i', 'î', 'ï', 'o', 'ô', 'u', 'û', 'ù', 'y':
+		return true
+	}
+	return false
+}
+
+// buildSyllableTimeline converts lyrics into smooth Papagayo/xLights-style weighted phoneme segments:
+// vowel clusters sustain naturally (~75% of singing time), consonants articulate briefly, and silent
+// characters / apostrophes never cause jittery mouth flickering!
+func buildSyllableTimeline(text string) []phonemeSeg {
+	runes := []rune(strings.ToLower(strings.TrimSpace(text)))
+	if len(runes) == 0 {
+		return nil
+	}
+	segs := make([]phonemeSeg, 0, len(runes))
+	for i := 0; i < len(runes); {
+		r := runes[i]
+		// Apostrophes, quotes, silent H -> ignore cleanly
+		if r == '\'' || r == '’' || r == '"' || r == 'h' {
+			i++
+			continue
+		}
+		// Punctuation -> natural breath pause
+		if r == ',' || r == ';' || r == ':' || r == '.' || r == '!' || r == '?' || r == '-' {
+			segs = append(segs, phonemeSeg{mouth: 0, weight: 1.5})
+			i++
+			continue
+		}
+		// Word space -> short closed lip pause
+		if r == ' ' || r == '\t' || r == '\n' {
+			segs = append(segs, phonemeSeg{mouth: 0, weight: 0.75})
+			for i < len(runes) && (runes[i] == ' ' || runes[i] == '\t') {
+				i++
+			}
+			continue
+		}
+		// Bilabial consonants (M, B, P) -> crisp closed lip snap
+		if r == 'm' || r == 'b' || r == 'p' {
+			segs = append(segs, phonemeSeg{mouth: 0, weight: 0.45})
+			i++
+			continue
+		}
+		// Vowel cluster -> ONE sustained syllable nucleus!
+		if isVowelRune(r) {
+			j := i
+			hasO, hasA, hasE := false, false, false
+			for j < len(runes) && isVowelRune(runes[j]) {
+				switch runes[j] {
+				case 'o', 'ô', 'u', 'û', 'ù':
+					hasO = true
+				case 'a', 'à', 'â':
+					hasA = true
+				default:
+					hasE = true
+				}
+				j++
+			}
+			// Skip silent trailing 'e' at end of word if preceded by consonant (e.g. "love", "chante")
+			if j-i == 1 && r == 'e' && i > 0 && !isVowelRune(runes[i-1]) && (j == len(runes) || runes[j] == ' ' || runes[j] == ',' || runes[j] == '.') {
+				i = j
+				continue
+			}
+			mouth := 1 // E / I smile
+			w := 2.6
+			if hasA && !hasO {
+				mouth = 4 // Wide A
+				w = 3.0
+			} else if hasO {
+				mouth = 2 // Round O / OU / AU
+				w = 2.8
+			} else if hasE {
+				mouth = 1
+				w = 2.6
+			}
+			segs = append(segs, phonemeSeg{mouth: mouth, weight: w})
+			i = j
+			continue
+		}
+		// Other consonant cluster (merge consecutive consonants into one brief articulation)
+		j := i
+		for j < len(runes) && !isVowelRune(runes[j]) && runes[j] != ' ' && runes[j] != 'm' && runes[j] != 'b' && runes[j] != 'p' && runes[j] != '\'' && runes[j] != '’' && runes[j] != ',' && runes[j] != '.' && runes[j] != '!' && runes[j] != '?' {
+			j++
+		}
+		segs = append(segs, phonemeSeg{mouth: 3, weight: 0.55})
+		i = j
+	}
+	return segs
+}
+
+// syllableMouthAt returns the natural mouth shape (0..4) for progress in [0..1].
+func syllableMouthAt(text string, progress float64) int {
+	if progress < 0 || progress >= 0.93 {
+		return 0
+	}
+	segs := buildSyllableTimeline(text)
+	if len(segs) == 0 {
+		return 0
+	}
+	totalW := 0.0
+	for _, s := range segs {
+		totalW += s.weight
+	}
+	if totalW <= 0 {
+		return 0
+	}
+	target := (progress / 0.93) * totalW
+	acc := 0.0
+	for _, s := range segs {
+		acc += s.weight
+		if target <= acc {
+			return s.mouth
+		}
+	}
+	return 0
+}
+
 // phonemeForRune maps any French/English letter to one of 5 classic Singing Face mouth shapes:
 // 0 = closed (rest/M/B/P), 1 = wide smile (E/I), 2 = small round (O/U), 3 = medium open (A/consonant), 4 = wide open (loud/!)
 func phonemeForRune(r rune) int {

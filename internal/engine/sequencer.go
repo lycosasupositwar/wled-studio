@@ -242,18 +242,10 @@ func (m *Manager) renderSingingPropFrame(cfg config.AppConfig, targetID string, 
 	if txt == "" {
 		txt = "LA LA LA !"
 	}
-	runes := []rune(txt)
 	clipDur := math.Max(0.2, clip.EndSec-clip.StartSec)
-	// Map phrase letters proportionally across the exact lyric duration (with natural mouth close at end!)
+	// Smooth syllable-weighted lip-sync across exact lyric duration
 	progress := (localT * spd) / clipDur
-	mouth := 0
-	if progress >= 0 && progress < 0.90 && len(runes) > 0 {
-		idx := int((progress / 0.90) * float64(len(runes)))
-		if idx >= len(runes) {
-			idx = len(runes) - 1
-		}
-		mouth = phonemeForRune(runes[idx])
-	}
+	mouth := syllableMouthAt(txt, progress)
 	blink := math.Mod(localT, 3.6) > 3.44
 
 	scale := func(v byte) byte { return byte(float64(v) * alpha) }
@@ -537,17 +529,9 @@ func renderSequenceClip(buf []byte, w, h int, clip config.SequenceClip, localT, 
 		if char == "" {
 			char = "tree"
 		}
-		runes := []rune(txt)
 		clipDur := math.Max(0.2, clip.EndSec-clip.StartSec)
 		progress := t / clipDur
-		mouth := 0
-		if progress >= 0 && progress < 0.90 && len(runes) > 0 {
-			idx := int((progress / 0.90) * float64(len(runes)))
-			if idx >= len(runes) {
-				idx = len(runes) - 1
-			}
-			mouth = phonemeForRune(runes[idx])
-		}
+		mouth := syllableMouthAt(txt, progress)
 		blink := math.Mod(localT, 3.6) > 3.44
 		drawSingingFace(tmp, w, h, char, mouth, blink, r1, g1, b1)
 

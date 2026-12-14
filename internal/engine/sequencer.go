@@ -423,15 +423,19 @@ func renderSequenceClip(buf []byte, w, h int, clip config.SequenceClip, localT, 
 		drawAutoText(tmp, w, h, txt, 0, h, int(t*14), r1, g1, b1)
 
 	case "singing":
-		// Singing Face (Christmas Tree / Bulb) lip-synced to clip.Text right on the Sequencer Pro timeline!
+		// Singing Face (Tree / Bulb / Snowman / Pumpkin) lip-synced to clip.Text right on the Sequencer Pro timeline!
 		txt := clip.Text
 		if txt == "" {
 			txt = "LA LA LA !"
 		}
+		char := clip.Character
+		if char == "" {
+			char = "tree"
+		}
 		runes := []rune(txt)
 		mouth := phonemeForRune(runes[int(t*5.5)%len(runes)])
 		blink := math.Mod(localT, 3.6) > 3.44
-		drawSingingFace(tmp, w, h, "tree", mouth, blink, r1, g1, b1)
+		drawSingingFace(tmp, w, h, char, mouth, blink, r1, g1, b1)
 
 	default: // "rainbow"
 		for y := 0; y < h; y++ {

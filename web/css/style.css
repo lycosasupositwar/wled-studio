@@ -507,6 +507,63 @@ html, body {
   background: rgba(15, 23, 42, 0.06);
   cursor: pointer;
 }
+.seq-audio-lane {
+  position: relative;
+  flex: 1;
+  min-height: 52px;
+  background: rgba(15, 23, 42, 0.05);
+  cursor: pointer;
+}
+.seq-audio-clip {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: grab;
+  border: 2px solid transparent;
+  user-select: none;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+}
+.seq-audio-clip.selected {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.seq-audio-clip canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.seq-audio-clip-label {
+  position: relative;
+  z-index: 2;
+  padding: 2px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.seq-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 9px;
+  cursor: ew-resize;
+  z-index: 4;
+  background: rgba(255, 255, 255, 0.18);
+  transition: background 0.12s;
+}
+.seq-handle:hover {
+  background: rgba(255, 255, 255, 0.55);
+}
+.seq-handle-l { left: 0; border-right: 1px solid rgba(255, 255, 255, 0.35); }
+.seq-handle-r { right: 0; border-left: 1px solid rgba(255, 255, 255, 0.35); }
 .seq-track-lane {
   position: relative;
   flex: 1;

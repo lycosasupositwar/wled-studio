@@ -25,10 +25,13 @@ export class SequencerPro {
     this.app = app;
     this.stageCanvas = document.getElementById('seq-stage-canvas');
     this.stageCtx = this.stageCanvas?.getContext('2d');
-    this.waveCanvas = document.getElementById('seq-wave-canvas');
-    this.waveCtx = this.waveCanvas?.getContext('2d');
+    this.audioLaneEl = document.getElementById('seq-audio-lane');
     this.rulerEl = document.getElementById('seq-ruler');
     this.tracksEl = document.getElementById('seq-tracks');
+
+    this.pxPerSec = 24;
+    this.snapEnabled = true;
+    this.selectedAudioIdx = -1;
 
     this.seq = {
       id: '',
@@ -38,6 +41,7 @@ export class SequencerPro {
       loop: true,
       audioFile: '',
       audioName: '',
+      audioClips: [],
       audioOffsetMs: 0,
       tracks: [],
     };
@@ -47,7 +51,8 @@ export class SequencerPro {
     this._lastRaf = 0;
     this._audioEl = new Audio();
     this._audioEl.crossOrigin = 'anonymous';
-    this._wavePeaks = null;
+    this._activeAudioFile = '';
+    this._wavePeaksMap = new Map(); // file -> Float32Array
     this._stageBgImg = null;
     this._savedList = [];
 
@@ -180,7 +185,7 @@ export class SequencerPro {
 
     document.getElementById('seq-name')?.addEventListener('input', (e) => { this.seq.name = e.target.value; });
     document.getElementById('seq-duration')?.addEventListener('change', (e) => {
-      this.seq.durationSec = Math.max(5, Math.min(600, Number(e.target.value) || 30));
+      this.seq.durationSec = Math.max(5, Math.min(7200, Number(e.target.value) || 30));
       this.renderTimeline();
     });
     document.getElementById('seq-bpm')?.addEventListener('change', (e) => {
@@ -194,16 +199,19 @@ export class SequencerPro {
       if (el) el.textContent = `${this.seq.audioOffsetMs >= 0 ? '+' : ''}${this.seq.audioOffsetMs} ms`;
     });
 
-    // Audio Upload (MP3/WAV/OGG -> stored on Go server for HA/DLNA & decoded locally for Waveform!)
+    // Multi-Audio Upload (1 or multiple MP3/WAV/OGG chained sequentially; base duration = total music duration!)
     const audioIn = document.getElementById('seq-audio-file');
     document.getElementById('btn-seq-upload-audio')?.addEventListener('click', () => audioIn?.click());
     audioIn?.addEventListener('change', async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
       audioIn.value = '';
-      await this.uploadAudio(file);
+      for (const f of files) {
+        await this.uploadAudio(f);
+      }
     });
-    document.getElementById('btn-seq-auto-lyrics')?.addEventListener('click', () => this.fetchSyncedLyrics(false));
+    document.getElementById('btn-seq-auto-lyrics')?.addEventListener('click', () => this.fetchAllSyncedLyrics(false));
+    document.getElementById('btn-seq-gen-sing')?.addEventListener('click', () => this.generateSingingBlock());
 
     // Stage Background Photo (House / Room preview)
     const bgIn = document.getElementById('seq-stage-bg');
@@ -267,19 +275,138 @@ export class SequencerPro {
       this.renderStage(this.playTime);
     });
 
-    // Click on ruler or waveform to scrub playhead
+    // Click on ruler or audio lane background to scrub playhead
     const scrub = (e, el) => {
       const rect = el.getBoundingClientRect();
       const x = Math.max(0, e.clientX - rect.left);
-      this.playTime = Math.min(this.seq.durationSec, x / PX_PER_SEC);
-      if (this._audioEl.src) {
-        try { this._audioEl.currentTime = this.playTime; } catch {}
-      }
+      this.playTime = Math.min(this.seq.durationSec, x / this.pxPerSec);
+      if (this.playing) this._syncBrowserAudio(this.playTime, true);
       this._updatePlayhead();
       this.renderStage(this.playTime);
     };
     this.rulerEl?.addEventListener('pointerdown', (e) => scrub(e, this.rulerEl));
-    this.waveCanvas?.addEventListener('pointerdown', (e) => scrub(e, this.waveCanvas));
+    this.audioLaneEl?.addEventListener('pointerdown', (e) => {
+      if (e.target === this.audioLaneEl) scrub(e, this.audioLaneEl);
+    });
+
+    // Pro Timeline Toolbar: Zoom, Snap, Split, Duplicate & Keyboard Shortcuts
+    const setZoom = (val) => {
+      this.pxPerSec = Math.max(6, Math.min(80, Math.round(val)));
+      const zEl = document.getElementById('seq-zoom');
+      if (zEl) zEl.value = String(this.pxPerSec);
+      this.renderTimeline();
+    };
+    document.getElementById('seq-zoom')?.addEventListener('input', (e) => setZoom(Number(e.target.value)));
+    document.getElementById('btn-seq-zoom-in')?.addEventListener('click', () => setZoom(this.pxPerSec + 8));
+    document.getElementById('btn-seq-zoom-out')?.addEventListener('click', () => setZoom(this.pxPerSec - 8));
+    document.getElementById('btn-seq-zoom-fit')?.addEventListener('click', () => {
+      const wrap = document.getElementById('seq-timeline-scroll');
+      const avail = Math.max(300, (wrap?.clientWidth || 760) - 165);
+      setZoom(avail / Math.max(10, this.seq.durationSec));
+    });
+    document.getElementById('seq-snap')?.addEventListener('change', (e) => { this.snapEnabled = e.target.checked; });
+    document.getElementById('btn-seq-split')?.addEventListener('click', () => this.splitSelectedAtPlayhead());
+    document.getElementById('btn-seq-dup')?.addEventListener('click', () => this.duplicateSelected());
+
+    window.addEventListener('keydown', (e) => {
+      const seqView = document.getElementById('view-sequencer');
+      if (!seqView || !seqView.classList.contains('active')) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.code === 'Space') { e.preventDefault(); this.togglePreview(); }
+      else if (e.key === 's' || e.key === 'S') { e.preventDefault(); this.splitSelectedAtPlayhead(); }
+      else if ((e.ctrlKey || e.metaKey) && (e.key === 'd' || e.key === 'D')) { e.preventDefault(); this.duplicateSelected(); }
+      else if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (this.selectedAudioIdx >= 0) {
+          e.preventDefault();
+          this.seq.audioClips.splice(this.selectedAudioIdx, 1);
+          this.selectedAudioIdx = -1;
+          this._syncTotalDurationFromClips();
+          this._renderAudioChips();
+          this.renderTimeline();
+        } else if (this.selected) {
+          e.preventDefault();
+          document.getElementById('btn-seq-del-clip')?.click();
+        }
+      }
+    });
+  }
+
+  _snap(sec) {
+    if (!this.snapEnabled) return Math.round(sec * 10) / 10;
+    const step = this.pxPerSec >= 35 ? 0.25 : 0.5;
+    return Math.round(sec / step) * step;
+  }
+
+  _syncTotalDurationFromClips() {
+    let maxEnd = 0;
+    (this.seq.audioClips || []).forEach((c) => { maxEnd = Math.max(maxEnd, (c.startSec || 0) + (c.durationSec || 0)); });
+    if (maxEnd >= 5) {
+      this.seq.durationSec = Math.min(7200, Math.ceil(maxEnd));
+      const durEl = document.getElementById('seq-duration');
+      if (durEl) durEl.value = String(this.seq.durationSec);
+    }
+  }
+
+  splitSelectedAtPlayhead() {
+    const t = Math.round(this.playTime * 10) / 10;
+    if (this.selectedAudioIdx >= 0) {
+      const ac = this.seq.audioClips?.[this.selectedAudioIdx];
+      if (!ac || t <= ac.startSec + 0.5 || t >= ac.startSec + ac.durationSec - 0.5) {
+        return this.app.toast('Placez le curseur rouge à l’intérieur du bloc audio pour le couper', 'err');
+      }
+      const leftDur = Math.round((t - ac.startSec) * 10) / 10;
+      const rightDur = Math.round((ac.durationSec - leftDur) * 10) / 10;
+      const rightClip = {
+        ...ac,
+        id: `aud-${Date.now()}`,
+        startSec: t,
+        durationSec: rightDur,
+        trimStartSec: Math.round(((ac.trimStartSec || 0) + leftDur) * 10) / 10,
+      };
+      ac.durationSec = leftDur;
+      this.seq.audioClips.splice(this.selectedAudioIdx + 1, 0, rightClip);
+      this._renderAudioChips();
+      this.renderTimeline();
+      return this.app.toast('✂️ Bloc audio coupé au curseur !', 'ok');
+    }
+    const clip = this._getSelectedClip();
+    if (!clip) return this.app.toast('Sélectionnez d’abord un bloc (audio ou effet) à couper', 'err');
+    if (t <= clip.startSec + 0.3 || t >= clip.endSec - 0.3) {
+      return this.app.toast('Placez le curseur rouge à l’intérieur du bloc pour le couper', 'err');
+    }
+    const tr = this.seq.tracks[this.selected.trackIdx];
+    const right = { ...clip, id: `c-${Date.now()}`, startSec: t };
+    clip.endSec = t;
+    tr.clips.splice(this.selected.clipIdx + 1, 0, right);
+    this._syncInspector();
+    this.renderTimeline();
+    this.app.toast('✂️ Bloc d’effet coupé au curseur !', 'ok');
+  }
+
+  duplicateSelected() {
+    if (this.selectedAudioIdx >= 0) {
+      const ac = this.seq.audioClips?.[this.selectedAudioIdx];
+      if (!ac) return;
+      const copy = { ...ac, id: `aud-${Date.now()}`, startSec: Math.round((ac.startSec + ac.durationSec) * 10) / 10 };
+      this.seq.audioClips.push(copy);
+      this.selectedAudioIdx = this.seq.audioClips.length - 1;
+      this._syncTotalDurationFromClips();
+      this._renderAudioChips();
+      this.renderTimeline();
+      return this.app.toast('📋 Bloc audio dupliqué !', 'ok');
+    }
+    const clip = this._getSelectedClip();
+    if (!clip) return this.app.toast('Sélectionnez d’abord un bloc à dupliquer', 'err');
+    const tr = this.seq.tracks[this.selected.trackIdx];
+    const dur = clip.endSec - clip.startSec;
+    const ns = Math.min(this.seq.durationSec - 0.5, clip.endSec);
+    const copy = { ...clip, id: `c-${Date.now()}`, startSec: ns, endSec: Math.min(this.seq.durationSec, ns + dur) };
+    tr.clips.push(copy);
+    this.selected = { trackIdx: this.selected.trackIdx, clipIdx: tr.clips.length - 1 };
+    this._syncInspector();
+    this.renderTimeline();
+    this.app.toast('📋 Bloc dupliqué !', 'ok');
   }
 
   onConfigLoaded(cfg) {
@@ -394,6 +521,80 @@ export class SequencerPro {
     }
   }
 
+  _resolveSingingSpec(trackIdx = 0) {
+    const pick = document.getElementById('seq-sing-style')?.value || 'choir';
+    const roster = [
+      { fx: 'singing', character: 'tree', color1: '#22c55e', color2: '#ff2e63' },
+      { fx: 'singing', character: 'bulb', color1: '#facc15', color2: '#ff5078' },
+      { fx: 'singing', character: 'snowman', color1: '#e2e8f0', color2: '#38bdf8' },
+      { fx: 'singing', character: 'pumpkin', color1: '#f97316', color2: '#facc15' },
+    ];
+    if (pick === 'choir') return roster[trackIdx % roster.length];
+    if (pick === 'singing-prop') return { fx: 'singing-prop', character: 'tree', color1: '#22c55e', color2: '#ff2e63' };
+    if (pick === 'tree' || pick === 'bulb' || pick === 'snowman' || pick === 'pumpkin') {
+      return roster.find((r) => r.character === pick) || roster[0];
+    }
+    const hasCoroProp = Boolean(this.app.config?.singingProp?.outline || this.app.config?.singingProp?.mouthRest);
+    return hasCoroProp
+      ? { fx: 'singing-prop', character: 'tree', color1: '#22c55e', color2: '#ff2e63' }
+      : roster[trackIdx % roster.length];
+  }
+
+  _recalcAudioLayout() {
+    if (!Array.isArray(this.seq.audioClips)) this.seq.audioClips = [];
+    let cursor = 0;
+    for (const c of this.seq.audioClips) {
+      c.startSec = Math.round(cursor * 10) / 10;
+      cursor += Math.max(1, Number(c.durationSec) || 30);
+    }
+    if (this.seq.audioClips.length > 0) {
+      this.seq.durationSec = Math.max(5, Math.min(7200, Math.ceil(cursor)));
+      this.seq.audioFile = this.seq.audioClips[0].file;
+      this.seq.audioName = this.seq.audioClips.map((c) => c.name).join(' + ');
+      const durEl = document.getElementById('seq-duration');
+      if (durEl) durEl.value = String(this.seq.durationSec);
+    }
+    this._renderAudioChips();
+  }
+
+  _renderAudioChips() {
+    const lbl = document.getElementById('seq-audio-label');
+    const listEl = document.getElementById('seq-audio-list');
+    const clips = this.seq.audioClips || [];
+    if (lbl) {
+      lbl.textContent = clips.length === 0
+        ? 'Aucune piste audio'
+        : `🎵 ${clips.length} morceau(x) • ${Math.round(this.seq.durationSec)}s`;
+    }
+    if (!listEl) return;
+    if (clips.length === 0) {
+      listEl.classList.add('hidden');
+      listEl.textContent = '';
+      return;
+    }
+    listEl.classList.remove('hidden');
+    listEl.textContent = '';
+    clips.forEach((c, idx) => {
+      const chip = document.createElement('span');
+      chip.className = 'badge';
+      chip.style.display = 'inline-flex';
+      chip.style.alignItems = 'center';
+      chip.style.gap = '6px';
+      chip.append(document.createTextNode(`${idx + 1}. ${c.name} (${Math.round(c.durationSec)}s)`));
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.textContent = '✕';
+      del.style.cssText = 'border:none;background:none;color:inherit;cursor:pointer;font-weight:700;padding:0 2px;';
+      del.addEventListener('click', () => {
+        this.seq.audioClips.splice(idx, 1);
+        this._recalcAudioLayout();
+        this.renderTimeline();
+      });
+      chip.append(del);
+      listEl.append(chip);
+    });
+  }
+
   async uploadAudio(file) {
     const fd = new FormData();
     fd.append('audio', file);
@@ -404,22 +605,16 @@ export class SequencerPro {
       return;
     }
     const info = await resp.json();
-    this.seq.audioFile = info.file;
-    this.seq.audioName = info.name || file.name;
-    const lbl = document.getElementById('seq-audio-label');
-    if (lbl) lbl.textContent = `🎵 ${this.seq.audioName}`;
-    this._audioEl.src = info.url;
+    let durSec = 30;
 
-    // Decode waveform peaks locally via Web Audio API for crisp visual alignment!
+    // Decode exact duration & waveform peaks locally via Web Audio API!
     try {
       const ab = await file.arrayBuffer();
       const ac = new (window.AudioContext || window.webkitAudioContext)();
       const buf = await ac.decodeAudioData(ab);
-      this.seq.durationSec = Math.max(5, Math.min(600, Math.ceil(buf.duration)));
-      const durEl = document.getElementById('seq-duration');
-      if (durEl) durEl.value = String(this.seq.durationSec);
+      durSec = Math.max(2, buf.duration);
       const ch = buf.getChannelData(0);
-      const bins = 400;
+      const bins = Math.min(500, Math.max(80, Math.round(durSec * 3)));
       const step = Math.max(1, Math.floor(ch.length / bins));
       const peaks = new Float32Array(bins);
       for (let i = 0; i < bins; i++) {
@@ -431,13 +626,27 @@ export class SequencerPro {
         }
         peaks[i] = max;
       }
-      this._wavePeaks = peaks;
+      this._wavePeaksMap.set(info.file, peaks);
       ac.close().catch(() => {});
     } catch {}
+
+    if (!Array.isArray(this.seq.audioClips)) this.seq.audioClips = [];
+    const newClip = {
+      id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      file: info.file,
+      name: info.name || file.name,
+      startSec: 0,
+      durationSec: Math.round(durSec * 10) / 10,
+      trimStartSec: 0,
+      origDurationSec: Math.round(durSec * 10) / 10,
+    };
+    this.seq.audioClips.push(newClip);
+    this._recalcAudioLayout();
     this.renderTimeline();
-    this.app.toast(`🎵 Piste "${this.seq.audioName}" prête (${this.seq.durationSec}s) — recherche auto des paroles...`, 'ok');
-    // Automatically look up synced LRC lyrics from the cleaned filename!
-    await this.fetchSyncedLyrics(true);
+    this.app.toast(`🎵 "${newClip.name}" ajouté (${Math.round(durSec)}s) — durée totale : ${this.seq.durationSec}s !`, 'ok');
+
+    // Automatically look up synced LRC lyrics for this newly added song at its exact startSec offset!
+    await this.fetchSyncedLyricsForClip(newClip, true);
   }
 
   _cleanTitleFromFilename(name) {
@@ -450,70 +659,131 @@ export class SequencerPro {
       .trim();
   }
 
-  async fetchSyncedLyrics(silentAuto = false) {
-    const defaultQuery = this._cleanTitleFromFilename(this.seq.audioName || this.seq.name);
+  async fetchAllSyncedLyrics(silentAuto = false) {
+    const clips = this.seq.audioClips || [];
+    if (clips.length > 0) {
+      let totalLines = 0;
+      for (const c of clips) {
+        totalLines += await this.fetchSyncedLyricsForClip(c, silentAuto && clips.length > 1);
+      }
+      if (totalLines > 0) {
+        this.app.toast(`🎶 ${totalLines} lignes synchronisées générées sur ${clips.length} musique(s) !`, 'ok');
+      }
+      return;
+    }
+    // No audio clip uploaded yet: prompt for a title and sync from 0s
+    await this.fetchSyncedLyricsForClip({ name: this.seq.name, startSec: 0, durationSec: this.seq.durationSec }, false);
+  }
+
+  async fetchSyncedLyricsForClip(audioClip, silentAuto = false) {
+    const defaultQuery = this._cleanTitleFromFilename(audioClip.name || this.seq.name);
     const query = silentAuto
       ? defaultQuery
-      : prompt('Titre & artiste de la chanson pour synchroniser automatiquement les paroles (LRC) :', defaultQuery);
-    if (!query || !query.trim()) return;
+      : prompt(`Titre & artiste pour "${audioClip.name || 'la chanson'}" (paroles LRC auto) :`, defaultQuery);
+    if (!query || !query.trim()) return 0;
 
-    if (!silentAuto) this.app.toast(`🔍 Recherche des paroles synchronisées pour "${query.trim()}"...`, 'ok');
+    if (!silentAuto) this.app.toast(`🔍 Recherche des paroles LRC pour "${query.trim()}"...`, 'ok');
     try {
-      const url = `api/lyrics/sync?q=${encodeURIComponent(query.trim())}&duration=${encodeURIComponent(this.seq.durationSec || 0)}`;
+      const url = `api/lyrics/sync?q=${encodeURIComponent(query.trim())}&duration=${encodeURIComponent(audioClip.durationSec || 0)}`;
       const resp = await fetch(url);
       if (!resp.ok) {
-        if (!silentAuto) this.app.toast('Aucune parole synchronisée trouvée pour ce titre — essayez "Artiste Titre".', 'err');
-        return;
+        if (!silentAuto) this.app.toast(`Aucune parole LRC trouvée pour "${query.trim()}"`, 'err');
+        return 0;
       }
       const data = await resp.json();
       const lines = data.lines || [];
-      if (lines.length === 0) {
-        if (!silentAuto) this.app.toast('Paroles trouvées sans timestamps LRC.', 'err');
-        return;
-      }
+      if (lines.length === 0) return 0;
 
       if (this.seq.tracks.length === 0) this.syncTracksFromDevices(false);
-      const trackIdx = this.selected ? this.selected.trackIdx : 0;
-      const tr = this.seq.tracks[trackIdx];
-      if (!tr) return;
+      const pickMode = document.getElementById('seq-sing-style')?.value || 'choir';
+      const targetTrackIndices = (pickMode === 'choir' && this.seq.tracks.length > 1)
+        ? this.seq.tracks.map((_, idx) => idx)
+        : [this.selected ? this.selected.trackIdx : 0];
 
-      // Use physical Coro Prop effect automatically if user configured Coro LED zones, otherwise 2D Singing Face!
-      const hasCoroProp = Boolean(this.app.config?.singingProp?.outline || this.app.config?.singingProp?.mouthRest);
-      const fx = hasCoroProp ? 'singing-prop' : 'singing';
+      const baseOff = Number(audioClip.startSec) || 0;
+      const maxEnd = baseOff + (Number(audioClip.durationSec) || this.seq.durationSec);
+      let added = 0;
 
-      // Expand sequence duration if song is longer
-      const lastEnd = lines[lines.length - 1].endSec || this.seq.durationSec;
-      if (lastEnd > this.seq.durationSec) {
-        this.seq.durationSec = Math.min(600, Math.ceil(lastEnd + 2));
-        const durEl = document.getElementById('seq-duration');
-        if (durEl) durEl.value = String(this.seq.durationSec);
-      }
-
-      // Replace existing singing clips on this track with the freshly synced lyrics!
-      tr.clips = tr.clips.filter((c) => c.effect !== 'singing' && c.effect !== 'singing-prop');
-      lines.forEach((ln, i) => {
-        tr.clips.push({
-          id: `lrc-${Date.now()}-${i}`,
-          effect: fx,
-          startSec: Math.round(ln.startSec * 10) / 10,
-          endSec: Math.round(ln.endSec * 10) / 10,
-          color1: '#22c55e',
-          color2: '#ff2e63',
-          speed: 1.0,
-          fadeIn: 0.1,
-          fadeOut: 0.1,
-          text: ln.text,
+      targetTrackIndices.forEach((ti) => {
+        const tr = this.seq.tracks[ti];
+        if (!tr) return;
+        const spec = this._resolveSingingSpec(ti);
+        // Remove previous singing clips only within this song's time window
+        tr.clips = tr.clips.filter((c) => !(
+          (c.effect === 'singing' || c.effect === 'singing-prop') &&
+          c.startSec >= baseOff - 0.1 && c.startSec < maxEnd
+        ));
+        lines.forEach((ln, i) => {
+          const s = Math.round((baseOff + ln.startSec) * 10) / 10;
+          const e = Math.min(maxEnd, Math.round((baseOff + ln.endSec) * 10) / 10);
+          if (e <= s + 0.1) return;
+          // In Choir mode with 2+ tracks: alternate soloists on verses & sing together every 3rd line!
+          const isChorusLine = (i % 3 === 2);
+          if (targetTrackIndices.length > 1 && !isChorusLine && (i % targetTrackIndices.length) !== ti) {
+            return;
+          }
+          tr.clips.push({
+            id: `lrc-${Date.now()}-${ti}-${i}-${Math.random().toString(36).slice(2, 5)}`,
+            effect: spec.fx,
+            character: spec.character,
+            startSec: s,
+            endSec: e,
+            color1: spec.color1,
+            color2: spec.color2,
+            speed: 1.0,
+            fadeIn: 0.08,
+            fadeOut: 0.08,
+            text: ln.text,
+          });
+          added++;
         });
       });
 
-      this.selected = { trackIdx, clipIdx: Math.max(0, tr.clips.length - lines.length) };
+      const firstTi = targetTrackIndices[0] || 0;
+      const firstTr = this.seq.tracks[firstTi];
+      this.selected = firstTr && firstTr.clips.length > 0 ? { trackIdx: firstTi, clipIdx: firstTr.clips.length - 1 } : null;
       this._syncInspector();
       this.renderTimeline();
       this.renderStage(this.playTime);
-      this.app.toast(`🎶 ${lines.length} lignes synchronisées (${data.artistName} — ${data.trackName}) ajoutées sur "${tr.name}" !`, 'ok');
+      if (silentAuto) {
+        const modeTxt = targetTrackIndices.length > 1 ? `en chœur sur ${targetTrackIndices.length} pistes` : `sur "${firstTr?.name}"`;
+        this.app.toast(`🎶 ${added} blocs chantants (${data.artistName} — ${data.trackName}) générés ${modeTxt} !`, 'ok');
+      }
+      return added;
     } catch {
       if (!silentAuto) this.app.toast('Erreur lors de la récupération des paroles synchronisées', 'err');
+      return 0;
     }
+  }
+
+  generateSingingBlock() {
+    if (this.seq.tracks.length === 0) this.syncTracksFromDevices(false);
+    const trackIdx = this.selected ? this.selected.trackIdx : 0;
+    const tr = this.seq.tracks[trackIdx];
+    if (!tr) return;
+    const text = prompt('Paroles / phrase à faire chanter sur la piste :', 'JOYEUX NOEL A TOUS ! LA LA LA !');
+    if (!text || !text.trim()) return;
+    const spec = this._resolveSingingSpec(trackIdx);
+    const start = Math.min(Math.max(0, this.seq.durationSec - 2), Math.round(this.playTime * 2) / 2);
+    const end = Math.min(this.seq.durationSec, start + 8);
+    tr.clips.push({
+      id: `sing-${Date.now()}`,
+      effect: spec.fx,
+      character: spec.character,
+      startSec: start,
+      endSec: end,
+      color1: spec.color1,
+      color2: spec.color2,
+      speed: 1.0,
+      fadeIn: 0.15,
+      fadeOut: 0.15,
+      text: text.trim(),
+    });
+    this.selected = { trackIdx, clipIdx: tr.clips.length - 1 };
+    this._syncInspector();
+    this.renderTimeline();
+    this.renderStage(this.playTime);
+    this.app.toast(`🎤 Effet chantant (${spec.character}) ajouté sur "${tr.name}" !`, 'ok');
   }
 
   loadDemoShow() {
@@ -547,6 +817,11 @@ export class SequencerPro {
 
   loadSequence(seq) {
     this.seq = JSON.parse(JSON.stringify(seq));
+    if (!Array.isArray(this.seq.audioClips) || this.seq.audioClips.length === 0) {
+      this.seq.audioClips = this.seq.audioFile
+        ? [{ id: 'aud-0', file: this.seq.audioFile, name: this.seq.audioName || this.seq.audioFile, startSec: 0, durationSec: this.seq.durationSec || 30 }]
+        : [];
+    }
     const nameEl = document.getElementById('seq-name');
     if (nameEl) nameEl.value = this.seq.name || 'Mon Show';
     const durEl = document.getElementById('seq-duration');
@@ -559,9 +834,7 @@ export class SequencerPro {
     if (offEl) offEl.value = String(this.seq.audioOffsetMs || 0);
     const valOff = document.getElementById('val-seq-offset');
     if (valOff) valOff.textContent = `${this.seq.audioOffsetMs || 0} ms`;
-    const lbl = document.getElementById('seq-audio-label');
-    if (lbl) lbl.textContent = this.seq.audioName ? `🎵 ${this.seq.audioName}` : 'Aucune piste audio';
-    if (this.seq.audioFile) this._audioEl.src = `api/audio/${encodeURIComponent(this.seq.audioFile)}`;
+    this._renderAudioChips();
     this.selected = null;
     this.renderTimeline();
     this.renderStage(0);
@@ -612,6 +885,25 @@ export class SequencerPro {
     }
   }
 
+  _syncBrowserAudio(tSec, forceSeek = false) {
+    const clips = this.seq.audioClips || [];
+    const active = clips.find((c) => tSec >= c.startSec && tSec < c.startSec + c.durationSec);
+    if (!active) {
+      if (!this._audioEl.paused) this._audioEl.pause();
+      return;
+    }
+    const localPos = Math.max(0, (active.trimStartSec || 0) + (tSec - active.startSec));
+    if (this._activeAudioFile !== active.file) {
+      this._activeAudioFile = active.file;
+      this._audioEl.src = `api/audio/${encodeURIComponent(active.file)}`;
+      try { this._audioEl.currentTime = localPos; } catch {}
+      this._audioEl.play().catch(() => {});
+    } else if (forceSeek || Math.abs((this._audioEl.currentTime || 0) - localPos) > 0.65) {
+      try { this._audioEl.currentTime = localPos; } catch {}
+      if (this._audioEl.paused) this._audioEl.play().catch(() => {});
+    }
+  }
+
   togglePreview() {
     if (this.playing) {
       this.playing = false;
@@ -626,15 +918,16 @@ export class SequencerPro {
     if (btn) btn.textContent = '⏸ Pause';
 
     const speakerId = document.getElementById('seq-speaker-select')?.value || 'browser';
-    if (this.seq.audioFile) {
+    const clips = this.seq.audioClips || [];
+    if (clips.length > 0) {
       if (speakerId === 'browser') {
-        try { this._audioEl.currentTime = this.playTime; } catch {}
-        this._audioEl.play().catch(() => {});
+        this._syncBrowserAudio(this.playTime, true);
       } else {
+        const cur = clips.find((c) => this.playTime >= c.startSec && this.playTime < c.startSec + c.durationSec) || clips[0];
         fetch('api/speakers/play', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ speakerId, audioFile: this.seq.audioFile }),
+          body: JSON.stringify({ speakerId, audioFile: cur.file }),
         }).catch(() => {});
       }
     }
@@ -660,13 +953,14 @@ export class SequencerPro {
     if (this.playTime >= this.seq.durationSec) {
       if (this.seq.loop) {
         this.playTime = 0;
-        if (this._audioEl.src && !this._audioEl.paused) {
-          try { this._audioEl.currentTime = 0; } catch {}
-        }
       } else {
         this.stopPreview();
         return;
       }
+    }
+    const speakerId = document.getElementById('seq-speaker-select')?.value || 'browser';
+    if (speakerId === 'browser' && (this.seq.audioClips || []).length > 0) {
+      this._syncBrowserAudio(this.playTime, false);
     }
     this._updatePlayhead();
     this.renderStage(this.playTime);
@@ -694,41 +988,115 @@ export class SequencerPro {
 
   renderTimeline() {
     if (!this.tracksEl || !this.rulerEl) return;
-    const totalW = Math.max(640, Math.round(this.seq.durationSec * PX_PER_SEC));
+    const pps = this.pxPerSec;
+    const totalW = Math.max(640, Math.round(this.seq.durationSec * pps));
 
-    // Ruler ticks every 2s
+    // Dynamic ruler tick spacing based on zoom
+    const tickStep = pps < 10 ? 15 : (pps < 18 ? 10 : (pps < 35 ? 5 : 2));
     this.rulerEl.style.width = `${totalW}px`;
     let rulerHTML = '';
-    for (let s = 0; s <= this.seq.durationSec; s += 2) {
-      rulerHTML += `<span style="position:absolute;left:${s * PX_PER_SEC}px;top:4px;border-left:1px solid var(--border);padding-left:3px;">${s}s</span>`;
+    for (let s = 0; s <= this.seq.durationSec; s += tickStep) {
+      const mm = Math.floor(s / 60), ss = s % 60;
+      const lbl = mm > 0 ? `${mm}:${String(ss).padStart(2, '0')}` : `${s}s`;
+      rulerHTML += `<span style="position:absolute;left:${Math.round(s * pps)}px;top:4px;border-left:1px solid var(--border);padding-left:3px;">${lbl}</span>`;
     }
-    rulerHTML += `<div class="seq-playhead" data-ph="1" style="left:${this.playTime * PX_PER_SEC}px;"></div>`;
+    rulerHTML += `<div class="seq-playhead" data-ph="1" style="left:${Math.round(this.playTime * pps)}px;"></div>`;
     this.rulerEl.innerHTML = rulerHTML;
 
-    // Waveform canvas
-    if (this.waveCanvas && this.waveCtx) {
-      this.waveCanvas.width = totalW;
-      this.waveCanvas.style.width = `${totalW}px`;
-      const wctx = this.waveCtx;
-      wctx.clearRect(0, 0, totalW, 44);
-      // Beat grid lines
-      const beatSec = 60 / Math.max(40, this.seq.bpm || 120);
-      wctx.strokeStyle = 'rgba(124,108,255,0.16)';
-      for (let t = 0; t <= this.seq.durationSec; t += beatSec) {
-        const x = t * PX_PER_SEC;
-        wctx.beginPath(); wctx.moveTo(x, 0); wctx.lineTo(x, 44); wctx.stroke();
-      }
-      if (this._wavePeaks) {
-        wctx.fillStyle = '#7c6cff';
-        const barW = totalW / this._wavePeaks.length;
-        for (let i = 0; i < this._wavePeaks.length; i++) {
-          const h = Math.max(2, this._wavePeaks[i] * 38);
-          wctx.fillRect(i * barW, (44 - h) / 2, Math.max(1, barW - 0.5), h);
+    // Interactive Audio Lane (draggable, left/right trimmable clips with live waveform!)
+    if (this.audioLaneEl) {
+      this.audioLaneEl.style.width = `${totalW}px`;
+      const aClips = this.seq.audioClips || [];
+      const colors = ['#7c6cff', '#06b6d4', '#10b981', '#f59e0b', '#ec4899'];
+      this.audioLaneEl.innerHTML = aClips.map((ac, ci) => {
+        const left = Math.round(ac.startSec * pps);
+        const width = Math.max(24, Math.round(ac.durationSec * pps));
+        const col = colors[ci % colors.length];
+        const selCls = this.selectedAudioIdx === ci ? 'selected' : '';
+        return `
+          <div class="seq-audio-clip ${selCls}" data-aci="${ci}" style="left:${left}px;width:${width}px;background:${col}cc;">
+            <div class="seq-handle seq-handle-l" data-ahandle="l" title="Rogner le début"></div>
+            <canvas data-ac-wave="${ci}" width="${Math.max(40, width)}" height="44"></canvas>
+            <div class="seq-audio-clip-label">🎵 ${ac.name} (${Math.round(ac.durationSec)}s)</div>
+            <div class="seq-handle seq-handle-r" data-ahandle="r" title="Rogner la fin"></div>
+          </div>
+        `;
+      }).join('') + `<div class="seq-playhead" data-ph="1" style="left:${Math.round(this.playTime * pps)}px;"></div>`;
+
+      // Draw each audio clip's trimmed waveform
+      aClips.forEach((ac, ci) => {
+        const cv = this.audioLaneEl.querySelector(`canvas[data-ac-wave="${ci}"]`);
+        const peaks = this._wavePeaksMap.get(ac.file);
+        if (!cv || !peaks) return;
+        const wctx = cv.getContext('2d');
+        const origDur = Math.max(1, ac.origDurationSec || ac.durationSec);
+        const startRatio = Math.max(0, Math.min(0.99, (ac.trimStartSec || 0) / origDur));
+        const endRatio = Math.max(startRatio + 0.01, Math.min(1, ((ac.trimStartSec || 0) + ac.durationSec) / origDur));
+        const i0 = Math.floor(startRatio * peaks.length);
+        const i1 = Math.max(i0 + 1, Math.floor(endRatio * peaks.length));
+        const sliceLen = i1 - i0;
+        wctx.clearRect(0, 0, cv.width, cv.height);
+        wctx.fillStyle = 'rgba(255,255,255,0.45)';
+        const barW = cv.width / sliceLen;
+        for (let i = 0; i < sliceLen; i++) {
+          const h = Math.max(2, peaks[i0 + i] * 34);
+          wctx.fillRect(i * barW, (cv.height - h) / 2, Math.max(1, barW - 0.5), h);
         }
-      }
+      });
+
+      // Drag & Resize handles on Audio Clips
+      this.audioLaneEl.querySelectorAll('.seq-audio-clip').forEach((el) => {
+        el.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          const ci = Number(el.dataset.aci);
+          this.selectedAudioIdx = ci;
+          this.selected = null;
+          this.audioLaneEl.querySelectorAll('.seq-audio-clip').forEach((x) => x.classList.remove('selected'));
+          this.tracksEl.querySelectorAll('.seq-clip').forEach((x) => x.classList.remove('selected'));
+          el.classList.add('selected');
+
+          const ac = this.seq.audioClips[ci];
+          const handle = e.target.dataset?.ahandle || 'move';
+          const startX = e.clientX;
+          const origStart = ac.startSec;
+          const origDur = ac.durationSec;
+          const origTrim = ac.trimStartSec || 0;
+          const maxFileDur = ac.origDurationSec || (origTrim + origDur);
+
+          const onMove = (ev) => {
+            const dxSec = (ev.clientX - startX) / this.pxPerSec;
+            if (handle === 'move') {
+              ac.startSec = Math.max(0, this._snap(origStart + dxSec));
+              el.style.left = `${Math.round(ac.startSec * this.pxPerSec)}px`;
+            } else if (handle === 'r') {
+              const maxDur = Math.max(1, maxFileDur - origTrim);
+              ac.durationSec = Math.max(1, Math.min(maxDur, this._snap(origDur + dxSec)));
+              el.style.width = `${Math.max(24, Math.round(ac.durationSec * this.pxPerSec))}px`;
+            } else if (handle === 'l') {
+              const delta = Math.max(-origTrim, Math.min(origDur - 1, this._snap(dxSec)));
+              if (origStart + delta >= 0) {
+                ac.startSec = Math.round((origStart + delta) * 10) / 10;
+                ac.trimStartSec = Math.round((origTrim + delta) * 10) / 10;
+                ac.durationSec = Math.round((origDur - delta) * 10) / 10;
+                el.style.left = `${Math.round(ac.startSec * this.pxPerSec)}px`;
+                el.style.width = `${Math.max(24, Math.round(ac.durationSec * this.pxPerSec))}px`;
+              }
+            }
+          };
+          const onUp = () => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            this._syncTotalDurationFromClips();
+            this._renderAudioChips();
+            this.renderTimeline();
+          };
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        });
+      });
     }
 
-    // Track rows
+    // Track rows (with Left & Right resize handles on every LED effect clip!)
     this.tracksEl.innerHTML = this.seq.tracks.map((tr, ti) => `
       <div class="seq-track-row">
         <div class="seq-track-head">
@@ -737,12 +1105,21 @@ export class SequencerPro {
         </div>
         <div class="seq-track-lane" data-lane="${ti}" style="width:${totalW}px;">
           ${tr.clips.map((c, ci) => {
-            const left = Math.round(c.startSec * PX_PER_SEC);
-            const width = Math.max(24, Math.round((c.endSec - c.startSec) * PX_PER_SEC));
+            const left = Math.round(c.startSec * pps);
+            const width = Math.max(22, Math.round((c.endSec - c.startSec) * pps));
             const isSel = this.selected && this.selected.trackIdx === ti && this.selected.clipIdx === ci;
-            return `<div class="seq-clip ${isSel ? 'selected' : ''}" data-ti="${ti}" data-ci="${ci}" style="left:${left}px;width:${width}px;background:linear-gradient(90deg,${c.color1 || '#7c6cff'},${c.color2 || '#22d3ee'});">${FX_LABELS[c.effect] || c.effect}</div>`;
+            const label = (c.effect === 'singing' || c.effect === 'singing-prop' || c.effect === 'text') && c.text
+              ? `${FX_LABELS[c.effect] || c.effect} : ${c.text}`
+              : (FX_LABELS[c.effect] || c.effect);
+            return `
+              <div class="seq-clip ${isSel ? 'selected' : ''}" data-ti="${ti}" data-ci="${ci}" style="left:${left}px;width:${width}px;background:linear-gradient(90deg,${c.color1 || '#7c6cff'},${c.color2 || '#22d3ee'});" title="${label}">
+                <div class="seq-handle seq-handle-l" data-chandle="l"></div>
+                <span style="padding:0 6px;overflow:hidden;text-overflow:ellipsis;">${label}</span>
+                <div class="seq-handle seq-handle-r" data-chandle="r"></div>
+              </div>
+            `;
           }).join('')}
-          <div class="seq-playhead" data-ph="1" style="left:${this.playTime * PX_PER_SEC}px;"></div>
+          <div class="seq-playhead" data-ph="1" style="left:${Math.round(this.playTime * pps)}px;"></div>
         </div>
       </div>
     `).join('');
@@ -766,33 +1143,48 @@ export class SequencerPro {
           text: '',
         });
         this.selected = { trackIdx: ti, clipIdx: tr.clips.length - 1 };
+        this.selectedAudioIdx = -1;
         this._syncInspector();
         this.renderTimeline();
         this.renderStage(this.playTime);
       });
     });
 
-    // Click & drag clips horizontally
+    // Click, Drag & Left/Right Resize LED effect clips
     this.tracksEl.querySelectorAll('.seq-clip').forEach((el) => {
       el.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
         const ti = Number(el.dataset.ti);
         const ci = Number(el.dataset.ci);
         this.selected = { trackIdx: ti, clipIdx: ci };
+        this.selectedAudioIdx = -1;
         this._syncInspector();
         this.tracksEl.querySelectorAll('.seq-clip').forEach((c) => c.classList.remove('selected'));
+        this.audioLaneEl?.querySelectorAll('.seq-audio-clip').forEach((c) => c.classList.remove('selected'));
         el.classList.add('selected');
 
         const clip = this.seq.tracks[ti].clips[ci];
+        const handle = e.target.dataset?.chandle || 'move';
         const dur = clip.endSec - clip.startSec;
         const startX = e.clientX;
         const origStart = clip.startSec;
+        const origEnd = clip.endSec;
+
         const onMove = (ev) => {
-          const dx = (ev.clientX - startX) / PX_PER_SEC;
-          const nextStart = Math.max(0, Math.min(this.seq.durationSec - dur, Math.round((origStart + dx) * 2) / 2));
-          clip.startSec = nextStart;
-          clip.endSec = nextStart + dur;
-          el.style.left = `${Math.round(nextStart * PX_PER_SEC)}px`;
+          const dx = (ev.clientX - startX) / this.pxPerSec;
+          if (handle === 'move') {
+            const ns = Math.max(0, Math.min(this.seq.durationSec - dur, this._snap(origStart + dx)));
+            clip.startSec = ns;
+            clip.endSec = Math.round((ns + dur) * 10) / 10;
+            el.style.left = `${Math.round(ns * this.pxPerSec)}px`;
+          } else if (handle === 'r') {
+            clip.endSec = Math.max(clip.startSec + 0.5, Math.min(this.seq.durationSec, this._snap(origEnd + dx)));
+            el.style.width = `${Math.max(22, Math.round((clip.endSec - clip.startSec) * this.pxPerSec))}px`;
+          } else if (handle === 'l') {
+            clip.startSec = Math.max(0, Math.min(clip.endSec - 0.5, this._snap(origStart + dx)));
+            el.style.left = `${Math.round(clip.startSec * this.pxPerSec)}px`;
+            el.style.width = `${Math.max(22, Math.round((clip.endSec - clip.startSec) * this.pxPerSec))}px`;
+          }
           this._syncInspector();
           this.renderStage(this.playTime);
         };
@@ -812,7 +1204,7 @@ export class SequencerPro {
       const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(1).padStart(4, '0')}`;
       tc.textContent = `${fmt(this.playTime)} / ${fmt(this.seq.durationSec)}`;
     }
-    const px = `${Math.round(this.playTime * PX_PER_SEC)}px`;
+    const px = `${Math.round(this.playTime * this.pxPerSec)}px`;
     document.querySelectorAll('.seq-playhead[data-ph="1"]').forEach((ph) => { ph.style.left = px; });
   }
 

@@ -11,9 +11,9 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>WLED Studio</title>
-  <link rel="stylesheet" href="css/tokens.css?v=90" />
-  <link rel="stylesheet" href="css/style.css?v=90" />
-  <link rel="stylesheet" href="css/themes.css?v=90" />
+  <link rel="stylesheet" href="css/tokens.css?v=93" />
+  <link rel="stylesheet" href="css/style.css?v=93" />
+  <link rel="stylesheet" href="css/themes.css?v=93" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -1846,16 +1846,27 @@
                 <button type="button" id="btn-seq-stop" class="btn btn-soft btn-sm">⏹ Stop</button>
                 <span id="seq-timecode" class="badge mono-sm">00:00.0 / 00:30.0</span>
                 <label class="toggle-inline"><input type="checkbox" id="seq-loop" checked /><span>Boucle</span></label>
-                <label class="field-inline"><span>Durée (s)</span><input type="number" id="seq-duration" min="5" max="600" value="30" style="width:68px;" /></label>
+                <label class="field-inline"><span>Durée (s)</span><input type="number" id="seq-duration" min="5" max="7200" value="30" style="width:74px;" /></label>
                 <label class="field-inline"><span>BPM</span><input type="number" id="seq-bpm" min="40" max="240" value="120" style="width:64px;" /></label>
               </div>
               <div class="row-gap" style="flex-wrap:wrap;">
-                <input type="file" id="seq-audio-file" accept="audio/*" class="hidden" />
-                <button type="button" id="btn-seq-upload-audio" class="btn btn-soft btn-sm">🎵 Importer Audio (MP3/WAV)</button>
-                <button type="button" id="btn-seq-auto-lyrics" class="btn btn-soft btn-sm" title="Cherche automatiquement les paroles horodatées (LRCLIB) et génère les blocs chantants sur la timeline">🎶 Auto-Paroles LRC</button>
+                <input type="file" id="seq-audio-file" accept="audio/*" multiple class="hidden" />
+                <button type="button" id="btn-seq-upload-audio" class="btn btn-primary btn-sm">🎵 + Ajouter Musique(s)</button>
+                <select id="seq-sing-style" class="select-sm" title="Type d'effet chantant généré">
+                  <option value="choir">🎭 Chœur Auto Multi-Panneaux (1 personnage différent par piste !)</option>
+                  <option value="auto">🎤 Auto (Prop Coro si configuré, sinon 2D)</option>
+                  <option value="singing-prop">🎄 Prop Coro (Zones LED)</option>
+                  <option value="tree">🎄 Sapin Chantant 2D</option>
+                  <option value="bulb">💡 Ampoule Chantante 2D</option>
+                  <option value="snowman">⛄ Bonhomme de Neige 2D</option>
+                  <option value="pumpkin">🎃 Citrouille Parlante 2D</option>
+                </select>
+                <button type="button" id="btn-seq-auto-lyrics" class="btn btn-soft btn-sm" title="Cherche automatiquement les paroles horodatées (LRCLIB) pour chaque musique et génère les blocs chantants">🎶 Auto-Paroles LRC</button>
+                <button type="button" id="btn-seq-gen-sing" class="btn btn-soft btn-sm" title="Génère un effet chantant directement sur la piste sélectionnée">🎤 + Effet Chantant</button>
                 <span id="seq-audio-label" class="muted-sm">Aucune piste audio</span>
               </div>
             </div>
+            <div id="seq-audio-list" class="row-gap mt-8 hidden" style="flex-wrap:wrap;"></div>
             <div class="row-between mt-12" style="flex-wrap:wrap;gap:10px;padding-top:10px;border-top:1px solid var(--border);">
               <div class="row-gap" style="flex-wrap:wrap;">
                 <span class="label-sm">🔊 Sortie Audio :</span>
@@ -1943,18 +1954,29 @@
 
           <!-- Multi-Track Timeline -->
           <div class="card">
-            <div class="card-header">
+            <div class="card-header" style="flex-wrap:wrap;gap:8px;">
               <div>
                 <h2>Timeline Multi-Pistes</h2>
-                <p class="muted-sm">Cliquez sur la règle temporelle pour déplacer le curseur, sur <strong>+ Effet</strong> pour ajouter un bloc, ou glissez un bloc pour le déplacer.</p>
+                <p class="muted-sm">Glissez un bloc pour le déplacer, tirez ses bords gauche/droite pour le redimensionner/rogner. Raccourcis : <code>Espace</code> Lire, <code>S</code> Couper, <code>Suppr</code> Effacer.</p>
               </div>
-              <button type="button" id="btn-seq-sync-tracks" class="btn btn-soft btn-sm">🔄 Actualiser pistes WLED</button>
+              <div class="row-gap" style="flex-wrap:wrap;">
+                <label class="toggle-inline" title="Aimante les blocs sur la grille"><input type="checkbox" id="seq-snap" checked /><span>🧲 Aimant</span></label>
+                <button type="button" id="btn-seq-split" class="btn btn-soft btn-sm" title="Couper le bloc sélectionné au curseur (S)">✂️ Couper</button>
+                <button type="button" id="btn-seq-dup" class="btn btn-soft btn-sm" title="Dupliquer le bloc sélectionné (Ctrl+D)">📋 Dupliquer</button>
+                <div class="row-gap" style="gap:4px;">
+                  <button type="button" id="btn-seq-zoom-out" class="btn btn-ghost btn-sm" title="Dézoomer">🔍−</button>
+                  <input type="range" id="seq-zoom" min="6" max="80" value="24" style="width:85px;" aria-label="Zoom timeline" />
+                  <button type="button" id="btn-seq-zoom-in" class="btn btn-ghost btn-sm" title="Zoomer">🔍+</button>
+                  <button type="button" id="btn-seq-zoom-fit" class="btn btn-ghost btn-sm" title="Ajuster à tout le show">Tout</button>
+                </div>
+                <button type="button" id="btn-seq-sync-tracks" class="btn btn-soft btn-sm">🔄 Pistes WLED</button>
+              </div>
             </div>
-            <div class="seq-timeline-scroll">
+            <div class="seq-timeline-scroll" id="seq-timeline-scroll">
               <div id="seq-ruler" class="seq-ruler"></div>
               <div class="seq-wave-row">
                 <div class="seq-track-head">🎵 Audio</div>
-                <canvas id="seq-wave-canvas" class="seq-wave-canvas" width="900" height="44"></canvas>
+                <div id="seq-audio-lane" class="seq-audio-lane"></div>
               </div>
               <div id="seq-tracks" class="seq-tracks"></div>
             </div>
@@ -2234,6 +2256,6 @@
   <video id="hidden-video" playsinline muted class="hidden"></video>
   <img id="hidden-image" class="hidden" alt="" />
 
-  <script type="module" src="js/app.js?v=90"></script>
+  <script type="module" src="js/app.js?v=93"></script>
 </body>
 </html>

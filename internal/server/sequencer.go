@@ -472,16 +472,41 @@ func (s *Server) handleSequencePlay(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	// Optional synchronized playback on Home Assistant / Wi-Fi DLNA speaker with latency offset!
-	if body.SpeakerID != "" && body.SpeakerID != "browser" && body.Sequence.AudioFile != "" {
+
+	// Build ordered audio queue (supports both multi-song AudioClips medley and legacy single AudioFile)
+	clips := body.Sequence.AudioClips
+	if len(clips) == 0 && body.Sequence.AudioFile != "" {
+		clips = []config.AudioClip{{
+			File:        body.Sequence.AudioFile,
+			Name:        body.Sequence.AudioName,
+			StartSec:    0,
+			DurationSec: body.Sequence.DurationSec,
+		}}
+	}
+
+	// Optional synchronized playback on Home Assistant / Wi-Fi DLNA speaker with latency offset & medley chaining!
+	if body.SpeakerID != "" && body.SpeakerID != "browser" && len(clips) > 0 {
 		offset := body.Sequence.AudioOffsetMs
-		if offset > 0 {
-			// Start speaker first, then delay LEDs by offset ms to compensate Wi-Fi speaker buffer
-			go func() {
+		playQueue := func() {
+			for i, c := range clips {
+				if i > 0 {
+					waitDur := time.Duration(clips[i-1].DurationSec * float64(time.Second))
+					if waitDur < time.Second {
+						waitDur = time.Second
+					}
+					time.Sleep(waitDur)
+					// Stop chaining if the LED sequence was stopped in the meantime
+					if !s.manager.WallStatus().Running {
+						return
+					}
+				}
 				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-				_ = s.playOnSpeaker(ctx, body.SpeakerID, body.Sequence.AudioFile)
+				_ = s.playOnSpeaker(ctx, body.SpeakerID, c.File)
 				cancel()
-			}()
+			}
+		}
+		if offset > 0 {
+			go playQueue()
 			time.AfterFunc(time.Duration(offset)*time.Millisecond, func() {
 				s.manager.StartSequence(body.Sequence)
 			})
@@ -491,9 +516,7 @@ func (s *Server) handleSequencePlay(w http.ResponseWriter, r *http.Request) {
 				if offset < 0 {
 					time.Sleep(time.Duration(-offset) * time.Millisecond)
 				}
-				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-				_ = s.playOnSpeaker(ctx, body.SpeakerID, body.Sequence.AudioFile)
-				cancel()
+				playQueue()
 			}()
 		}
 	} else {

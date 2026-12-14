@@ -190,9 +190,10 @@ type SequenceClip struct {
 	Color1   string  `json:"color1"`
 	Color2   string  `json:"color2"`
 	Speed    float64 `json:"speed"`
-	FadeIn   float64 `json:"fadeIn"`  // seconds
-	FadeOut  float64 `json:"fadeOut"` // seconds
-	Text     string  `json:"text,omitempty"`
+	FadeIn    float64 `json:"fadeIn"`  // seconds
+	FadeOut   float64 `json:"fadeOut"` // seconds
+	Text      string  `json:"text,omitempty"`
+	Character string  `json:"character,omitempty"` // tree | bulb | snowman | pumpkin (for singing effect)
 }
 
 // SequenceTrack binds a list of timed clips to a specific target ("all", deviceId, or "room:<id>").
@@ -203,15 +204,27 @@ type SequenceTrack struct {
 	Clips    []SequenceClip `json:"clips"`
 }
 
-// Sequence represents a complete multi-track show (xLights-like) with optional audio track & speaker sync.
+// AudioClip represents one audio track placed on the Sequencer Pro audio lane (movable & trimmable).
+type AudioClip struct {
+	ID              string  `json:"id"`
+	File            string  `json:"file"`
+	Name            string  `json:"name"`
+	StartSec        float64 `json:"startSec"`
+	DurationSec     float64 `json:"durationSec"`
+	TrimStartSec    float64 `json:"trimStartSec,omitempty"`
+	OrigDurationSec float64 `json:"origDurationSec,omitempty"`
+}
+
+// Sequence represents a complete multi-track show (xLights-like) with optional chained audio tracks & speaker sync.
 type Sequence struct {
 	ID            string          `json:"id"`
 	Name          string          `json:"name"`
 	DurationSec   float64         `json:"durationSec"`
 	BPM           int             `json:"bpm"`
 	Loop          bool            `json:"loop"`
-	AudioFile     string          `json:"audioFile,omitempty"`     // filename stored in data/audio/
-	AudioName     string          `json:"audioName,omitempty"`     // original display name
+	AudioFile     string          `json:"audioFile,omitempty"`     // legacy single-track filename
+	AudioName     string          `json:"audioName,omitempty"`     // legacy display name
+	AudioClips    []AudioClip     `json:"audioClips,omitempty"`    // sequential medley of audio tracks!
 	AudioOffsetMs int             `json:"audioOffsetMs,omitempty"` // speaker Wi-Fi latency compensation (-2000..+2000 ms)
 	Tracks        []SequenceTrack `json:"tracks"`
 }

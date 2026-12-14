@@ -307,33 +307,140 @@ func TwinklyFetchLayout(ctx context.Context, host string) ([]int, error) {
 	return out, nil
 }
 
-// TwinklyDiscover broadcasts the official Twinkly LAN discovery packet on UDP port 5555.
+// TwinklyDiscover finds all Twinkly controllers on the local LAN using BOTH:
+// 1. Official UDP port 5555 broadcast ("\x01discover") on 255.255.255.255 + every local /24 broadcast address, AND
+// 2. Concurrent HTTP /xled/v1/gestalt subnet sweep (works even in Docker bridge mode or when UDP broadcast is filtered!).
 func TwinklyDiscover(ctx context.Context) []TwinklyInfo {
-	conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: 0})
-	if err != nil {
-		return nil
-	}
-	defer conn.Close()
-	_ = conn.SetDeadline(time.Now().Add(900 * time.Millisecond))
-
-	_, _ = conn.WriteToUDP([]byte("\x01discover"), &net.UDPAddr{IP: net.IPv4bcast, Port: 5555})
-
-	seen := map[string]bool{}
-	buf := make([]byte, 512)
-	for {
-		n, raddr, err := conn.ReadFromUDP(buf)
-		if err != nil || n == 0 {
-			break
-		}
-		if raddr != nil {
-			seen[raddr.IP.String()] = true
-		}
+	seenMu := sync.Mutex{}
+	seenIPs := map[string]bool{}
+	addIP := func(ip string) {
+		seenMu.Lock()
+		seenIPs[ip] = true
+		seenMu.Unlock()
 	}
 
-	out := make([]TwinklyInfo, 0, len(seen))
-	for ip := range seen {
+	// Collect local LAN IPv4 /24 prefixes (e.g. "192.168.1")
+	prefixes := localLANPrefixes()
+
+	// Phase 1: Official Twinkly UDP 5555 discovery (2 bursts on global + subnet broadcasts)
+	if conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: 0}); err == nil {
+		defer conn.Close()
+		_ = conn.SetDeadline(time.Now().Add(1400 * time.Millisecond))
+
+		targets := []*net.UDPAddr{{IP: net.IPv4bcast, Port: 5555}}
+		for _, pref := range prefixes {
+			if bcast := net.ParseIP(pref + ".255"); bcast != nil {
+				targets = append(targets, &net.UDPAddr{IP: bcast, Port: 5555})
+			}
+		}
+		for burst := 0; burst < 2; burst++ {
+			for _, dst := range targets {
+				_, _ = conn.WriteToUDP([]byte("\x01discover"), dst)
+			}
+			if burst == 0 {
+				time.Sleep(220 * time.Millisecond)
+			}
+		}
+
+		buf := make([]byte, 512)
+		for {
+			n, raddr, err := conn.ReadFromUDP(buf)
+			if err != nil || n == 0 {
+				break
+			}
+			if raddr != nil {
+				addIP(raddr.IP.String())
+			}
+			// Twinkly UDP reply also encodes the controller IP in bytes 0..3 reversed (ip[3].ip[2].ip[1].ip[0]) before "OK"
+			if n >= 6 && buf[4] == 'O' && buf[5] == 'K' {
+				revIP := fmt.Sprintf("%d.%d.%d.%d", buf[3], buf[2], buf[1], buf[0])
+				if net.ParseIP(revIP) != nil {
+					addIP(revIP)
+				}
+			}
+		}
+	}
+
+	// Phase 2: Fast concurrent /24 HTTP /xled/v1/gestalt sweep (fallback when UDP broadcast is blocked by router/Docker)
+	fastClient := &http.Client{Timeout: 450 * time.Millisecond}
+	sem := make(chan struct{}, 64)
+	var wg sync.WaitGroup
+	for _, pref := range prefixes {
+		for hostNum := 1; hostNum <= 254; hostNum++ {
+			ip := fmt.Sprintf("%s.%d", pref, hostNum)
+			seenMu.Lock()
+			already := seenIPs[ip]
+			seenMu.Unlock()
+			if already {
+				continue
+			}
+			wg.Add(1)
+			sem <- struct{}{}
+			go func(targetIP string) {
+				defer wg.Done()
+				defer func() { <-sem }()
+				req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+targetIP+"/xled/v1/gestalt", nil)
+				if err != nil {
+					return
+				}
+				resp, err := fastClient.Do(req)
+				if err != nil {
+					return
+				}
+				defer resp.Body.Close()
+				if resp.StatusCode == http.StatusOK {
+					var g struct {
+						NumLED int `json:"number_of_led"`
+					}
+					if json.NewDecoder(resp.Body).Decode(&g) == nil && g.NumLED > 0 {
+						addIP(targetIP)
+					}
+				}
+			}(ip)
+		}
+	}
+	wg.Wait()
+
+	// Probe all discovered Twinkly IPs (including 2D/3D layout import!)
+	out := make([]TwinklyInfo, 0, len(seenIPs))
+	for ip := range seenIPs {
 		if info, err := TwinklyProbe(ctx, ip, true); err == nil {
 			out = append(out, info)
+		}
+	}
+	return out
+}
+
+func localLANPrefixes() []string {
+	seen := map[string]bool{}
+	out := []string{}
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return out
+	}
+	for _, iface := range ifaces {
+		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, a := range addrs {
+			ipNet, ok := a.(*net.IPNet)
+			if !ok || ipNet.IP == nil {
+				continue
+			}
+			v4 := ipNet.IP.To4()
+			if v4 == nil || v4.IsLoopback() {
+				continue
+			}
+			// Skip Docker bridge 172.17-31 if we want real LAN, still allow private LANs
+			pref := fmt.Sprintf("%d.%d.%d", v4[0], v4[1], v4[2])
+			if !seen[pref] {
+				seen[pref] = true
+				out = append(out, pref)
+			}
 		}
 	}
 	return out

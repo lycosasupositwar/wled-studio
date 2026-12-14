@@ -2023,7 +2023,7 @@ func (s *Server) handleTextStart(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleTwinklyDiscover(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
 	found := protocol.TwinklyDiscover(ctx)
 	writeJSON(w, http.StatusOK, found)

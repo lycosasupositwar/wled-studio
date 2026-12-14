@@ -1260,7 +1260,7 @@ export class SequencerPro {
           const ny = customMap[i * 2 + 1] / 1000;
           let r = 20, g = 25, b = 38;
           if (hasLight) {
-            [r, g, b] = sampleEffectRGB(active.effect, nx * 11, ny * 11, 12, 12, localT, c1, c2);
+            [r, g, b] = sampleEffectRGB(active.effect, nx * 15, ny * 15, 16, 16, localT, c1, c2, active);
             r *= alpha; g *= alpha; b *= alpha;
           }
           ctx.fillStyle = `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
@@ -1279,7 +1279,7 @@ export class SequencerPro {
         for (let i = 0; i < count; i++) {
           let r = 24, g = 30, b = 44;
           if (hasLight) {
-            [r, g, b] = sampleEffectRGB(active.effect, i, 0, count, 1, localT, c1, c2);
+            [r, g, b] = sampleEffectRGB(active.effect, i, 0, count, 1, localT, c1, c2, active);
             r *= alpha; g *= alpha; b *= alpha;
           }
           ctx.fillStyle = `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
@@ -1306,7 +1306,7 @@ export class SequencerPro {
           const py = by + 26 + Math.abs(Math.sin(u * Math.PI * 3)) * (boxH - 52);
           let r = 24, g = 30, b = 44;
           if (hasLight) {
-            [r, g, b] = sampleEffectRGB(active.effect, u * 11, (py - by) / boxH * 11, 12, 12, localT, c1, c2);
+            [r, g, b] = sampleEffectRGB(active.effect, u * 15, (py - by) / boxH * 15, 16, 16, localT, c1, c2, active);
             r *= alpha; g *= alpha; b *= alpha;
           }
           ctx.fillStyle = `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
@@ -1315,19 +1315,19 @@ export class SequencerPro {
           ctx.fill();
         }
       } else {
-        // 2D Matrix grid preview
-        const cols = 12, rows = 12;
+        // 2D Matrix grid preview (16x16 so Singing Faces & detailed effects are crisp!)
+        const cols = 16, rows = 16;
         const cellW = boxW / cols, cellH = boxH / rows;
         for (let y = 0; y < rows; y++) {
           for (let x = 0; x < cols; x++) {
             let r = 16, g = 22, b = 34;
             if (hasLight) {
-              [r, g, b] = sampleEffectRGB(active.effect, x, y, cols, rows, localT, c1, c2);
+              [r, g, b] = sampleEffectRGB(active.effect, x, y, cols, rows, localT, c1, c2, active);
               r *= alpha; g *= alpha; b *= alpha;
             }
             ctx.fillStyle = `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
             ctx.beginPath();
-            ctx.arc(bx + (x + 0.5) * cellW, by + (y + 0.5) * cellH, Math.min(cellW, cellH) * 0.34, 0, Math.PI * 2);
+            ctx.arc(bx + (x + 0.5) * cellW, by + (y + 0.5) * cellH, Math.min(cellW, cellH) * 0.36, 0, Math.PI * 2);
             ctx.fill();
           }
         }
@@ -1356,7 +1356,110 @@ function hsvRGB(h, s, v) {
   return [r * 255, g * 255, b * 255];
 }
 
-function sampleEffectRGB(fx, x, y, w, h, t, c1, c2) {
+function phonemeForChar(ch) {
+  if (' .,;:-MBPmbp'.includes(ch)) return 0;
+  if ('EÉÈÊIYeéèêiy'.includes(ch)) return 1;
+  if ('OÔUÛÙWoôuûùw'.includes(ch)) return 2;
+  if ('AÀÂaàâ!'.includes(ch)) return 4;
+  return 3;
+}
+
+function sampleSingingFaceRGB(x, y, w, h, t, c1, c2, clip) {
+  const txt = (clip && clip.text) ? clip.text : 'LA LA LA !';
+  const ch = txt[Math.floor(Math.max(0, t) * 5.5) % txt.length] || 'A';
+  const mouth = phonemeForChar(ch);
+  const blink = (t % 3.6) > 3.44;
+  const char = (clip && clip.character) ? clip.character : 'tree';
+
+  if (h === 1) {
+    const cx = (w - 1) / 2;
+    const half = (mouth / 4) * (w * 0.44);
+    if (mouth > 0 && Math.abs(x - cx) <= half) return c2;
+    return [c1[0] * 0.25, c1[1] * 0.25, c1[2] * 0.25];
+  }
+
+  const cx = (w - 1) / 2;
+  const nx = (x - cx) / Math.max(1, w * 0.5);
+  const ny = y / Math.max(1, h - 1);
+
+  // 1. Eyes (white / yellow / cyan)
+  const eyeY = Math.round(h * 0.40);
+  const eyeOffX = Math.max(2, Math.round(w * 0.20));
+  const lx = Math.round(cx) - eyeOffX, rx = Math.round(cx) + eyeOffX;
+  const eyeR = Math.max(1, Math.floor(Math.min(w, h) / 12));
+  for (const ex of [lx, rx]) {
+    if (blink) {
+      if (y === eyeY && Math.abs(x - ex) <= eyeR) return [255, 255, 255];
+    } else if ((x - ex) * (x - ex) + (y - eyeY) * (y - eyeY) <= eyeR * eyeR) {
+      return char === 'pumpkin' ? [250, 225, 45] : (char === 'snowman' ? [56, 189, 248] : [255, 255, 255]);
+    }
+  }
+
+  // 2. 5-shape animated singing mouth (lip-synced to lyrics!)
+  const mouthY = Math.round(h * 0.68);
+  const mw = Math.max(2, Math.round(w * 0.26));
+  const mh = Math.max(1, Math.round(h * 0.14));
+  const dx = x - Math.round(cx);
+  const dy = y - mouthY;
+  if (mouth === 0 && dy === 0 && Math.abs(dx) <= mw - 1) return c2;
+  if (mouth === 1 && Math.abs(dx) <= mw && dy === (Math.abs(dx) >= mw - 0.5 ? -1 : 0)) return c2;
+  if (mouth === 2) {
+    const rad = Math.max(1.2, mh * 0.95);
+    const d = Math.hypot(dx, dy);
+    if (d <= rad + 0.4 && d >= rad - 0.95) return c2;
+  }
+  if (mouth === 3) {
+    const rxM = mw * 0.85, ryM = Math.max(1.2, mh * 0.95);
+    const ev = (dx * dx) / (rxM * rxM) + (dy * dy) / (ryM * ryM);
+    if (ev <= 1.15 && ev >= 0.35) return c2;
+  }
+  if (mouth === 4) {
+    const rxM = mw * 1.05, ryM = Math.max(1.8, mh * 1.35);
+    const ev = (dx * dx) / (rxM * rxM) + (dy * dy) / (ryM * ryM);
+    if (ev <= 1.1) return ev >= 0.55 ? c2 : [c2[0] * 0.5, c2[1] * 0.5, c2[2] * 0.5];
+  }
+
+  // 3. Character silhouette (Tree / Bulb / Snowman / Pumpkin)
+  if (char === 'bulb') {
+    if (ny <= 0.76) {
+      const dist = Math.hypot(nx, (ny - 0.38) / 0.42);
+      if (dist <= 0.92) return dist >= 0.72 ? c1 : [c1[0] * 0.2, c1[1] * 0.2, c1[2] * 0.2];
+    } else if (Math.abs(nx) < 0.36) {
+      return [140, 145, 160];
+    }
+    return [8, 12, 20];
+  }
+  if (char === 'snowman') {
+    if (ny < 0.18 && Math.abs(nx) < 0.42) return [50, 65, 110];
+    if (ny >= 0.18 && ny < 0.24 && Math.abs(nx) < 0.62) return [220, 45, 55];
+    const dist = Math.hypot(nx, (ny - 0.60) / 0.42);
+    if (dist <= 0.92) return dist >= 0.74 ? c1 : [c1[0] * 0.18, c1[1] * 0.18, c1[2] * 0.18];
+    return [8, 12, 20];
+  }
+  if (char === 'pumpkin') {
+    if (ny < 0.16 && Math.abs(nx) < 0.14) return [34, 197, 94];
+    const dist = Math.hypot(nx * 0.95, (ny - 0.56) / 0.44);
+    if (dist <= 0.94) return dist >= 0.75 ? c1 : [c1[0] * 0.2, c1[1] * 0.2, c1[2] * 0.2];
+    return [8, 12, 20];
+  }
+  // Default: Singing Christmas Tree (star + green outline + trunk)
+  if (ny < 0.14 && Math.abs(nx) < 0.16) return [250, 204, 21];
+  if (ny >= 0.14 && ny <= 0.86) {
+    const halfW = 0.12 + (ny - 0.14) * 1.12;
+    if (Math.abs(nx) <= halfW) {
+      const edge = Math.abs(nx) > halfW - 0.22 || ny > 0.80;
+      return edge ? c1 : [c1[0] * 0.18, c1[1] * 0.18, c1[2] * 0.18];
+    }
+  } else if (ny > 0.86 && Math.abs(nx) < 0.18) {
+    return [130, 75, 30];
+  }
+  return [8, 12, 20];
+}
+
+function sampleEffectRGB(fx, x, y, w, h, t, c1, c2, clip = null) {
+  if (fx === 'singing' || fx === 'singing-prop') {
+    return sampleSingingFaceRGB(x, y, w, h, t, c1, c2, clip);
+  }
   const cx = (w - 1) / 2, cy = (h - 1) / 2;
   if (fx === 'solid') return c1;
   if (fx === 'strobe') return Math.floor(t * 10) % 2 === 0 ? c1 : [0, 0, 0];

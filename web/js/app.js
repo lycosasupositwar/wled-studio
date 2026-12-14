@@ -9,6 +9,7 @@ import { renderQRCodeSVG } from './qrcode.js';
 import { I18n } from './i18n.js';
 import { AppearanceManager } from './appearance.js';
 import { CalibrationStudio } from './calibration.js';
+import { SequencerPro } from './sequencer.js';
 import { confirmDialog, initShellUI } from './ui.js';
 
 class WLEDStudioApp {
@@ -40,6 +41,7 @@ class WLEDStudioApp {
     this.playlist = new PlaylistManager(this);
     this.appearance = new AppearanceManager(this);
     this.calibration = new CalibrationStudio(this);
+    this.sequencer = new SequencerPro(this);
 
     this._initNavigation();
     this._initControls();
@@ -121,6 +123,7 @@ class WLEDStudioApp {
       this.devices.render();
       this._refreshTargetSelect();
       this.animator.refreshRelaySelectors();
+      this.sequencer?.onConfigLoaded(this.config);
 
       // Sync Adaptive Day/Night Brightness UI
       if (this.config.autoDim) {
@@ -604,20 +607,30 @@ class WLEDStudioApp {
       }
     });
 
-    // Overlay Text & Clock (enhanced + 1-click stream button)
-    document.getElementById('btn-stream-text').addEventListener('click', () => {
-      document.getElementById('overlay-enabled').checked = true;
-      this.pipeline.overlay.enabled = true;
-      if (this.pipeline.overlay.bg === 'none') {
-        this.pipeline.overlay.bg = 'solid';
-        document.getElementById('overlay-bg').value = 'solid';
+    // Overlay Text & Clock — Launches 24/7 crisp bitmap text directly on the Go server!
+    document.getElementById('btn-stream-text').addEventListener('click', async () => {
+      this.stopStream();
+      const text = document.getElementById('overlay-text')?.value || 'WLED STUDIO {TIME}';
+      const color = document.getElementById('overlay-color')?.value || '#ffffff';
+      const bgMode = document.getElementById('overlay-bg')?.value || 'solid';
+      const speed = Number(document.getElementById('overlay-speed')?.value ?? 28);
+      const resp = await fetch('api/text/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text,
+          color,
+          bg: bgMode === 'solid' ? '#000000' : '',
+          speed,
+          target: this.targetDevice || 'all',
+        }),
+      });
+      if (resp.ok) {
+        this.serverRunning = true;
+        this._updateStreamButton();
+        this._markActiveSource('text', `🟢 Texte 24/7 : ${text}`);
+        this.toast('🟢 Texte net 24/7 lancé sur le serveur (vous pouvez fermer la page) !', 'ok');
       }
-      this.pipeline.overlay.scrollX = this.pipeline.width;
-      this.sources.stopStreams();
-      this.sources.activeType = 'text';
-      this._markActiveSource('text', 'Texte & Horloge en direct');
-      if (!this.streaming) this.startStream();
-      this.toast('Diffusion du texte lancée sur WLED !', 'ok');
     });
     document.getElementById('overlay-enabled').addEventListener('change', (e) => {
       this.pipeline.overlay.enabled = e.target.checked;
@@ -1494,7 +1507,7 @@ class WLEDStudioApp {
       } else {
         label.textContent = 'En veille';
         const sub = document.getElementById('active-source-subtitle');
-        if (sub) sub.textContent = 'Panneau éteint — choisissez un contenu pour le lancer';
+        if (sub) sub.textContent = 'LEDs éteintes — choisissez un contenu pour le lancer';
         const mb = document.getElementById('source-mode-badge');
         if (mb) { mb.textContent = 'Éteint'; mb.className = 'mode-badge'; }
         this.pipeline.renderBlack();
@@ -1538,9 +1551,14 @@ class WLEDStudioApp {
     const saved = localStorage.getItem('wledStudio.targetDevice') || this.targetDevice || 'all';
     const devs = this.config?.devices || [];
     const rooms = this.config?.rooms || [];
-    sel.innerHTML = `<option value="all">${this.i18n.t('top.all_wall', '🧩 Toutes (Mur)')}</option>` +
+    sel.innerHTML = `<option value="all">${this.i18n.t('top.all_wall', '🧩 Tous les WLED')}</option>` +
       rooms.map((r) => `<option value="room:${r.id}">🏠 ${r.name} (${(r.deviceIds || []).length})</option>`).join('') +
-      devs.map((d) => `<option value="${d.id}">📍 ${d.name} (${d.width}×${d.height})</option>`).join('');
+      devs.map((d) => {
+        const dt = this.devices ? this.devices.resolveDeviceType(d) : (d.height === 1 ? 'strip' : 'matrix');
+        const ico = dt === 'strip' ? '➖' : (dt === 'string' ? '🎄' : '🟦');
+        const sz = dt === 'strip' ? `${d.width * d.height} LEDs` : `${d.width}×${d.height}`;
+        return `<option value="${d.id}">${ico} ${d.name} (${sz})</option>`;
+      }).join('');
     const valid = devs.some((d) => d.id === saved) || rooms.some((r) => `room:${r.id}` === saved);
     sel.value = valid ? saved : 'all';
     this.targetDevice = sel.value;

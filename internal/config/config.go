@@ -2,18 +2,21 @@ package config
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 )
 
 // Protocol defines the LED streaming transport protocol.
 type Protocol string
 
 const (
-	ProtocolDDP    Protocol = "ddp"
-	ProtocolArtNet Protocol = "artnet"
-	ProtocolE131   Protocol = "e131"
+	ProtocolDDP     Protocol = "ddp"
+	ProtocolArtNet  Protocol = "artnet"
+	ProtocolE131    Protocol = "e131"
+	ProtocolTwinkly Protocol = "twinkly"
 )
 
 // ColorOrder defines the byte order per LED pixel.
@@ -150,6 +153,47 @@ type Scene struct {
 	Items []SceneItem `json:"items"`
 }
 
+// HomeAssistantConfig allows connecting to Home Assistant media_player speakers even outside HAOS Add-on mode.
+type HomeAssistantConfig struct {
+	URL   string `json:"url"`
+	Token string `json:"token"`
+}
+
+// SequenceClip represents a single timed effect block on a Sequencer Pro (xLights-like) track.
+type SequenceClip struct {
+	ID       string  `json:"id"`
+	Effect   string  `json:"effect"`   // bars | spiral | pinwheel | butterfly | meteors | fire | waves | rainbow | strobe | solid | gradient | text | blackout
+	StartSec float64 `json:"startSec"` // seconds from start
+	EndSec   float64 `json:"endSec"`
+	Color1   string  `json:"color1"`
+	Color2   string  `json:"color2"`
+	Speed    float64 `json:"speed"`
+	FadeIn   float64 `json:"fadeIn"`  // seconds
+	FadeOut  float64 `json:"fadeOut"` // seconds
+	Text     string  `json:"text,omitempty"`
+}
+
+// SequenceTrack binds a list of timed clips to a specific target ("all", deviceId, or "room:<id>").
+type SequenceTrack struct {
+	TargetID string         `json:"targetId"`
+	Name     string         `json:"name"`
+	Muted    bool           `json:"muted,omitempty"`
+	Clips    []SequenceClip `json:"clips"`
+}
+
+// Sequence represents a complete multi-track show (xLights-like) with optional audio track & speaker sync.
+type Sequence struct {
+	ID            string          `json:"id"`
+	Name          string          `json:"name"`
+	DurationSec   float64         `json:"durationSec"`
+	BPM           int             `json:"bpm"`
+	Loop          bool            `json:"loop"`
+	AudioFile     string          `json:"audioFile,omitempty"`     // filename stored in data/audio/
+	AudioName     string          `json:"audioName,omitempty"`     // original display name
+	AudioOffsetMs int             `json:"audioOffsetMs,omitempty"` // speaker Wi-Fi latency compensation (-2000..+2000 ms)
+	Tracks        []SequenceTrack `json:"tracks"`
+}
+
 // MQTTConfig configures the built-in zero-dependency MQTT 3.1.1 client.
 type MQTTConfig struct {
 	Enabled     bool   `json:"enabled"`
@@ -240,9 +284,11 @@ type AppConfig struct {
 	Tamadex        []TamadexEntry     `json:"tamadex"`
 	PetMemorial    []PetMemorialEntry `json:"petMemorial,omitempty"`
 	ActivePet      *SavedPetState     `json:"activePet,omitempty"`
-	Weather        WeatherConfig     `json:"weather"`
-	AutoDim        AutoDimConfig     `json:"autoDim"`
-	MQTT           MQTTConfig        `json:"mqtt"`
+	Weather        WeatherConfig       `json:"weather"`
+	AutoDim        AutoDimConfig       `json:"autoDim"`
+	MQTT           MQTTConfig          `json:"mqtt"`
+	HomeAssistant  HomeAssistantConfig `json:"homeAssistant"`
+	Sequences      []Sequence          `json:"sequences,omitempty"`
 }
 
 // Store manages thread-safe access and JSON persistence for AppConfig.
@@ -421,6 +467,8 @@ func DefaultPort(p Protocol) int {
 		return 6454
 	case ProtocolE131:
 		return 5568
+	case ProtocolTwinkly:
+		return 7777
 	default:
 		return 4048
 	}
@@ -529,6 +577,50 @@ func (s *Store) UpdateAutoDim(a AutoDimConfig) error {
 		a.NightBrightness = 0.2
 	}
 	s.cfg.AutoDim = a
+	return s.saveLocked()
+}
+
+// DataDir returns the directory containing config.json (used for audio uploads etc.).
+func (s *Store) DataDir() string {
+	return filepath.Dir(s.path)
+}
+
+// UpdateHomeAssistant saves optional Home Assistant URL & Long-Lived Token for speaker integration.
+func (s *Store) UpdateHomeAssistant(ha HomeAssistantConfig) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cfg.HomeAssistant = ha
+	return s.saveLocked()
+}
+
+// UpsertSequence adds or updates a Sequencer Pro multi-track show.
+func (s *Store) UpsertSequence(seq Sequence) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if seq.ID == "" {
+		seq.ID = fmt.Sprintf("seq-%d", time.Now().UnixMilli())
+	}
+	for i := range s.cfg.Sequences {
+		if s.cfg.Sequences[i].ID == seq.ID {
+			s.cfg.Sequences[i] = seq
+			return s.saveLocked()
+		}
+	}
+	s.cfg.Sequences = append(s.cfg.Sequences, seq)
+	return s.saveLocked()
+}
+
+// DeleteSequence removes a saved Sequencer Pro show by ID.
+func (s *Store) DeleteSequence(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := s.cfg.Sequences[:0]
+	for _, sq := range s.cfg.Sequences {
+		if sq.ID != id {
+			out = append(out, sq)
+		}
+	}
+	s.cfg.Sequences = out
 	return s.saveLocked()
 }
 

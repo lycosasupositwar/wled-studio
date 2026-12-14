@@ -1,7 +1,7 @@
 // WLED Device Manager, LAN Auto-Discovery, and Multi-Matrix Virtual Wall Mapper
 import { confirmDialog } from './ui.js';
 
-const DEFAULT_PORTS = { ddp: 4048, artnet: 6454, e131: 5568 };
+const DEFAULT_PORTS = { ddp: 4048, artnet: 6454, e131: 5568, twinkly: 7777 };
 const WALL_COLORS = ['#8b5cf6', '#06b6d4', '#ec4899', '#10b981', '#f59e0b', '#3b82f6'];
 
 export class DeviceManager {
@@ -276,12 +276,18 @@ export class DeviceManager {
       if (!on) {
         await fetch(`api/effect/stop?target=${encodeURIComponent(dev.id)}`, { method: 'POST' }).catch(() => {});
       }
-      const resp = await fetch(`api/wled/state?host=${encodeURIComponent(host)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ on }),
-      });
-      if (resp.ok) this.app.toast(`WLED ${host} → ${on ? 'Allumé' : 'Éteint'}`, 'ok');
+      const isTwinkly = dev.protocol === 'twinkly';
+      const resp = await fetch(
+        isTwinkly
+          ? `api/twinkly/power?host=${encodeURIComponent(host)}`
+          : `api/wled/state?host=${encodeURIComponent(host)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ on }),
+        }
+      );
+      if (resp.ok) this.app.toast(`${isTwinkly ? 'Twinkly' : 'WLED'} ${host} → ${on ? 'Allumé' : 'Éteint'}`, 'ok');
       else this.app.toast(`Impossible de joindre ${host}`, 'err');
     }
   }
@@ -389,6 +395,9 @@ export class DeviceManager {
       brightness: existing?.brightness ?? 1.0,
       gamma: existing?.gamma ?? 1.0,
       priority: existing?.priority ?? 100,
+      customMap: (this._pendingCustomMap && this._pendingCustomMap.length >= 4)
+        ? this._pendingCustomMap
+        : (existing?.customMap || []),
     };
 
     const url = id ? `api/devices/${encodeURIComponent(id)}` : 'api/devices';
@@ -399,6 +408,7 @@ export class DeviceManager {
       body: JSON.stringify(payload),
     });
     if (resp.ok) {
+      this._pendingCustomMap = null;
       this.closeModal();
       await this.app.loadConfig();
       this.app.toast(`Contrôleur "${payload.name}" enregistré`, 'ok');
@@ -409,7 +419,34 @@ export class DeviceManager {
 
   async probeCurrentHost() {
     const host = document.getElementById('dev-host').value.trim();
-    if (!host) return this.app.toast('Entrez une IP WLED d’abord', 'err');
+    if (!host) return this.app.toast('Entrez une IP WLED ou Twinkly d’abord', 'err');
+    const proto = document.getElementById('dev-protocol')?.value || 'ddp';
+    this._pendingCustomMap = null;
+
+    if (proto === 'twinkly') {
+      try {
+        const resp = await fetch(`api/twinkly/probe?host=${encodeURIComponent(host)}`);
+        if (!resp.ok) throw new Error();
+        const info = await resp.json();
+        if (info.name) document.getElementById('dev-name').value = info.name;
+        if (info.ledCount > 0) {
+          document.getElementById('dev-w').value = info.ledCount;
+          document.getElementById('dev-h').value = 1;
+        }
+        const typeEl = document.getElementById('dev-type');
+        if (typeEl) { typeEl.value = 'string'; this._applyModalTypeUI('string', false); }
+        if (Array.isArray(info.customMap) && info.customMap.length >= 4) {
+          this._pendingCustomMap = info.customMap;
+          this.app.toast(`🎄 Twinkly détecté : ${info.name} (${info.ledCount} LEDs + carte 2D/3D importée !)`, 'ok');
+        } else {
+          this.app.toast(`🎄 Twinkly détecté : ${info.name} (${info.ledCount} LEDs)`, 'ok');
+        }
+      } catch {
+        this.app.toast(`Twinkly injoignable sur ${host}`, 'err');
+      }
+      return;
+    }
+
     try {
       const resp = await fetch(`api/wled/info?host=${encodeURIComponent(host)}`);
       if (!resp.ok) throw new Error();
@@ -424,46 +461,89 @@ export class DeviceManager {
       }
       this.app.toast(`Détecté : ${info.name} (WLED ${info.ver}, ${info.ledCount} LEDs)`, 'ok');
     } catch {
-      this.app.toast(`WLED injoignable sur ${host}`, 'err');
+      // Auto-fallback: check if this IP is actually a Twinkly controller!
+      try {
+        const tw = await fetch(`api/twinkly/probe?host=${encodeURIComponent(host)}`);
+        if (tw.ok) {
+          document.getElementById('dev-protocol').value = 'twinkly';
+          document.getElementById('dev-port').value = 7777;
+          return this.probeCurrentHost();
+        }
+      } catch {}
+      this.app.toast(`Contrôleur injoignable sur ${host}`, 'err');
     }
   }
 
   async discoverLAN() {
     const btn = document.getElementById('btn-discover-wled');
     btn.disabled = true;
-    btn.textContent = '⏳ Scan en cours...';
+    btn.textContent = '⏳ Scan WLED + Twinkly...';
     try {
-      const resp = await fetch('api/wled/discover');
-      const found = await resp.json();
-      if (!found || found.length === 0) {
-        this.discoveredEl.innerHTML = `<div class="muted">Aucun appareil WLED détecté automatiquement sur le sous-réseau local. Ajoutez-le manuellement avec son IP.</div>`;
+      const [wledResp, twResp] = await Promise.all([
+        fetch('api/wled/discover').catch(() => null),
+        fetch('api/twinkly/discover').catch(() => null),
+      ]);
+      const wledList = (wledResp && wledResp.ok ? await wledResp.json() : []) || [];
+      const twList = (twResp && twResp.ok ? await twResp.json() : []) || [];
+      const found = [
+        ...wledList.map((f) => ({ ...f, _kind: 'wled' })),
+        ...twList.map((f) => ({ ...f, _kind: 'twinkly' })),
+      ];
+      if (found.length === 0) {
+        this.discoveredEl.innerHTML = `<div class="muted">Aucun appareil WLED ou Twinkly détecté automatiquement sur le réseau local. Ajoutez-le manuellement avec son IP.</div>`;
       } else {
         this.discoveredEl.innerHTML = `
-          <div class="row-between mb-8"><strong>${found.length} contrôleur(s) WLED trouvé(s) :</strong></div>
+          <div class="row-between mb-8"><strong>${found.length} contrôleur(s) trouvé(s) (WLED + Twinkly) :</strong></div>
           <div class="row-gap">
-            ${found.map((f) => `
-              <button class="btn btn-soft btn-sm" data-add-found='${escapeHTML(JSON.stringify(f))}'>
-                + ${escapeHTML(f.name || f.host)} (${escapeHTML(f.host)} • ${f.matrixW ? `${f.matrixW}×${f.matrixH}` : `${f.ledCount} LEDs`})
-              </button>
-            `).join('')}
+            ${found.map((f) => {
+              const tag = f._kind === 'twinkly' ? '🎄 Twinkly' : '💡 WLED';
+              const meta = f._kind === 'twinkly'
+                ? `${f.ledCount} LEDs${f.hasLayout ? ' + carte auto' : ''}`
+                : (f.matrixW ? `${f.matrixW}×${f.matrixH}` : `${f.ledCount} LEDs`);
+              return `
+                <button class="btn btn-soft btn-sm" data-add-found='${escapeHTML(JSON.stringify(f))}'>
+                  + ${tag} ${escapeHTML(f.name || f.host)} (${escapeHTML(f.host)} • ${meta})
+                </button>
+              `;
+            }).join('')}
           </div>
         `;
         this.discoveredEl.querySelectorAll('button[data-add-found]').forEach((b) => {
           b.addEventListener('click', () => {
             const info = JSON.parse(b.dataset.addFound);
-            this.openModal({
-              name: info.name || `WLED ${info.host}`,
-              host: info.host,
-              protocol: 'ddp',
-              port: 4048,
-              width: info.matrixW || info.ledCount || 32,
-              height: info.matrixH || 1,
-              offsetX: 0,
-              offsetY: 0,
-              enabled: true,
-              serpentine: info.matrixH > 1,
-              colorOrder: 'RGB',
-            });
+            if (info._kind === 'twinkly') {
+              this._pendingCustomMap = Array.isArray(info.customMap) ? info.customMap : null;
+              this.openModal({
+                name: info.name || `Twinkly ${info.host}`,
+                host: info.host,
+                protocol: 'twinkly',
+                deviceType: 'string',
+                port: 7777,
+                width: info.ledCount || 100,
+                height: 1,
+                offsetX: 0,
+                offsetY: 0,
+                enabled: true,
+                serpentine: false,
+                colorOrder: 'RGB',
+                customMap: info.customMap || [],
+              });
+            } else {
+              this._pendingCustomMap = null;
+              this.openModal({
+                name: info.name || `WLED ${info.host}`,
+                host: info.host,
+                protocol: 'ddp',
+                port: 4048,
+                width: info.matrixW || info.ledCount || 32,
+                height: info.matrixH || 1,
+                offsetX: 0,
+                offsetY: 0,
+                enabled: true,
+                serpentine: info.matrixH > 1,
+                colorOrder: 'RGB',
+              });
+            }
           });
         });
       }

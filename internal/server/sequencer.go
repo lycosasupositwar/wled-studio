@@ -1,0 +1,543 @@
+package server
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"encoding/xml"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"wledsync/internal/config"
+	"wledsync/internal/wled"
+)
+
+// SpeakerInfo represents a discovered Home Assistant media_player or LAN Wi-Fi DLNA/UPnP speaker.
+type SpeakerInfo struct {
+	ID    string `json:"id"`    // "ha:media_player.salon" or "dlna:http://192.168.1.50:1400/..."
+	Name  string `json:"name"`
+	Kind  string `json:"kind"`  // "ha" | "dlna"
+	State string `json:"state"` // "idle" | "playing" | "available"
+}
+
+func (s *Server) audioDir() string {
+	dir := filepath.Join(s.store.DataDir(), "audio")
+	_ = os.MkdirAll(dir, 0o755)
+	return dir
+}
+
+func sanitizeAudioFilename(name string) string {
+	base := filepath.Base(strings.TrimSpace(name))
+	var b strings.Builder
+	for _, r := range base {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '.' || r == '-' || r == '_' {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('_')
+		}
+	}
+	res := b.String()
+	if res == "" || res == "." || res == ".." {
+		res = fmt.Sprintf("track-%d.mp3", time.Now().Unix())
+	}
+	return res
+}
+
+func (s *Server) handleAudioUpload(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	if err := r.ParseMultipartForm(16 << 20); err != nil {
+		writeError(w, http.StatusBadRequest, "fichier audio trop lourd ou invalide (max 15 Mo)")
+		return
+	}
+	file, header, err := r.FormFile("audio")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "champ 'audio' manquant")
+		return
+	}
+	defer file.Close()
+
+	ext := strings.ToLower(filepath.Ext(header.Filename))
+	switch ext {
+	case ".mp3", ".wav", ".ogg", ".m4a", ".flac", ".aac":
+	default:
+		writeError(w, http.StatusBadRequest, "format audio non supporté (MP3, WAV, OGG, M4A, FLAC)")
+		return
+	}
+
+	safeName := fmt.Sprintf("%d_%s", time.Now().Unix(), sanitizeAudioFilename(header.Filename))
+	dstPath := filepath.Join(s.audioDir(), safeName)
+	dst, err := os.Create(dstPath)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	defer dst.Close()
+	n, err := io.Copy(dst, io.LimitReader(file, 15<<20))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":   true,
+		"file": safeName,
+		"name": header.Filename,
+		"size": n,
+		"url":  "api/audio/" + url.PathEscape(safeName),
+	})
+}
+
+func (s *Server) handleAudioServe(w http.ResponseWriter, r *http.Request) {
+	name := strings.TrimPrefix(r.URL.Path, "/api/audio/")
+	if name == "" {
+		// List uploaded audio files
+		entries, _ := os.ReadDir(s.audioDir())
+		list := make([]map[string]any, 0, len(entries))
+		for _, e := range entries {
+			if e.IsDir() {
+				continue
+			}
+			info, _ := e.Info()
+			sz := int64(0)
+			if info != nil {
+				sz = info.Size()
+			}
+			list = append(list, map[string]any{
+				"file": e.Name(),
+				"size": sz,
+				"url":  "api/audio/" + url.PathEscape(e.Name()),
+			})
+		}
+		writeJSON(w, http.StatusOK, list)
+		return
+	}
+	safe := filepath.Base(name)
+	fullPath := filepath.Join(s.audioDir(), safe)
+
+	if r.Method == http.MethodDelete {
+		_ = os.Remove(fullPath)
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+		return
+	}
+	// http.ServeFile automatically supports HTTP Range requests required by Sonos / Chromecast / DLNA / HA!
+	http.ServeFile(w, r, fullPath)
+}
+
+func (s *Server) haEndpoint() (baseURL, token string) {
+	// 1. Automatic Home Assistant OS Add-on Supervisor detection
+	if supTok := os.Getenv("SUPERVISOR_TOKEN"); supTok != "" {
+		return "http://supervisor/core", supTok
+	}
+	// 2. Manual Home Assistant URL + Long-Lived Access Token from Settings
+	ha := s.store.Get().HomeAssistant
+	if strings.TrimSpace(ha.URL) != "" && strings.TrimSpace(ha.Token) != "" {
+		return strings.TrimRight(strings.TrimSpace(ha.URL), "/"), strings.TrimSpace(ha.Token)
+	}
+	return "", ""
+}
+
+func (s *Server) handleHAConfig(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		ha := s.store.Get().HomeAssistant
+		writeJSON(w, http.StatusOK, map[string]any{
+			"url":            ha.URL,
+			"hasToken":       ha.Token != "",
+			"supervisorAuto": os.Getenv("SUPERVISOR_TOKEN") != "",
+		})
+	case http.MethodPut, http.MethodPost:
+		var body config.HomeAssistantConfig
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		// Keep existing token if user left token blank when editing URL
+		if strings.TrimSpace(body.Token) == "" {
+			body.Token = s.store.Get().HomeAssistant.Token
+		}
+		if err := s.store.UpdateHomeAssistant(body); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
+}
+
+func (s *Server) handleSpeakersList(w http.ResponseWriter, r *http.Request) {
+	out := make([]SpeakerInfo, 0, 8)
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	// 1. Query Home Assistant media_player.* entities (if HA Add-on or configured)
+	if haURL, haTok := s.haEndpoint(); haURL != "" {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, haURL+"/api/states", nil)
+		if err == nil {
+			req.Header.Set("Authorization", "Bearer "+haTok)
+			resp, err := (&http.Client{Timeout: 2500 * time.Millisecond}).Do(req)
+			if err == nil {
+				var states []struct {
+					EntityID string         `json:"entity_id"`
+					State    string         `json:"state"`
+					Attrs    map[string]any `json:"attributes"`
+				}
+				if json.NewDecoder(resp.Body).Decode(&states) == nil {
+					for _, st := range states {
+						if !strings.HasPrefix(st.EntityID, "media_player.") || st.State == "unavailable" {
+							continue
+						}
+						name := st.EntityID
+						if fn, ok := st.Attrs["friendly_name"].(string); ok && fn != "" {
+							name = fn
+						}
+						out = append(out, SpeakerInfo{
+							ID:    "ha:" + st.EntityID,
+							Name:  "🏠 " + name,
+							Kind:  "ha",
+							State: st.State,
+						})
+					}
+				}
+				_ = resp.Body.Close()
+			}
+		}
+	}
+
+	// 2. Discover local Wi-Fi DLNA / UPnP MediaRenderers via UDP SSDP (zero external deps!)
+	dlna := discoverDLNASpeakers(900 * time.Millisecond)
+	out = append(out, dlna...)
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"speakers":    out,
+		"haConnected": os.Getenv("SUPERVISOR_TOKEN") != "" || (s.store.Get().HomeAssistant.URL != "" && s.store.Get().HomeAssistant.Token != ""),
+	})
+}
+
+func (s *Server) buildLANAudioURL(audioFile string) string {
+	ips := wled.LocalIPs()
+	host := "127.0.0.1"
+	if len(ips) > 0 {
+		host = ips[0]
+	}
+	return fmt.Sprintf("http://%s:%s/api/audio/%s", host, s.port, url.PathEscape(filepath.Base(audioFile)))
+}
+
+func (s *Server) playOnSpeaker(ctx context.Context, speakerID, audioFile string) error {
+	if speakerID == "" || speakerID == "browser" || audioFile == "" {
+		return nil
+	}
+	mediaURL := s.buildLANAudioURL(audioFile)
+
+	if strings.HasPrefix(speakerID, "ha:") {
+		entityID := strings.TrimPrefix(speakerID, "ha:")
+		haURL, haTok := s.haEndpoint()
+		if haURL == "" {
+			return fmt.Errorf("Home Assistant non configuré")
+		}
+		payload, _ := json.Marshal(map[string]any{
+			"entity_id":          entityID,
+			"media_content_id":   mediaURL,
+			"media_content_type": "music",
+		})
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, haURL+"/api/services/media_player/play_media", bytes.NewReader(payload))
+		if err != nil {
+			return err
+		}
+		req.Header.Set("Authorization", "Bearer "+haTok)
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := (&http.Client{Timeout: 4 * time.Second}).Do(req)
+		if err != nil {
+			return err
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode >= 300 {
+			return fmt.Errorf("HA media_player HTTP %d", resp.StatusCode)
+		}
+		return nil
+	}
+
+	if strings.HasPrefix(speakerID, "dlna:") {
+		ctrlURL := strings.TrimPrefix(speakerID, "dlna:")
+		return dlnaPlay(ctx, ctrlURL, mediaURL)
+	}
+	return fmt.Errorf("type d'enceinte inconnu")
+}
+
+func (s *Server) stopOnSpeaker(ctx context.Context, speakerID string) error {
+	if speakerID == "" || speakerID == "browser" {
+		return nil
+	}
+	if strings.HasPrefix(speakerID, "ha:") {
+		entityID := strings.TrimPrefix(speakerID, "ha:")
+		haURL, haTok := s.haEndpoint()
+		if haURL == "" {
+			return nil
+		}
+		payload, _ := json.Marshal(map[string]any{"entity_id": entityID})
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, haURL+"/api/services/media_player/media_stop", bytes.NewReader(payload))
+		if err != nil {
+			return err
+		}
+		req.Header.Set("Authorization", "Bearer "+haTok)
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := (&http.Client{Timeout: 3 * time.Second}).Do(req)
+		if err != nil {
+			return err
+		}
+		defer resp.Body.Close()
+		return nil
+	}
+	if strings.HasPrefix(speakerID, "dlna:") {
+		return dlnaStop(ctx, strings.TrimPrefix(speakerID, "dlna:"))
+	}
+	return nil
+}
+
+func (s *Server) handleSpeakerPlay(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	var body struct {
+		SpeakerID string `json:"speakerId"`
+		AudioFile string `json:"audioFile"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	if err := s.playOnSpeaker(ctx, body.SpeakerID, body.AudioFile); err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleSpeakerStop(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	var body struct {
+		SpeakerID string `json:"speakerId"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+	defer cancel()
+	_ = s.stopOnSpeaker(ctx, body.SpeakerID)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleSequences(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		writeJSON(w, http.StatusOK, s.store.Get().Sequences)
+	case http.MethodPost:
+		var seq config.Sequence
+		if err := json.NewDecoder(r.Body).Decode(&seq); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if seq.ID == "" {
+			seq.ID = fmt.Sprintf("seq-%d", time.Now().UnixMilli())
+		}
+		if err := s.store.UpsertSequence(seq); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, seq)
+	default:
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
+}
+
+func (s *Server) handleSequenceByID(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimPrefix(r.URL.Path, "/api/sequences/")
+	if id == "" {
+		writeError(w, http.StatusBadRequest, "missing id")
+		return
+	}
+	if r.Method == http.MethodDelete {
+		_ = s.store.DeleteSequence(id)
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+		return
+	}
+	writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+}
+
+func (s *Server) handleSequencePlay(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	var body struct {
+		Sequence  config.Sequence `json:"sequence"`
+		SpeakerID string          `json:"speakerId"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	// Optional synchronized playback on Home Assistant / Wi-Fi DLNA speaker with latency offset!
+	if body.SpeakerID != "" && body.SpeakerID != "browser" && body.Sequence.AudioFile != "" {
+		offset := body.Sequence.AudioOffsetMs
+		if offset > 0 {
+			// Start speaker first, then delay LEDs by offset ms to compensate Wi-Fi speaker buffer
+			go func() {
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				_ = s.playOnSpeaker(ctx, body.SpeakerID, body.Sequence.AudioFile)
+				cancel()
+			}()
+			time.AfterFunc(time.Duration(offset)*time.Millisecond, func() {
+				s.manager.StartSequence(body.Sequence)
+			})
+		} else {
+			s.manager.StartSequence(body.Sequence)
+			go func() {
+				if offset < 0 {
+					time.Sleep(time.Duration(-offset) * time.Millisecond)
+				}
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				_ = s.playOnSpeaker(ctx, body.SpeakerID, body.Sequence.AudioFile)
+				cancel()
+			}()
+		}
+	} else {
+		s.manager.StartSequence(body.Sequence)
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+/* ---- Minimal Zero-Dependency DLNA / UPnP Wi-Fi Speaker Discovery & Control ---- */
+
+type upnpDesc struct {
+	Device struct {
+		FriendlyName string `xml:"friendlyName"`
+		ServiceList  struct {
+			Services []struct {
+				ServiceType string `xml:"serviceType"`
+				ControlURL  string `xml:"controlURL"`
+			} `xml:"service"`
+		} `xml:"serviceList"`
+	} `xml:"device"`
+}
+
+func discoverDLNASpeakers(timeout time.Duration) []SpeakerInfo {
+	conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: 0})
+	if err != nil {
+		return nil
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(timeout))
+
+	msearch := "M-SEARCH * HTTP/1.1\r\n" +
+		"HOST: 239.255.255.250:1900\r\n" +
+		"MAN: \"ssdp:discover\"\r\n" +
+		"MX: 1\r\n" +
+		"ST: urn:schemas-upnp-org:service:AVTransport:1\r\n\r\n"
+	_, _ = conn.WriteToUDP([]byte(msearch), &net.UDPAddr{IP: net.IPv4(239, 255, 255, 250), Port: 1900})
+
+	seenLoc := map[string]bool{}
+	buf := make([]byte, 2048)
+	for {
+		n, _, err := conn.ReadFromUDP(buf)
+		if err != nil {
+			break
+		}
+		for _, line := range strings.Split(string(buf[:n]), "\r\n") {
+			if strings.HasPrefix(strings.ToUpper(line), "LOCATION:") {
+				loc := strings.TrimSpace(line[9:])
+				if loc != "" {
+					seenLoc[loc] = true
+				}
+			}
+		}
+	}
+
+	out := make([]SpeakerInfo, 0, len(seenLoc))
+	client := &http.Client{Timeout: 900 * time.Millisecond}
+	for loc := range seenLoc {
+		resp, err := client.Get(loc)
+		if err != nil {
+			continue
+		}
+		var desc upnpDesc
+		_ = xml.NewDecoder(resp.Body).Decode(&desc)
+		_ = resp.Body.Close()
+
+		base, err := url.Parse(loc)
+		if err != nil {
+			continue
+		}
+		for _, svc := range desc.Device.ServiceList.Services {
+			if strings.Contains(svc.ServiceType, "AVTransport") && svc.ControlURL != "" {
+				rel, err := url.Parse(svc.ControlURL)
+				if err != nil {
+					continue
+				}
+				ctrl := base.ResolveReference(rel).String()
+				name := desc.Device.FriendlyName
+				if name == "" {
+					name = base.Hostname()
+				}
+				out = append(out, SpeakerInfo{
+					ID:    "dlna:" + ctrl,
+					Name:  "📶 " + name + " (Wi-Fi DLNA)",
+					Kind:  "dlna",
+					State: "available",
+				})
+				break
+			}
+		}
+	}
+	return out
+}
+
+func dlnaSOAP(ctx context.Context, ctrlURL, action, bodyXML string) error {
+	env := `<?xml version="1.0" encoding="utf-8"?>` +
+		`<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">` +
+		`<s:Body>` + bodyXML + `</s:Body></s:Envelope>`
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, ctrlURL, strings.NewReader(env))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", `text/xml; charset="utf-8"`)
+	req.Header.Set("SOAPACTION", `"urn:schemas-upnp-org:service:AVTransport:1#`+action+`"`)
+	resp, err := (&http.Client{Timeout: 3 * time.Second}).Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("DLNA %s HTTP %d", action, resp.StatusCode)
+	}
+	return nil
+}
+
+func dlnaPlay(ctx context.Context, ctrlURL, mediaURL string) error {
+	setBody := `<u:SetAVTransportURI xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">` +
+		`<InstanceID>0</InstanceID><CurrentURI>` + mediaURL + `</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>` +
+		`</u:SetAVTransportURI>`
+	if err := dlnaSOAP(ctx, ctrlURL, "SetAVTransportURI", setBody); err != nil {
+		return err
+	}
+	playBody := `<u:Play xmlns:u="urn:schemas-upnp-org:service:AVTransport:1"><InstanceID>0</InstanceID><Speed>1</Speed></u:Play>`
+	return dlnaSOAP(ctx, ctrlURL, "Play", playBody)
+}
+
+func dlnaStop(ctx context.Context, ctrlURL string) error {
+	stopBody := `<u:Stop xmlns:u="urn:schemas-upnp-org:service:AVTransport:1"><InstanceID>0</InstanceID></u:Stop>`
+	return dlnaSOAP(ctx, ctrlURL, "Stop", stopBody)
+}

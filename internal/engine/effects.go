@@ -267,6 +267,16 @@ func (e *Engine) render(buf []byte, w, h int, effect string, params map[string]a
 		if len(e.heat) != w*h {
 			e.heat = make([]float64, w*h)
 		}
+		if h == 1 {
+			// 1D LED strip: smooth flickering warm fire embers along the full strip
+			for x := 0; x < w; x++ {
+				flick := 0.45 + 0.35*math.Sin(float64(x)*0.45+ts*5.5) + 0.25*math.Cos(float64(x)*1.15-ts*8.2)
+				val := math.Max(0, math.Min(255, flick*245+rng.Float64()*22))
+				r, g, b := firePalette(byte(val))
+				buf[x*3], buf[x*3+1], buf[x*3+2] = r, g, b
+			}
+			return
+		}
 		// Seed bottom 2 rows with dynamic ember pockets so distinct flame tongues form
 		for x := 0; x < w; x++ {
 			wave := 0.5 + 0.5*math.Sin(float64(x)*0.7+ts*4.0)*math.Cos(float64(x)*0.35-ts*2.7)
@@ -302,6 +312,32 @@ func (e *Engine) render(buf []byte, w, h int, effect string, params map[string]a
 		}
 
 	case "matrix":
+		if h == 1 {
+			// 1D LED strip: green Matrix data comets shooting horizontally along the strip
+			for i := range buf {
+				buf[i] = 0
+			}
+			tail := math.Max(4.0, float64(w)*0.15)
+			numComets := maxInt(1, w/18)
+			for c := 0; c < numComets; c++ {
+				head := math.Mod(ts*math.Max(8, float64(w)*0.32)+float64(c)*float64(w)/float64(numComets), float64(w)+tail)
+				for x := 0; x < w; x++ {
+					dist := head - float64(x)
+					if dist >= 0 && dist < tail {
+						off := x * 3
+						if dist < 1.0 {
+							buf[off], buf[off+1], buf[off+2] = 225, 255, 230
+						} else {
+							fade := math.Pow(1.0-dist/tail, 1.7)
+							g := byte(math.Min(255, float64(buf[off+1])+235.0*fade))
+							buf[off+1] = g
+							buf[off+2] = byte(math.Min(255, float64(buf[off+2])+30.0*fade))
+						}
+					}
+				}
+			}
+			return
+		}
 		// Classic Matrix Digital Rain: spaced columns with bright white-green head and long emerald tail
 		if len(e.drops) != w {
 			e.drops = make([]float64, w)

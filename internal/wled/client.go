@@ -436,6 +436,55 @@ func (c *Client) UploadFile(ctx context.Context, host, filename string, data []b
 	return nil
 }
 
+// MatrixPanel represents one physical WLED 2D panel entry inside /json/cfg -> hw.led.matrix.panels.
+type MatrixPanel struct {
+	B bool `json:"b"` // First LED at bottom
+	R bool `json:"r"` // First LED at right
+	V bool `json:"v"` // Vertical orientation
+	S bool `json:"s"` // Serpentine wiring
+	X int  `json:"x"` // Panel X offset in virtual 2D matrix
+	Y int  `json:"y"` // Panel Y offset in virtual 2D matrix
+	W int  `json:"w"` // Panel width
+	H int  `json:"h"` // Panel height
+}
+
+// PushMatrixConfig sends 1 or multiple 2D LED matrix panels (e.g. 1x 16x16 or 4x 8x8 tiles chained on 1 ESP32)
+// directly to WLED's /json/cfg endpoint without overwriting the user's GPIO pin setup.
+func (c *Client) PushMatrixConfig(ctx context.Context, host string, panels []MatrixPanel) error {
+	if len(panels) == 0 {
+		return fmt.Errorf("no matrix panels provided")
+	}
+	cfgPayload := map[string]any{
+		"hw": map[string]any{
+			"led": map[string]any{
+				"matrix": map[string]any{
+					"mpc":    len(panels),
+					"panels": panels,
+				},
+			},
+		},
+	}
+	payload, err := json.Marshal(cfgPayload)
+	if err != nil {
+		return err
+	}
+	url := fmt.Sprintf("http://%s/json/cfg", strings.TrimSpace(host))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("wled /json/cfg HTTP %d", resp.StatusCode)
+	}
+	return nil
+}
+
 // Discover scans a /24 subnet concurrently for WLED controllers.
 // If subnetPrefix is empty (e.g. ""), it auto-detects the local LAN IPv4 prefix (e.g. "192.168.1").
 func (c *Client) Discover(ctx context.Context, subnetPrefix string) []Info {

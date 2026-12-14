@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -308,6 +309,103 @@ func (e *Engine) Notify(text, colorHex string, durationSec int) {
 			}
 		} else {
 			e.Stop()
+		}
+	}()
+}
+
+// StartText runs a persistent 24/7 crisp pixel-perfect bitmap scrolling/static text on the Go server.
+// Zero browser anti-aliasing blur; dynamically expands {TIME} and {DATE} on every frame.
+func (e *Engine) StartText(text, colorHex, bgHex string, speed float64) {
+	if strings.TrimSpace(text) == "" {
+		text = "WLED STUDIO {TIME}"
+	}
+	if colorHex == "" {
+		colorHex = "#ffffff"
+	}
+	if speed < 0 {
+		speed = 0
+	}
+	if speed > 100 {
+		speed = 100
+	}
+
+	e.Stop()
+	e.mu.Lock()
+	e.running = true
+	e.effect = "text:" + text
+	e.params = map[string]any{"text": text, "color": colorHex, "bg": bgHex, "speed": speed}
+	stopCh := make(chan struct{})
+	e.stopCh = stopCh
+	e.mu.Unlock()
+
+	LogEvent("effect", "💬 Texte 24/7 (pixel net) : "+text)
+
+	go func() {
+		r, g, b := parseHexColor(colorHex)
+		hasBg := bgHex != "" && bgHex != "none"
+		var br, bg, bb byte
+		if hasBg {
+			br, bg, bb = parseHexColor(bgHex)
+		}
+		scrollX := float64(e.store.Get().Matrix.Width)
+
+		for {
+			select {
+			case <-stopCh:
+				return
+			default:
+			}
+			cfg := e.store.Get()
+			w, h := e.targetDimensions(cfg)
+			if w > 0 && h > 0 {
+				buf := make([]byte, w*h*3)
+				if hasBg {
+					for i := 0; i < w*h; i++ {
+						buf[i*3], buf[i*3+1], buf[i*3+2] = br, bg, bb
+					}
+				}
+				now := time.Now()
+				rendered := strings.ReplaceAll(text, "{TIME}", now.Format("15:04"))
+				rendered = strings.ReplaceAll(rendered, "{DATE}", now.Format("02/01"))
+
+				// Crisp integer bitmap scale: 2x on 16px+ tall matrices, 1x on 8px matrices, compact 3x5 if <7px
+				if h < 7 {
+					tw := len([]rune(rendered)) * 4
+					ty := maxInt(0, (h-5)/2)
+					if speed <= 0 || tw <= w {
+						drawCompactText(buf, w, h, rendered, (w-tw)/2, ty, 1, r, g, b)
+					} else {
+						drawCompactText(buf, w, h, rendered, int(math.Floor(scrollX)), ty, 1, r, g, b)
+						scrollX -= 0.15 + (speed/100.0)*0.75
+						if scrollX < float64(-tw-2) {
+							scrollX = float64(w + 2)
+						}
+					}
+				} else {
+					scale := 1
+					if h >= 16 {
+						scale = 2
+					}
+					tw := measureText(rendered) * scale
+					th := 5 * scale
+					ty := maxInt(0, (h-th)/2)
+					if speed <= 0 || tw <= w {
+						drawScaledText(buf, w, h, rendered, (w-tw)/2, ty, scale, r, g, b)
+					} else {
+						drawScaledText(buf, w, h, rendered, int(math.Floor(scrollX)), ty, scale, r, g, b)
+						scrollX -= (0.18 + (speed/100.0)*0.85) * float64(scale) * 0.75
+						if scrollX < float64(-tw-2*scale) {
+							scrollX = float64(w + 2)
+						}
+					}
+				}
+				e.send(buf, w, h, "text", cfg)
+			}
+			select {
+			case <-stopCh:
+				return
+			case <-time.After(45 * time.Millisecond):
+			}
 		}
 	}()
 }

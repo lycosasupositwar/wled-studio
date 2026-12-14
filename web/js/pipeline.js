@@ -277,6 +277,38 @@ export class LEDPipeline {
       ctx.fillRect(0, 0, w, h);
     }
 
+    // Crisp pixel-perfect text rendering (eliminates browser sub-pixel anti-aliasing blur on LED matrices!)
+    const drawCrispText = (txt, x, y) => {
+      if (!this._textScratch || this._textScratch.width !== w || this._textScratch.height !== h) {
+        this._textScratch = document.createElement('canvas');
+        this._textScratch.width = w;
+        this._textScratch.height = h;
+        this._textScratchCtx = this._textScratch.getContext('2d', { willReadFrequently: true });
+      }
+      const sctx = this._textScratchCtx;
+      sctx.clearRect(0, 0, w, h);
+      sctx.font = ctx.font;
+      sctx.textBaseline = 'middle';
+      sctx.fillStyle = this.overlay.color;
+      sctx.fillText(txt, x, y);
+      const img = sctx.getImageData(0, 0, w, h);
+      const d = img.data;
+      // Parse hex color for pure 100% opaque pixels (zero halo / bleed!)
+      const hex = (this.overlay.color || '#ffffff').replace('#', '');
+      const cr = parseInt(hex.slice(0, 2), 16) || 255;
+      const cg = parseInt(hex.slice(2, 4), 16) || 255;
+      const cb = parseInt(hex.slice(4, 6), 16) || 255;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] >= 120) {
+          d[i] = cr; d[i + 1] = cg; d[i + 2] = cb; d[i + 3] = 255;
+        } else {
+          d[i + 3] = 0;
+        }
+      }
+      sctx.putImageData(img, 0, 0);
+      ctx.drawImage(this._textScratch, 0, 0);
+    };
+
     const lines = raw.split('\n');
     if (lines.length > 1 || this.overlay.speed <= 0) {
       const lineH = Math.round(this.overlay.size * 1.15);
@@ -285,12 +317,11 @@ export class LEDPipeline {
         ctx.fillStyle = 'rgba(0,0,0,0.72)';
         ctx.fillRect(0, Math.max(0, (h - totalH) / 2 - 2), w, totalH + 4);
       }
-      ctx.fillStyle = this.overlay.color;
       lines.forEach((line, idx) => {
         const tw = ctx.measureText(line).width;
         const x = Math.round((w - tw) / 2);
         const y = Math.round((h - totalH) / 2 + idx * lineH + lineH / 2);
-        ctx.fillText(line, x, y);
+        drawCrispText(line, x, y);
       });
       ctx.restore();
       return;
@@ -309,8 +340,7 @@ export class LEDPipeline {
       this.overlay.scrollX = w + 2;
     }
 
-    ctx.fillStyle = this.overlay.color;
-    ctx.fillText(single, Math.round(this.overlay.scrollX), Math.round(h / 2));
+    drawCrispText(single, Math.round(this.overlay.scrollX), Math.round(h / 2));
     ctx.restore();
   }
 

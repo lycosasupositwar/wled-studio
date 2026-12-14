@@ -11,8 +11,8 @@ export class CalibrationStudio {
     this.overlay = document.getElementById('cal-overlay');
     this.octx = this.overlay?.getContext('2d');
     this.capCanvas = document.createElement('canvas');
-    this.capCanvas.width = 160;
-    this.capCanvas.height = 120;
+    this.capCanvas.width = 320;
+    this.capCanvas.height = 240;
     this.capCtx = this.capCanvas.getContext('2d', { willReadFrequently: true });
 
     this.device = null;
@@ -20,8 +20,35 @@ export class CalibrationStudio {
     this.activePattern = 'colorbars';
     this.busy = false;
     this._saveTimer = null;
+    this.detectedWLEDPanels = null;
+    this._tw3d = null; // Multi-pass Twinkly-style 3D mapping session
 
     this._bindEvents();
+    this._syncCameraButtons();
+  }
+
+  _syncCameraButtons() {
+    const ready = Boolean(this.stream);
+    const camBtnIds = ['btn-cal-auto-rgb', 'btn-cal-auto-orient', 'btn-cal-auto-gray', 'btn-cal-ar-snap', 'btn-cal-twinkly-start'];
+    camBtnIds.forEach((id) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      btn.disabled = !ready;
+      btn.title = ready ? '' : 'Activez d’abord la caméra pour utiliser la calibration visuelle';
+    });
+    const nextBtn = document.getElementById('btn-cal-twinkly-next');
+    const finBtn = document.getElementById('btn-cal-twinkly-finish');
+    if (nextBtn) nextBtn.disabled = !ready || !this._tw3d;
+    if (finBtn) finBtn.disabled = !this._tw3d;
+  }
+
+  _requireCamera() {
+    if (!this.stream) {
+      this._setStatus('📷 Activez d’abord la caméra avant de lancer la calibration.');
+      this.app.toast('📷 Activez d’abord la caméra avant de calibrer !', 'err');
+      return false;
+    }
+    return true;
   }
 
   _bindEvents() {
@@ -78,6 +105,29 @@ export class CalibrationStudio {
       }
     });
 
+    document.getElementById('btn-cal-push-wled-cfg')?.addEventListener('click', async () => {
+      if (!this.device) return;
+      const panels = Array.isArray(this.detectedWLEDPanels) && this.detectedWLEDPanels.length > 0
+        ? this.detectedWLEDPanels
+        : null;
+      const desc = panels && panels.length > 1
+        ? `${panels.length} dalles ${panels[0].w}×${panels[0].h}`
+        : `${this.device.flipY ? 'Bas' : 'Haut'}-${this.device.flipX ? 'Droite' : 'Gauche'} • ${this.device.serpentineDir === 'vertical' ? 'Vertical' : 'Horizontal'} • ${this.device.serpentine ? 'Serpentin' : 'Progressif'}`;
+      this._setStatus(`📤 Envoi de la config 2D (${desc}) vers WLED...`);
+      const resp = await fetch(`api/wled/matrix-cfg/push?deviceId=${encodeURIComponent(this.device.id)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(panels ? { panels } : {}),
+      });
+      if (resp.ok) {
+        this._setStatus(`✅ Config 2D enregistrée dans WLED (${desc}) !`);
+        this.app.toast(`📤 Config 2D WLED corrigée (${desc}) !`, 'ok');
+      } else {
+        this._setStatus('❌ Impossible d’écrire /json/cfg sur WLED (vérifiez que le contrôleur est en ligne).');
+        this.app.toast('Échec de l’envoi de la config 2D vers WLED', 'err');
+      }
+    });
+
     // 1-Click Geometric CustomMap Shape Presets (No camera required!)
     document.querySelectorAll('[data-cal-shape]').forEach((btn) => {
       btn.addEventListener('click', () => this.applyGeometricShape(btn.dataset.calShape));
@@ -125,11 +175,19 @@ export class CalibrationStudio {
     document.getElementById('btn-cal-auto-rgb')?.addEventListener('click', () => this.runAutoColorOrder());
     document.getElementById('btn-cal-auto-orient')?.addEventListener('click', () => this.runFastOrientation());
     document.getElementById('btn-cal-auto-gray')?.addEventListener('click', () => this.runGrayCodeMapper());
+    document.getElementById('btn-cal-twinkly-start')?.addEventListener('click', () => this.startTwinkly3DScan());
+    document.getElementById('btn-cal-twinkly-next')?.addEventListener('click', () => this.runTwinkly3DPass());
+    document.getElementById('btn-cal-twinkly-finish')?.addEventListener('click', () => this.finishTwinkly3DScan());
   }
 
   open(dev) {
     if (!dev) return;
     this.device = { ...dev };
+    this.detectedWLEDPanels = null;
+    this._tw3d = null;
+    const cntEl = document.getElementById('cal-twinkly-counts');
+    if (cntEl) cntEl.textContent = 'Prêt';
+    this._syncCameraButtons();
     document.getElementById('cal-dev-title').textContent = `🎯 Calibration — ${dev.name} (${dev.width}×${dev.height})`;
     document.getElementById('cal-gain-r').value = Math.round((dev.gainR || 1.0) * 100);
     document.getElementById('cal-gain-g').value = Math.round((dev.gainG || 1.0) * 100);
@@ -230,9 +288,11 @@ export class CalibrationStudio {
       });
       this.video.srcObject = this.stream;
       await this.video.play();
+      this._syncCameraButtons();
       this._setStatus('📷 Caméra prête ! Visez votre matrice LED puis lancez un test ci-dessous.');
       return true;
     } catch {
+      this._syncCameraButtons();
       this._setStatus('❌ Accès caméra refusé ou HTTPS requis (utilisez le port :8443).');
       return false;
     }
@@ -243,6 +303,7 @@ export class CalibrationStudio {
       this.stream.getTracks().forEach((t) => t.stop());
       this.stream = null;
     }
+    this._syncCameraButtons();
   }
 
   _grabFrame() {
@@ -275,23 +336,32 @@ export class CalibrationStudio {
     return sw > 0 ? { x: sx / sw, y: sy / sw, strength: maxDiff } : null;
   }
 
+  async _grabAveragedFrame() {
+    const f1 = this._grabFrame();
+    await wait(90);
+    const f2 = this._grabFrame();
+    const out = new Uint8ClampedArray(f1.length);
+    for (let i = 0; i < f1.length; i++) out[i] = (f1[i] + f2[i]) >> 1;
+    return out;
+  }
+
   /* ---- 1. Auto-Detect Color Order (RGB / GRB / BRG...) ---- */
   async runAutoColorOrder() {
     if (this.busy || !this.device) return;
-    if (!this.stream && !(await this.startCamera())) return;
+    if (!this._requireCamera()) return;
     this.busy = true;
     try {
       this._setStatus('⏳ Détection Ordre Couleurs : référence sombre...');
       await this._flashRaw({ mode: 'dark' });
-      await wait(260);
-      const dark = this._grabFrame();
+      await wait(550);
+      const dark = await this._grabAveragedFrame();
 
       const detected = [];
       for (let ch = 0; ch < 3; ch++) {
         this._setStatus(`⏳ Flash canal brut #${ch + 1}/3...`);
         await this._flashRaw({ mode: 'channel', channel: ch, level: 80 });
-        await wait(280);
-        const fr = this._grabFrame();
+        await wait(600);
+        const fr = await this._grabAveragedFrame();
         let dR = 0, dG = 0, dB = 0;
         for (let i = 0; i < fr.length; i += 4) {
           const r = Math.max(0, fr[i] - dark[i]);
@@ -321,33 +391,153 @@ export class CalibrationStudio {
     }
   }
 
-  /* ---- 2. Fast 4-Flash Orientation & Serpentine Auto-Detect ---- */
+  /* ---- 2. Exact Topology Auto-Detect (Single panel OR chained 8x8 multi-tiles -> e.g. 4x 8x8 = 16x16!) ---- */
   async runFastOrientation() {
     if (this.busy || !this.device) return;
-    if (!this.stream && !(await this.startCamera())) return;
+    if (!this._requireCamera()) return;
     this.busy = true;
     try {
       const W = this.device.width || 16;
       const H = this.device.height || 16;
-      this._setStatus('⏳ Calibration rapide (4 flashes) : ne bougez pas...');
+      const N = W * H;
+      this.detectedWLEDPanels = null;
+      this._setStatus('⏳ Calibration topologie : référence sombre...');
       await this._flashRaw({ mode: 'dark' });
-      await wait(260);
-      const dark = this._grabFrame();
+      await wait(550);
+      const dark = await this._grabAveragedFrame();
 
       const probeLED = async (idx, label) => {
         this._setStatus(`⏳ Repérage ${label} (LED #${idx})...`);
-        await this._flashRaw({ mode: 'led', index: idx, level: 130 });
-        await wait(260);
-        return this._findBrightCentroid(this._grabFrame(), dark);
+        await this._flashRaw({ mode: 'led', index: idx, level: 155 });
+        await wait(550);
+        return this._findBrightCentroid(await this._grabAveragedFrame(), dark);
       };
 
-      const p0 = await probeLED(0, 'Coin Départ');
-      const p1 = await probeLED(W - 1, 'Fin Ligne 1');
-      const p2 = await probeLED(W, 'Début Ligne 2');
-      const pEnd = await probeLED(W * H - 1, 'Dernière LED');
+      const p0 = await probeLED(0, 'First LED #0');
+      const pNext = await probeLED(1, 'LED #1');
+      const pEnd = await probeLED(N - 1, 'Dernière LED');
+      if (!p0 || !pNext || !pEnd) {
+        await this._flashRaw({ mode: 'dark' });
+        this._setStatus('⚠️ LED #0, #1 ou finale non détectée — cadrez bien toute la matrice dans un endroit sombre.');
+        return;
+      }
+
+      // Auto-detect ANY chained sub-tile layout dividing (W, H): 16x16, 32x8, 16x8, 8x16, 8x8, 4x4 (up to 16 tiles)
+      const candidates = [
+        [16, 16], [32, 8], [16, 8], [8, 16], [8, 8], [4, 4],
+      ].filter(([tw, th]) => W % tw === 0 && H % th === 0 && (W > tw || H > th) && (N / (tw * th)) <= 16);
+
+      let matchedTile = null;
+      let pTile0End = null;
+      const fullSpan = Math.max(1, Math.hypot(pEnd.x - p0.x, pEnd.y - p0.y));
+      for (const [tw, th] of candidates) {
+        const tileN = tw * th;
+        const probeEnd = await probeLED(tileN - 1, `Test dalle ${tw}×${th} (LED #${tileN - 1})`);
+        if (!probeEnd) continue;
+        const tile0Span = Math.hypot(probeEnd.x - p0.x, probeEnd.y - p0.y);
+        const tileCols = W / tw;
+        const tileRows = H / th;
+        const expectedRatio = (tileCols > 1 && tileRows > 1) ? 0.68 : 0.62;
+        if (tile0Span < fullSpan * expectedRatio) {
+          matchedTile = { tw, th, tileN, tileCols, tileRows };
+          pTile0End = probeEnd;
+          break;
+        }
+      }
+
+      if (matchedTile) {
+        const { tw, th, tileN, tileCols, tileRows } = matchedTile;
+        const numTiles = N / tileN;
+        const tiles = [];
+        for (let t = 0; t < numTiles; t++) {
+          const base = t * tileN;
+          const t0 = t === 0 ? p0 : await probeLED(base, `Dalle ${t + 1}/${numTiles} #0`);
+          const t1 = t === 0 ? pNext : await probeLED(base + 1, `Dalle ${t + 1}/${numTiles} #1`);
+          if (!t0 || !t1) {
+            await this._flashRaw({ mode: 'dark' });
+            this._setStatus(`⚠️ Dalle ${t + 1}/${numTiles} partiellement masquée — vérifiez que les ${N} LEDs sont déclarées dans WLED.`);
+            return;
+          }
+          const v = Math.abs(t1.y - t0.y) > Math.abs(t1.x - t0.x);
+          const stride = v ? th : tw;
+          const tLineEnd = await probeLED(base + stride - 1, `Dalle ${t + 1}/${numTiles} fin L1`);
+          const tLine2 = await probeLED(base + stride, `Dalle ${t + 1}/${numTiles} début L2`);
+          const tEnd = (t === 0 && pTile0End) ? pTile0End : await probeLED(base + tileN - 1, `Dalle ${t + 1}/${numTiles} fin`);
+          if (!tLineEnd || !tLine2 || !tEnd) {
+            await this._flashRaw({ mode: 'dark' });
+            this._setStatus(`⚠️ Dalle ${t + 1}/${numTiles} partiellement masquée — vérifiez que les ${N} LEDs sont déclarées dans WLED.`);
+            return;
+          }
+          const s = Math.hypot(tLine2.x - tLineEnd.x, tLine2.y - tLineEnd.y) < Math.hypot(tLine2.x - t0.x, tLine2.y - t0.y);
+          const r = v ? (tEnd.x < t0.x) : (t1.x < t0.x);
+          const b = v ? (t1.y < t0.y) : (tEnd.y < t0.y);
+          const cx = (t0.x + tLineEnd.x + tEnd.x) / 3;
+          const cy = (t0.y + tLineEnd.y + tEnd.y) / 3;
+          tiles.push({ base, b, r, v, s, cx, cy });
+        }
+        await this._flashRaw({ mode: 'dark' });
+
+        // Snap each tile's center (cx, cy) into the (tileCols x tileRows) grid
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        tiles.forEach((tl) => {
+          if (tl.cx < minX) minX = tl.cx; if (tl.cx > maxX) maxX = tl.cx;
+          if (tl.cy < minY) minY = tl.cy; if (tl.cy > maxY) maxY = tl.cy;
+        });
+        const spanX = Math.max(1, maxX - minX);
+        const spanY = Math.max(1, maxY - minY);
+        const wledPanels = [];
+        const customMap = new Array(N * 2);
+
+        tiles.forEach((tl) => {
+          const col = tileCols > 1 ? Math.round(((tl.cx - minX) / spanX) * (tileCols - 1)) : 0;
+          const row = tileRows > 1 ? Math.round(((tl.cy - minY) / spanY) * (tileRows - 1)) : 0;
+          const ox = col * tw;
+          const oy = row * th;
+          wledPanels.push({ x: ox, y: oy, w: tw, h: th, b: tl.b, r: tl.r, v: tl.v, s: tl.s });
+
+          // Populate exact customMap for WLED Studio immediately
+          for (let i = 0; i < tileN; i++) {
+            let lx, ly;
+            if (tl.v) {
+              const c = Math.floor(i / th);
+              let rr = i % th;
+              if (tl.s && c % 2 === 1) rr = (th - 1) - rr;
+              lx = tl.r ? ((tw - 1) - c) : c;
+              ly = tl.b ? ((th - 1) - rr) : rr;
+            } else {
+              const rr = Math.floor(i / tw);
+              let c = i % tw;
+              if (tl.s && rr % 2 === 1) c = (tw - 1) - c;
+              lx = tl.r ? ((tw - 1) - c) : c;
+              ly = tl.b ? ((th - 1) - rr) : rr;
+            }
+            const gx = ox + lx;
+            const gy = oy + ly;
+            const idx = tl.base + i;
+            customMap[idx * 2] = Math.round((gx / Math.max(1, W - 1)) * 1000);
+            customMap[idx * 2 + 1] = Math.round((gy / Math.max(1, H - 1)) * 1000);
+          }
+        });
+
+        this.detectedWLEDPanels = wledPanels;
+        this.device.customMap = customMap;
+        await this._saveDevice();
+        this._updateMapBadge();
+        this._drawMapEditor();
+        this._setStatus(`✅ Multi-dalles détecté : ${numTiles}× dalles ${tw}×${th} assemblées en ${W}×${H} ! Cliquez sur "Corriger config 2D WLED" pour écrire mpc=${numTiles} dans WLED.`);
+        this.app.toast(`🧩 ${numTiles} dalles ${tw}×${th} détectées et remappées en ${W}×${H} !`, 'ok');
+        await this.pushPattern('colorbars');
+        return;
+      }
+
+      // Single monolithic panel path
+      const vertical = Math.abs(pNext.y - p0.y) > Math.abs(pNext.x - p0.x);
+      const stride = vertical ? H : W;
+      const pLineEnd = await probeLED(Math.min(N - 1, stride - 1), vertical ? 'Fin Colonne 1' : 'Fin Ligne 1');
+      const pLine2 = await probeLED(Math.min(N - 1, stride), vertical ? 'Début Colonne 2' : 'Début Ligne 2');
       await this._flashRaw({ mode: 'dark' });
 
-      if (!p0 || !p1 || !p2 || !pEnd) {
+      if (!pLineEnd || !pLine2) {
         this._setStatus('⚠️ Certaines LEDs n’ont pas été vues — cadrez bien toute la matrice dans un endroit sombre.');
         return;
       }
@@ -357,7 +547,7 @@ export class CalibrationStudio {
         this.octx.clearRect(0, 0, this.overlay.width, this.overlay.height);
         const sx = this.overlay.width / this.capCanvas.width;
         const sy = this.overlay.height / this.capCanvas.height;
-        [[p0, '#ef4444', '0'], [p1, '#22c55e', 'W-1'], [p2, '#3b82f6', 'W'], [pEnd, '#facc15', 'END']].forEach(([pt, col, txt]) => {
+        [[p0, '#ef4444', '0'], [pNext, '#f97316', '1'], [pLineEnd, '#22c55e', 'L-1'], [pLine2, '#3b82f6', 'L'], [pEnd, '#facc15', 'END']].forEach(([pt, col, txt]) => {
           this.octx.fillStyle = col;
           this.octx.beginPath();
           this.octx.arc(pt.x * sx, pt.y * sy, 6, 0, Math.PI * 2);
@@ -367,23 +557,25 @@ export class CalibrationStudio {
         });
       }
 
-      const vertical = Math.abs(p1.y - p0.y) > Math.abs(p1.x - p0.x);
-      const dToP1 = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-      const dToP0 = Math.hypot(p2.x - p0.x, p2.y - p0.y);
-      const serpentine = dToP1 < dToP0;
-      const flipX = vertical ? (pEnd.x < p0.x) : (p1.x < p0.x);
-      const flipY = vertical ? (p1.y < p0.y) : (pEnd.y < p0.y);
+      const dToEnd = Math.hypot(pLine2.x - pLineEnd.x, pLine2.y - pLineEnd.y);
+      const dToStart = Math.hypot(pLine2.x - p0.x, pLine2.y - p0.y);
+      const serpentine = dToEnd < dToStart;
+      const firstRight = vertical ? (pEnd.x < p0.x) : (pNext.x < p0.x);
+      const firstBottom = vertical ? (pNext.y < p0.y) : (pEnd.y < p0.y);
 
+      this.detectedWLEDPanels = [{ x: 0, y: 0, w: W, h: H, b: firstBottom, r: firstRight, v: vertical, s: serpentine }];
       this.device.serpentine = serpentine;
       this.device.serpentineDir = vertical ? 'vertical' : 'horizontal';
-      this.device.flipX = flipX;
-      this.device.flipY = flipY;
+      this.device.flipX = firstRight;
+      this.device.flipY = firstBottom;
       this.device.customMap = [];
       await this._saveDevice();
       this._updateMapBadge();
-      const summary = `${serpentine ? 'Serpentin' : 'Progressif'} ${vertical ? 'Vertical' : 'Horizontal'} • Miroir H:${flipX ? 'Oui' : 'Non'} V:${flipY ? 'Oui' : 'Non'}`;
-      this._setStatus(`✅ Calibré : ${summary}`);
-      this.app.toast(`🧭 Orientation & Serpentin calibrés automatiquement !`, 'ok');
+
+      const cornerLbl = `${firstBottom ? 'Bas' : 'Haut'}-${firstRight ? 'Droite' : 'Gauche'}`;
+      const summary = `First LED : ${cornerLbl} • ${serpentine ? 'Serpentin' : 'Progressif'} ${vertical ? 'Vertical' : 'Horizontal'}`;
+      this._setStatus(`✅ Détecté & appliqué : ${summary}. Cliquez sur "Corriger config 2D WLED" pour l'écrire aussi dans WLED !`);
+      this.app.toast(`🧭 Topologie détectée : ${summary}`, 'ok');
       await this.pushPattern('colorbars');
     } finally {
       this.busy = false;
@@ -393,7 +585,7 @@ export class CalibrationStudio {
   /* ---- 3. Full Binary Gray-Code 2D LED Mapper (~3s for 256-1024 LEDs!) ---- */
   async runGrayCodeMapper() {
     if (this.busy || !this.device) return;
-    if (!this.stream && !(await this.startCamera())) return;
+    if (!this._requireCamera()) return;
     this.busy = true;
     try {
       const W = this.device.width || 16;
@@ -402,22 +594,22 @@ export class CalibrationStudio {
       const bits = Math.ceil(Math.log2(Math.max(2, N)));
       const cw = this.capCanvas.width, ch = this.capCanvas.height;
 
-      this._setStatus(`⏳ Mapping Binaire (${bits} flashes) — gardez le téléphone 100 % immobile !`);
+      this._setStatus(`⏳ Mapping Binaire (${bits} flashes lents) — gardez le téléphone 100 % immobile !`);
       await this._flashRaw({ mode: 'dark' });
-      await wait(260);
-      const dark = this._grabFrame();
+      await wait(600);
+      const dark = await this._grabAveragedFrame();
 
-      // All-on reference (sum of channel 0,1,2) -> use colorbars white at low level
-      await this._flashRaw({ mode: 'channel', channel: 0, level: 55 });
-      await wait(240);
-      const refOn = this._grabFrame();
+      // True All-On WHITE reference at the exact same level as graybit (critical for accurate bit thresholding!)
+      await this._flashRaw({ mode: 'all', level: 65 });
+      await wait(600);
+      const refOn = await this._grabAveragedFrame();
 
       const bitFrames = [];
       for (let b = 0; b < bits; b++) {
         this._setStatus(`⏳ Capture bit ${b + 1} / ${bits}...`);
-        await this._flashRaw({ mode: 'graybit', bit: b, level: 60 });
-        await wait(230);
-        bitFrames.push(this._grabFrame());
+        await this._flashRaw({ mode: 'graybit', bit: b, level: 65 });
+        await wait(550);
+        bitFrames.push(await this._grabAveragedFrame());
       }
       await this._flashRaw({ mode: 'dark' });
 
@@ -436,13 +628,13 @@ export class CalibrationStudio {
       for (let y = 0; y < ch; y++) {
         for (let x = 0; x < cw; x++) {
           const o = (y * cw + x) * 4;
-          const dRef = (refOn[o] - dark[o]) + (refOn[o + 1] - dark[o + 1]) + (refOn[o + 2] - dark[o + 2]);
-          if (dRef < 28) continue;
+          const dRef = Math.max(0, refOn[o] - dark[o]) + Math.max(0, refOn[o + 1] - dark[o + 1]) + Math.max(0, refOn[o + 2] - dark[o + 2]);
+          if (dRef < 40) continue;
           let gray = 0;
           for (let b = 0; b < bits; b++) {
             const fr = bitFrames[b];
-            const dBit = (fr[o] - dark[o]) + (fr[o + 1] - dark[o + 1]) + (fr[o + 2] - dark[o + 2]);
-            if (dBit > dRef * 0.42) gray |= (1 << b);
+            const dBit = Math.max(0, fr[o] - dark[o]) + Math.max(0, fr[o + 1] - dark[o + 1]) + Math.max(0, fr[o + 2] - dark[o + 2]);
+            if (dBit > dRef * 0.48) gray |= (1 << b);
           }
           const idx = grayToBin(gray);
           if (idx >= 0 && idx < N) {
@@ -495,6 +687,280 @@ export class CalibrationStudio {
     } finally {
       this.busy = false;
     }
+  }
+
+  /* ---- 3B. Twinkly-Style Multi-Pass 3D Mapper (Green=OK, Orange=Neighbor-Estimated, Red=Missing) ---- */
+  async startTwinkly3DScan() {
+    if (this.busy || !this.device) return;
+    if (!this._requireCamera()) return;
+    const N = Math.max(8, (this.device.width || 16) * (this.device.height || 16));
+    this._tw3d = {
+      N,
+      pass: 0,
+      // state: 0 = Red (missing), 1 = Orange (neighbor-estimated / near), 2 = Green (confirmed)
+      state: new Uint8Array(N),
+      x: new Float64Array(N),
+      y: new Float64Array(N),
+      weight: new Float64Array(N),
+    };
+    await this.runTwinkly3DPass();
+  }
+
+  async runTwinkly3DPass() {
+    if (this.busy || !this.device || !this._tw3d) return;
+    if (!this._requireCamera()) return;
+    this.busy = true;
+    try {
+      const s = this._tw3d;
+      const N = s.N;
+      const bits = Math.ceil(Math.log2(Math.max(2, N)));
+      const cw = this.capCanvas.width, ch = this.capCanvas.height;
+      s.pass++;
+
+      this._setStatus(`🎄 Scan 3D — Passe #${s.pass} : référence sombre (restez immobile)...`);
+      await this._flashRaw({ mode: 'dark' });
+      await wait(600);
+      const dark = await this._grabAveragedFrame();
+
+      await this._flashRaw({ mode: 'all', level: 65 });
+      await wait(600);
+      const refOn = await this._grabAveragedFrame();
+
+      const bitFrames = [];
+      for (let b = 0; b < bits; b++) {
+        this._setStatus(`🎄 Scan 3D — Passe #${s.pass} : capture bit ${b + 1} / ${bits}...`);
+        await this._flashRaw({ mode: 'graybit', bit: b, level: 65 });
+        await wait(550);
+        bitFrames.push(await this._grabAveragedFrame());
+      }
+
+      const sumX = new Float64Array(N);
+      const sumY = new Float64Array(N);
+      const cnt = new Uint32Array(N);
+      const grayToBin = (g) => {
+        let bin = g;
+        for (let shift = 1; shift < 16; shift <<= 1) bin ^= (bin >> shift);
+        return bin;
+      };
+
+      for (let y = 0; y < ch; y++) {
+        for (let x = 0; x < cw; x++) {
+          const o = (y * cw + x) * 4;
+          const dRef = Math.max(0, refOn[o] - dark[o]) + Math.max(0, refOn[o + 1] - dark[o + 1]) + Math.max(0, refOn[o + 2] - dark[o + 2]);
+          if (dRef < 40) continue;
+          let gray = 0;
+          for (let b = 0; b < bits; b++) {
+            const fr = bitFrames[b];
+            const dBit = Math.max(0, fr[o] - dark[o]) + Math.max(0, fr[o + 1] - dark[o + 1]) + Math.max(0, fr[o + 2] - dark[o + 2]);
+            if (dBit > dRef * 0.48) gray |= (1 << b);
+          }
+          const idx = grayToBin(gray);
+          if (idx >= 0 && idx < N) {
+            sumX[idx] += x;
+            sumY[idx] += y;
+            cnt[idx]++;
+          }
+        }
+      }
+
+      // Align new pass into Pass #1 coordinate space using shared already-Green LEDs!
+      let offX = 0, offY = 0, scaleX = 1, scaleY = 1;
+      if (s.pass > 1) {
+        const shared = [];
+        for (let i = 0; i < N; i++) {
+          if (s.state[i] === 2 && cnt[i] >= 2) {
+            shared.push({ ox: s.x[i], oy: s.y[i], nx: sumX[i] / cnt[i], ny: sumY[i] / cnt[i] });
+          }
+        }
+        if (shared.length >= 2) {
+          const mean = (arr, fn) => arr.reduce((a, b) => a + fn(b), 0) / arr.length;
+          const mOX = mean(shared, (p) => p.ox), mOY = mean(shared, (p) => p.oy);
+          const mNX = mean(shared, (p) => p.nx), mNY = mean(shared, (p) => p.ny);
+          const varOX = mean(shared, (p) => Math.abs(p.ox - mOX));
+          const varNX = mean(shared, (p) => Math.abs(p.nx - mNX));
+          const varOY = mean(shared, (p) => Math.abs(p.oy - mOY));
+          const varNY = mean(shared, (p) => Math.abs(p.ny - mNY));
+          if (varNX > 3) scaleX = Math.max(0.5, Math.min(2.0, varOX / varNX));
+          if (varNY > 3) scaleY = Math.max(0.5, Math.min(2.0, varOY / varNY));
+          offX = mOX - mNX * scaleX;
+          offY = mOY - mNY * scaleY;
+        }
+      }
+
+      // Merge newly detected LEDs
+      for (let i = 0; i < N; i++) {
+        if (cnt[i] >= 1) {
+          const ax = (sumX[i] / cnt[i]) * scaleX + offX;
+          const ay = (sumY[i] / cnt[i]) * scaleY + offY;
+          if (s.state[i] === 2) {
+            // Weighted refinement of already-confirmed LED
+            const wOld = s.weight[i];
+            const wNew = cnt[i];
+            s.x[i] = (s.x[i] * wOld + ax * wNew) / (wOld + wNew);
+            s.y[i] = (s.y[i] * wOld + ay * wNew) / (wOld + wNew);
+            s.weight[i] = wOld + wNew;
+          } else {
+            s.x[i] = ax;
+            s.y[i] = ay;
+            s.weight[i] = cnt[i];
+            s.state[i] = cnt[i] >= 2 ? 2 : 1; // 2=Green (clear), 1=Orange (weak single-pixel hit)
+          }
+        }
+      }
+
+      // Neighbor-based outlier rejection + interpolation (Twinkly chain coherence!)
+      this._refineTwinklyByNeighbors();
+
+      // Send live Green / Orange / Red visual status directly to the physical LEDs!
+      await this._flashRaw({ mode: 'statusmap', states: Array.from(s.state) });
+      this._drawTwinklyOverlay();
+      this._syncCameraButtons();
+
+      let nGreen = 0, nOrange = 0, nRed = 0;
+      for (let i = 0; i < N; i++) {
+        if (s.state[i] === 2) nGreen++;
+        else if (s.state[i] === 1) nOrange++;
+        else nRed++;
+      }
+      const cntEl = document.getElementById('cal-twinkly-counts');
+      if (cntEl) cntEl.textContent = `Passe ${s.pass} • 🟢 ${nGreen} • 🟠 ${nOrange} • 🔴 ${nRed}`;
+      this._setStatus(
+        nRed === 0
+          ? `✅ Passe #${s.pass} terminée : toutes les LEDs sont identifiées (🟢 ${nGreen} confirmées, 🟠 ${nOrange} estimées) ! Cliquez sur "Valider & Enregistrer Map".`
+          : `🎄 Passe #${s.pass} : 🟢 ${nGreen} OK • 🟠 ${nOrange} estimées • 🔴 ${nRed} cachées (allumées en rouge sur vos LEDs). Tournez vers les LEDs rouges et cliquez sur "➕ Passe suivante" !`
+      );
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  _refineTwinklyByNeighbors() {
+    const s = this._tw3d;
+    const N = s.N;
+    // 1. Compute median step distance between consecutive confirmed Green LEDs
+    const steps = [];
+    for (let i = 0; i < N - 1; i++) {
+      if (s.state[i] === 2 && s.state[i + 1] === 2) {
+        steps.push(Math.hypot(s.x[i + 1] - s.x[i], s.y[i + 1] - s.y[i]));
+      }
+    }
+    steps.sort((a, b) => a - b);
+    const medStep = steps.length >= 4 ? Math.max(2.5, steps[Math.floor(steps.length / 2)]) : 18;
+    const outlierLimit = medStep * 3.4;
+
+    // 2. Demote isolated reflection/noise outliers to Orange and snap them between their neighbors
+    for (let i = 1; i < N - 1; i++) {
+      if (s.state[i] === 2 && s.state[i - 1] === 2 && s.state[i + 1] === 2) {
+        const dPrev = Math.hypot(s.x[i] - s.x[i - 1], s.y[i] - s.y[i - 1]);
+        const dNext = Math.hypot(s.x[i] - s.x[i + 1], s.y[i] - s.y[i + 1]);
+        const dSpan = Math.hypot(s.x[i + 1] - s.x[i - 1], s.y[i + 1] - s.y[i - 1]);
+        if (dPrev > outlierLimit && dNext > outlierLimit && dSpan < outlierLimit * 1.4) {
+          s.x[i] = (s.x[i - 1] + s.x[i + 1]) * 0.5;
+          s.y[i] = (s.y[i - 1] + s.y[i + 1]) * 0.5;
+          s.state[i] = 1; // Orange (repositioned via neighbors)
+        }
+      }
+    }
+
+    // 3. Interpolate missing (Red) LEDs that sit cleanly between two nearby Green LEDs (gap <= 6) -> Orange!
+    for (let i = 0; i < N; i++) {
+      if (s.state[i] === 2) continue;
+      let prev = -1, next = -1;
+      for (let p = i - 1; p >= Math.max(0, i - 6); p--) {
+        if (s.state[p] === 2) { prev = p; break; }
+      }
+      for (let q = i + 1; q <= Math.min(N - 1, i + 6); q++) {
+        if (s.state[q] === 2) { next = q; break; }
+      }
+      if (prev >= 0 && next >= 0 && (next - prev) <= 6) {
+        const f = (i - prev) / (next - prev);
+        s.x[i] = s.x[prev] + (s.x[next] - s.x[prev]) * f;
+        s.y[i] = s.y[prev] + (s.y[next] - s.y[prev]) * f;
+        s.state[i] = 1; // Orange (estimated from surrounding LEDs)
+      }
+    }
+  }
+
+  _drawTwinklyOverlay() {
+    if (!this.octx || !this._tw3d) return;
+    const s = this._tw3d;
+    const ctx = this.octx;
+    ctx.clearRect(0, 0, this.overlay.width, this.overlay.height);
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (let i = 0; i < s.N; i++) {
+      if (s.state[i] > 0) {
+        if (s.x[i] < minX) minX = s.x[i]; if (s.x[i] > maxX) maxX = s.x[i];
+        if (s.y[i] < minY) minY = s.y[i]; if (s.y[i] > maxY) maxY = s.y[i];
+      }
+    }
+    if (!Number.isFinite(minX)) return;
+    const spanX = Math.max(1, maxX - minX);
+    const spanY = Math.max(1, maxY - minY);
+    for (let i = 0; i < s.N; i++) {
+      if (s.state[i] === 0) continue;
+      const px = 14 + ((s.x[i] - minX) / spanX) * (this.overlay.width - 28);
+      const py = 14 + ((s.y[i] - minY) / spanY) * (this.overlay.height - 28);
+      ctx.fillStyle = s.state[i] === 2 ? '#22c55e' : '#f97316';
+      ctx.beginPath();
+      ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  async finishTwinkly3DScan() {
+    if (!this._tw3d || !this.device) return;
+    const s = this._tw3d;
+    const N = s.N;
+    const W = this.device.width || 16;
+    const H = this.device.height || 16;
+
+    // Final nearest-neighbor fill for any still-Red LEDs so no LED is lost
+    for (let i = 0; i < N; i++) {
+      if (s.state[i] > 0) continue;
+      let prev = -1, next = -1;
+      for (let p = i - 1; p >= 0; p--) if (s.state[p] > 0) { prev = p; break; }
+      for (let q = i + 1; q < N; q++) if (s.state[q] > 0) { next = q; break; }
+      if (prev >= 0 && next >= 0) {
+        const f = (i - prev) / (next - prev);
+        s.x[i] = s.x[prev] + (s.x[next] - s.x[prev]) * f;
+        s.y[i] = s.y[prev] + (s.y[next] - s.y[prev]) * f;
+        s.state[i] = 1;
+      } else if (prev >= 0) {
+        s.x[i] = s.x[prev]; s.y[i] = s.y[prev]; s.state[i] = 1;
+      } else if (next >= 0) {
+        s.x[i] = s.x[next]; s.y[i] = s.y[next]; s.state[i] = 1;
+      }
+    }
+
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (let i = 0; i < N; i++) {
+      if (s.state[i] > 0) {
+        if (s.x[i] < minX) minX = s.x[i]; if (s.x[i] > maxX) maxX = s.x[i];
+        if (s.y[i] < minY) minY = s.y[i]; if (s.y[i] > maxY) maxY = s.y[i];
+      }
+    }
+    const spanX = Math.max(1, maxX - minX);
+    const spanY = Math.max(1, maxY - minY);
+    const customMap = new Array(N * 2);
+    for (let i = 0; i < N; i++) {
+      if (s.state[i] > 0 && Number.isFinite(minX)) {
+        customMap[i * 2] = Math.max(0, Math.min(1000, Math.round(((s.x[i] - minX) / spanX) * 1000)));
+        customMap[i * 2 + 1] = Math.max(0, Math.min(1000, Math.round(((s.y[i] - minY) / spanY) * 1000)));
+      } else {
+        customMap[i * 2] = Math.round(((i % W) / Math.max(1, W - 1)) * 1000);
+        customMap[i * 2 + 1] = Math.round((Math.floor(i / W) / Math.max(1, H - 1)) * 1000);
+      }
+    }
+
+    this.device.customMap = customMap;
+    this._tw3d = null;
+    await this._saveDevice();
+    this._updateMapBadge();
+    this._drawMapEditor();
+    this._syncCameraButtons();
+    this._setStatus(`✅ Map 3D enregistrée (${N} LEDs) ! Vous pouvez aussi l'exporter vers WLED (/ledmap.json) ou xLights.`);
+    this.app.toast(`🎄 Mappage 3D enregistré (${N} LEDs) !`, 'ok');
+    await this.pushPattern('colorbars');
   }
 
   /* ---- 4. 1-Click Geometric Shape Presets (Tree, Circle, Spiral, TV Outline, Heart, Diamond 45°) ---- */

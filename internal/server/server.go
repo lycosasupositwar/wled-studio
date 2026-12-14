@@ -121,6 +121,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/events", s.handleEvents)
 	s.mux.HandleFunc("/api/clock/start", s.handleClockStart)
 	s.mux.HandleFunc("/api/clock/style", s.handleClockStyle)
+	s.mux.HandleFunc("/api/text/start", s.handleTextStart)
 	s.mux.HandleFunc("/api/weather-window/start", s.handleWeatherWindowStart)
 	s.mux.HandleFunc("/api/pet/start", s.handlePetStart)
 	s.mux.HandleFunc("/api/pet/interact", s.handlePetInteract)
@@ -132,6 +133,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/calibrate/raw", s.handleCalibrateRaw)
 	s.mux.HandleFunc("/api/calibrate/pattern", s.handleCalibratePattern)
 	s.mux.HandleFunc("/api/wled/ledmap/export", s.handleWLEDLedmapExport)
+	s.mux.HandleFunc("/api/wled/matrix-cfg/push", s.handleWLEDMatrixCfgPush)
 	s.mux.HandleFunc("/api/spatial/ripple", s.handleSpatialRipple)
 	s.mux.HandleFunc("/api/spatial/effect", s.handleSpatialEffect)
 	s.mux.HandleFunc("/api/breathing/start", s.handleBreathingStart)
@@ -154,6 +156,23 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/wheel/spin", s.handleWheelSpin)
 	s.mux.HandleFunc("/guest", s.handleGuestPage)
 	s.mux.HandleFunc("/api/guest/action", s.handleGuestAction)
+
+	// Sequencer Pro (xLights-like), Server Audio Hosting & HA / DLNA Wi-Fi Speakers
+	s.mux.HandleFunc("/api/audio/upload", s.handleAudioUpload)
+	s.mux.HandleFunc("/api/audio/", s.handleAudioServe)
+	s.mux.HandleFunc("/api/audio", s.handleAudioServe)
+	s.mux.HandleFunc("/api/ha-config", s.handleHAConfig)
+	s.mux.HandleFunc("/api/speakers", s.handleSpeakersList)
+	s.mux.HandleFunc("/api/speakers/play", s.handleSpeakerPlay)
+	s.mux.HandleFunc("/api/speakers/stop", s.handleSpeakerStop)
+	s.mux.HandleFunc("/api/sequences", s.handleSequences)
+	s.mux.HandleFunc("/api/sequences/", s.handleSequenceByID)
+	s.mux.HandleFunc("/api/sequences/play", s.handleSequencePlay)
+
+	// Twinkly Native LAN Support (UDP 7777 RT v3 + Auto-Discovery + Layout Import + Power)
+	s.mux.HandleFunc("/api/twinkly/discover", s.handleTwinklyDiscover)
+	s.mux.HandleFunc("/api/twinkly/probe", s.handleTwinklyProbe)
+	s.mux.HandleFunc("/api/twinkly/power", s.handleTwinklyPower)
 	s.mux.HandleFunc("/api/macros", s.handleMacros)
 	s.mux.HandleFunc("/api/macros/", s.handleMacroByID)
 	s.mux.HandleFunc("/api/weather", s.handleWeather)
@@ -1605,11 +1624,12 @@ func (s *Server) handleCalibrateRaw(w http.ResponseWriter, r *http.Request) {
 	}
 	var body struct {
 		DeviceID string `json:"deviceId"`
-		Mode     string `json:"mode"`    // "dark" | "channel" | "led" | "graybit"
+		Mode     string `json:"mode"`    // "dark" | "all" | "channel" | "led" | "graybit" | "statusmap"
 		Channel  int    `json:"channel"` // 0, 1, 2
 		Index    int    `json:"index"`   // single LED index
 		Bit      int    `json:"bit"`     // Gray-code bit index
 		Level    int    `json:"level"`   // 0..255 (default 65 to avoid camera bloom)
+		States   []int  `json:"states"`  // for "statusmap": 2=green(ok), 1=orange(near/estimated), 0=red(missing)
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -1641,6 +1661,11 @@ func (s *Server) handleCalibrateRaw(w http.ResponseWriter, r *http.Request) {
 	raw := make([]byte, n*3)
 
 	switch body.Mode {
+	case "all":
+		for i := 0; i < n; i++ {
+			o := i * 3
+			raw[o], raw[o+1], raw[o+2] = lvl, lvl, lvl
+		}
 	case "channel":
 		ch := body.Channel
 		if ch < 0 || ch > 2 {
@@ -1660,6 +1685,19 @@ func (s *Server) handleCalibrateRaw(w http.ResponseWriter, r *http.Request) {
 			if (gray>>body.Bit)&1 == 1 {
 				o := i * 3
 				raw[o], raw[o+1], raw[o+2] = lvl, lvl, lvl
+			}
+		}
+	case "statusmap":
+		// Twinkly-style physical LED visual feedback: 2=Green (confirmed), 1=Orange (estimated), 0=Red (missing)
+		for i := 0; i < n && i < len(body.States); i++ {
+			o := i * 3
+			switch body.States[i] {
+			case 2: // Green
+				raw[o], raw[o+1], raw[o+2] = 0, 190, 35
+			case 1: // Orange
+				raw[o], raw[o+1], raw[o+2] = 225, 105, 0
+			default: // Red
+				raw[o], raw[o+1], raw[o+2] = 220, 15, 15
 			}
 		}
 	}
@@ -1958,6 +1996,142 @@ func (s *Server) handleWLEDHandover(w http.ResponseWriter, r *http.Request) {
 		handed++
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "handedOver": handed})
+}
+
+func (s *Server) handleTextStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var body struct {
+		Text   string  `json:"text"`
+		Color  string  `json:"color"`
+		Bg     string  `json:"bg"`
+		Speed  float64 `json:"speed"`
+		Target string  `json:"target"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	target := body.Target
+	if target == "" {
+		target = r.URL.Query().Get("target")
+	}
+	s.manager.TargetForStart(target).StartText(body.Text, body.Color, body.Bg, body.Speed)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleTwinklyDiscover(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	found := protocol.TwinklyDiscover(ctx)
+	writeJSON(w, http.StatusOK, found)
+}
+
+func (s *Server) handleTwinklyProbe(w http.ResponseWriter, r *http.Request) {
+	host := strings.TrimSpace(r.URL.Query().Get("host"))
+	if host == "" {
+		writeError(w, http.StatusBadRequest, "missing host")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	info, err := protocol.TwinklyProbe(ctx, host, true)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, info)
+}
+
+func (s *Server) handleTwinklyPower(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	host := strings.TrimSpace(r.URL.Query().Get("host"))
+	if host == "" {
+		writeError(w, http.StatusBadRequest, "missing host")
+		return
+	}
+	var body struct {
+		On   bool   `json:"on"`
+		Mode string `json:"mode"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	mode := body.Mode
+	if mode == "" {
+		if body.On {
+			mode = "movie"
+		} else {
+			mode = "off"
+		}
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+	defer cancel()
+	if err := protocol.TwinklySetMode(ctx, host, mode); err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "mode": mode})
+}
+
+func (s *Server) handleWLEDMatrixCfgPush(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	devID := r.URL.Query().Get("deviceId")
+	cfg := s.store.Get()
+	var dev *config.Device
+	for i := range cfg.Devices {
+		if cfg.Devices[i].ID == devID {
+			dev = &cfg.Devices[i]
+			break
+		}
+	}
+	if dev == nil || dev.Host == "" {
+		writeError(w, http.StatusNotFound, "device not found")
+		return
+	}
+	dw, dh := dev.Width, dev.Height
+	if dw <= 0 || dh <= 0 {
+		dw, dh = 16, 16
+	}
+
+	var body struct {
+		Panels []wled.MatrixPanel `json:"panels"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+
+	panels := body.Panels
+	if len(panels) == 0 {
+		panels = []wled.MatrixPanel{
+			{
+				B: dev.FlipY,
+				R: dev.FlipX,
+				V: dev.SerpentineDir == "vertical",
+				S: dev.Serpentine,
+				X: 0,
+				Y: 0,
+				W: dw,
+				H: dh,
+			},
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	if err := s.wledClient.PushMatrixConfig(ctx, dev.Host, panels); err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":     true,
+		"mpc":    len(panels),
+		"panels": panels,
+	})
 }
 
 func (s *Server) handleStatusSign(w http.ResponseWriter, r *http.Request) {

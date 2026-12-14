@@ -207,6 +207,8 @@ func (d *Dispatcher) SendFrameTo(rgb []byte, width, height int, source string, c
 			pkts, bytesSent, err = SendArtNet(d.conn, addr, mapped, dev.StartUniverse, d.artSeq)
 		case config.ProtocolE131:
 			pkts, bytesSent, err = SendE131(d.conn, addr, port, dev.Multicast, mapped, dev.StartUniverse, dev.Priority, d.e131Seq)
+		case config.ProtocolTwinkly:
+			pkts, bytesSent, err = sendTwinklyRT(d.conn, addr, dev.Host, mapped)
 		default:
 			pkts, bytesSent, err = SendDDP(d.conn, addr, mapped, d.ddpSeq)
 		}

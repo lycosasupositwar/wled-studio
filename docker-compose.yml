@@ -13,10 +13,12 @@ services:
       - DATA_DIR=/data
     volumes:
       - wled_data:/data
+    tmpfs:
+      - /tmp:size=32m
     read_only: true
     security_opt:
       - no-new-privileges:true
-    mem_limit: 64m
+    mem_limit: 256m
 
 volumes:
   wled_data:

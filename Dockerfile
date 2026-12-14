@@ -11,8 +11,8 @@ ARG TARGETOS=linux
 ARG TARGETARCH=amd64
 
 RUN apk add --no-cache ca-certificates \
-    && CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
-    go build -trimpath -ldflags="-s -w" -o /out/wledsync ./cmd/wledsync \
+    && CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} GOMAXPROCS=2 GOGC=50 \
+    go build -p 2 -trimpath -ldflags="-s -w" -o /out/wledsync ./cmd/wledsync \
     && mkdir -p /out/data
 
 # Stage 2: Ultra-lightweight scratch image (~8.5 MB total)
@@ -27,7 +27,8 @@ COPY --from=builder --chown=65532:65532 /out/data /data
 
 ENV PORT=8090 \
     HTTPS_PORT=8443 \
-    DATA_DIR=/data
+    DATA_DIR=/data \
+    GOMEMLIMIT=192MiB
 
 EXPOSE 8090 8443
 

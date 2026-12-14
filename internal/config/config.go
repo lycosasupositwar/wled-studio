@@ -191,10 +191,11 @@ type SequenceClip struct {
 	Color1   string  `json:"color1"`
 	Color2   string  `json:"color2"`
 	Speed    float64 `json:"speed"`
-	FadeIn    float64 `json:"fadeIn"`  // seconds
-	FadeOut   float64 `json:"fadeOut"` // seconds
-	Text      string  `json:"text,omitempty"`
-	Character string  `json:"character,omitempty"` // tree | bulb | snowman | pumpkin (for singing effect)
+	FadeIn      float64 `json:"fadeIn"`  // seconds
+	FadeOut     float64 `json:"fadeOut"` // seconds
+	Text        string  `json:"text,omitempty"`
+	Character   string  `json:"character,omitempty"`   // tree | bulb | snowman | pumpkin (for singing effect)
+	AnimationID string  `json:"animationId,omitempty"` // saved 2D Pixel Art or 3D Tree animation ID
 }
 
 // SequenceTrack binds a list of timed clips to a specific target ("all", deviceId, or "room:<id>").

@@ -126,6 +126,7 @@ export class Studio3D {
       this.generateAuto3DAnim(style);
     });
     document.getElementById('btn-s3d-stream-server')?.addEventListener('click', () => this.playOnServer247());
+    document.getElementById('btn-s3d-save-lib')?.addEventListener('click', () => this.saveToLibrary());
 
     // Pointer interaction on 3D Canvas (Orbit with orbit tool or right-click, Paint/Ring/Erase otherwise!)
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -383,6 +384,31 @@ export class Studio3D {
     this._updateFrameBadge();
     this.app.toast(`✨ Animation 3D (${numFrames} frames) générée !`, 'ok');
     if (!this.playing) this.togglePlay();
+  }
+
+  async saveToLibrary() {
+    if (this.frames.length === 0 || this.points.length === 0) return;
+    const name = prompt('Nom de votre animation 3D (réutilisable dans le Séquenceur Pro) :', '🎄 Mon Sapin 3D');
+    if (!name || !name.trim()) return;
+    const payload = {
+      name: name.trim(),
+      width: this.points.length,
+      height: 1,
+      fps: this.fps,
+      frames: this.frames.map((fr) => this._encodeFrameB64(fr)),
+    };
+    const resp = await fetch('api/animations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (resp.ok) {
+      await this.app.animator?.loadLibrary();
+      await this.app.sequencer?.refreshAnimationsList();
+      this.app.toast(`💾 Animation "${payload.name}" sauvegardée — disponible dans le Séquenceur Pro !`, 'ok');
+    } else {
+      this.app.toast('Erreur lors de la sauvegarde de l’animation 3D', 'err');
+    }
   }
 
   async playOnServer247() {

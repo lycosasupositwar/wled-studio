@@ -11,9 +11,9 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>WLED Studio</title>
-  <link rel="stylesheet" href="css/tokens.css?v=96" />
-  <link rel="stylesheet" href="css/style.css?v=96" />
-  <link rel="stylesheet" href="css/themes.css?v=96" />
+  <link rel="stylesheet" href="css/tokens.css?v=97" />
+  <link rel="stylesheet" href="css/style.css?v=97" />
+  <link rel="stylesheet" href="css/themes.css?v=97" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -1238,6 +1238,7 @@
                 <div class="row-gap" style="flex-wrap:wrap;">
                   <select id="s3d-device" class="select-sm" style="min-width:200px;"></select>
                   <button type="button" id="btn-s3d-import-twinkly" class="btn btn-soft btn-sm">📥 Importer carte 3D Twinkly</button>
+                  <button type="button" id="btn-s3d-save-lib" class="btn btn-soft btn-sm">💾 Sauvegarder (Séquenceur)</button>
                   <button type="button" id="btn-s3d-stream-server" class="btn btn-primary btn-sm">🟢 Diffuser 24/7 sur Serveur</button>
                 </div>
               </div>
@@ -2008,10 +2009,28 @@
                       <option value="text">💬 Texte bitmap net</option>
                       <option value="singing">🎤 Forme Chantante (2D / Matrice)</option>
                       <option value="singing-prop">🎄 Prop Coro Chantant (Zones LED)</option>
+                      <option value="animation">🎨 Animation Bibliothèque (2D / 3D)</option>
                       <option value="blackout">⬛ Blackout</option>
                     </select>
                   </label>
-                  <label class="field"><span>Texte (si effet Texte)</span><input type="text" id="seq-clip-text" placeholder="SHOW !" /></label>
+                  <label class="field">
+                    <span>Animation (si effet Animation)</span>
+                    <select id="seq-clip-anim">
+                      <option value="">-- Choisir une animation --</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="form-grid-2">
+                  <label class="field"><span>Texte / Paroles (si Texte ou Chantant)</span><input type="text" id="seq-clip-text" placeholder="SHOW !" /></label>
+                  <label class="field">
+                    <span>Personnage (si Forme Chantante)</span>
+                    <select id="seq-clip-char">
+                      <option value="tree">🎄 Sapin</option>
+                      <option value="bulb">💡 Ampoule</option>
+                      <option value="snowman">⛄ Bonhomme de Neige</option>
+                      <option value="pumpkin">🎃 Citrouille</option>
+                    </select>
+                  </label>
                 </div>
                 <div class="form-grid-2">
                   <label class="field"><span>Début (s)</span><input type="number" id="seq-clip-start" step="0.5" min="0" value="0" /></label>
@@ -2341,6 +2360,6 @@
   <video id="hidden-video" playsinline muted class="hidden"></video>
   <img id="hidden-image" class="hidden" alt="" />
 
-  <script type="module" src="js/app.js?v=96"></script>
+  <script type="module" src="js/app.js?v=97"></script>
 </body>
 </html>

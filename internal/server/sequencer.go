@@ -508,10 +508,10 @@ func (s *Server) handleSequencePlay(w http.ResponseWriter, r *http.Request) {
 		if offset > 0 {
 			go playQueue()
 			time.AfterFunc(time.Duration(offset)*time.Millisecond, func() {
-				s.manager.StartSequence(body.Sequence)
+				s.manager.StartSequence(body.Sequence, s.animStore)
 			})
 		} else {
-			s.manager.StartSequence(body.Sequence)
+			s.manager.StartSequence(body.Sequence, s.animStore)
 			go func() {
 				if offset < 0 {
 					time.Sleep(time.Duration(-offset) * time.Millisecond)
@@ -520,7 +520,7 @@ func (s *Server) handleSequencePlay(w http.ResponseWriter, r *http.Request) {
 			}()
 		}
 	} else {
-		s.manager.StartSequence(body.Sequence)
+		s.manager.StartSequence(body.Sequence, s.animStore)
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }

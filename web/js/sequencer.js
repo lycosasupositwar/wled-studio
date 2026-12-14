@@ -15,6 +15,7 @@ const FX_LABELS = {
   text: '💬 Texte',
   singing: '🎤 Chantant',
   'singing-prop': '🎄 Prop Coro',
+  animation: '🎨 Animation',
   blackout: '⬛ Blackout',
 };
 
@@ -251,6 +252,8 @@ export class SequencerPro {
       const clip = this._getSelectedClip();
       if (!clip) return;
       clip.effect = document.getElementById('seq-clip-effect').value;
+      clip.animationId = document.getElementById('seq-clip-anim')?.value || '';
+      clip.character = document.getElementById('seq-clip-char')?.value || 'tree';
       clip.text = document.getElementById('seq-clip-text').value;
       clip.startSec = Math.max(0, Number(document.getElementById('seq-clip-start').value) || 0);
       clip.endSec = Math.max(clip.startSec + 0.5, Number(document.getElementById('seq-clip-end').value) || (clip.startSec + 4));
@@ -262,7 +265,7 @@ export class SequencerPro {
       this.renderTimeline();
       this.renderStage(this.playTime);
     };
-    ['seq-clip-effect', 'seq-clip-text', 'seq-clip-start', 'seq-clip-end', 'seq-clip-c1', 'seq-clip-c2', 'seq-clip-speed', 'seq-clip-fin', 'seq-clip-fout']
+    ['seq-clip-effect', 'seq-clip-anim', 'seq-clip-char', 'seq-clip-text', 'seq-clip-start', 'seq-clip-end', 'seq-clip-c1', 'seq-clip-c2', 'seq-clip-speed', 'seq-clip-fin', 'seq-clip-fout']
       .forEach((id) => bindInsp(id, updateSelClip));
 
     document.getElementById('btn-seq-del-clip')?.addEventListener('click', () => {
@@ -444,6 +447,21 @@ export class SequencerPro {
       this.syncTracksFromDevices(false);
     }
     this.refreshSpeakers();
+    this.refreshAnimationsList();
+  }
+
+  async refreshAnimationsList() {
+    const sel = document.getElementById('seq-clip-anim');
+    if (!sel) return;
+    try {
+      const resp = await fetch('api/animations');
+      if (!resp.ok) return;
+      const list = await resp.json();
+      const prev = sel.value;
+      sel.innerHTML = `<option value="">-- Choisir une animation (${list.length}) --</option>` +
+        list.map((a) => `<option value="${a.id}">${a.height === 1 ? '🎄 3D/1D' : '🎨 2D'} ${a.name} (${a.width}×${a.height}, ${(a.frames || []).length} fr)</option>`).join('');
+      if (prev) sel.value = prev;
+    } catch {}
   }
 
   syncTracksFromDevices(notify = false) {
@@ -1012,6 +1030,10 @@ export class SequencerPro {
     const c = this._getSelectedClip();
     if (!c) return;
     document.getElementById('seq-clip-effect').value = c.effect || 'bars';
+    const animEl = document.getElementById('seq-clip-anim');
+    if (animEl) animEl.value = c.animationId || '';
+    const charEl = document.getElementById('seq-clip-char');
+    if (charEl) charEl.value = c.character || 'tree';
     document.getElementById('seq-clip-text').value = c.text || '';
     document.getElementById('seq-clip-start').value = String(c.startSec ?? 0);
     document.getElementById('seq-clip-end').value = String(c.endSec ?? 5);

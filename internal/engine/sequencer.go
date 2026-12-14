@@ -8,8 +8,8 @@ import (
 )
 
 // StartSequence plays a multi-track xLights-like sequence 24/7 on the Go server,
-// driving each track's target panel/room independently in sync!
-func (m *Manager) StartSequence(seq config.Sequence) {
+// driving each track's target panel/room independently in sync (including saved 2D & 3D animations)!
+func (m *Manager) StartSequence(seq config.Sequence, animStore *config.AnimationStore) {
 	if seq.DurationSec <= 0 {
 		seq.DurationSec = 30
 	}
@@ -25,6 +25,28 @@ func (m *Manager) StartSequence(seq config.Sequence) {
 	eng.mu.Unlock()
 
 	LogEvent("effect", "🎛️ Séquenceur Pro lancé : "+seq.Name)
+
+	// Pre-decode any saved 2D / 3D animations referenced by clips for zero-allocation 30 FPS playback
+	animCache := map[string]struct {
+		anim   config.Animation
+		frames [][]byte
+	}{}
+	if animStore != nil {
+		for _, tr := range seq.Tracks {
+			for _, cl := range tr.Clips {
+				if cl.Effect == "animation" && cl.AnimationID != "" {
+					if _, exists := animCache[cl.AnimationID]; !exists {
+						if a, ok := animStore.Get(cl.AnimationID); ok {
+							animCache[cl.AnimationID] = struct {
+								anim   config.Animation
+								frames [][]byte
+							}{anim: a, frames: decodeAnimFrames(a)}
+						}
+					}
+				}
+			}
+		}
+	}
 
 	go func() {
 		start := time.Now()
@@ -84,6 +106,57 @@ func (m *Manager) StartSequence(seq config.Sequence) {
 					continue
 				}
 
+				// Check if an active clip plays a physical 3D/1D saved animation (e.g. 600-LED Twinkly 3D Tree)
+				var physAnimHandled bool
+				for i := range tr.Clips {
+					clip := tr.Clips[i]
+					if elapsed >= clip.StartSec && elapsed <= clip.EndSec && clip.Effect == "animation" && clip.AnimationID != "" {
+						entry, ok := animCache[clip.AnimationID]
+						if ok && len(entry.frames) > 0 && entry.anim.Height == 1 && entry.anim.Width > 1 {
+							lt := elapsed - clip.StartSec
+							cd := math.Max(0.05, clip.EndSec-clip.StartSec)
+							al := 1.0
+							if clip.FadeIn > 0 && lt < clip.FadeIn {
+								al = math.Min(al, lt/clip.FadeIn)
+							}
+							if clip.FadeOut > 0 && (cd-lt) < clip.FadeOut {
+								al = math.Min(al, (cd-lt)/clip.FadeOut)
+							}
+							if al < 0 {
+								al = 0
+							}
+							fps := float64(entry.anim.FPS)
+							if fps <= 0 {
+								fps = 8
+							}
+							spd := clip.Speed
+							if spd <= 0 {
+								spd = 1
+							}
+							fi := int(lt*fps*spd) % len(entry.frames)
+							src := entry.frames[fi]
+							scaled := make([]byte, len(src))
+							for k, v := range src {
+								scaled[k] = byte(float64(v) * al)
+							}
+							for _, d := range cfg.Devices {
+								if !d.Enabled || d.Host == "" {
+									continue
+								}
+								if tr.TargetID != "" && tr.TargetID != "all" && d.ID != tr.TargetID {
+									continue
+								}
+								_ = m.dispatcher.SendRawPhysical(scaled, d)
+							}
+							physAnimHandled = true
+							break
+						}
+					}
+				}
+				if physAnimHandled {
+					continue
+				}
+
 				buf := make([]byte, w*h*3)
 				for _, clip := range tr.Clips {
 					if elapsed >= clip.StartSec && elapsed <= clip.EndSec {
@@ -98,6 +171,28 @@ func (m *Manager) StartSequence(seq config.Sequence) {
 						}
 						if alpha < 0 {
 							alpha = 0
+						}
+						if clip.Effect == "animation" && clip.AnimationID != "" {
+							if entry, ok := animCache[clip.AnimationID]; ok && len(entry.frames) > 0 {
+								fps := float64(entry.anim.FPS)
+								if fps <= 0 {
+									fps = 8
+								}
+								spd := clip.Speed
+								if spd <= 0 {
+									spd = 1
+								}
+								fi := int(localT*fps*spd) % len(entry.frames)
+								frame := scaleRGBNearest(entry.frames[fi], entry.anim.Width, entry.anim.Height, w, h)
+								for k := 0; k < len(buf) && k < len(frame); k++ {
+									v := float64(buf[k]) + float64(frame[k])*alpha
+									if v > 255 {
+										v = 255
+									}
+									buf[k] = byte(v)
+								}
+							}
+							continue
 						}
 						renderSequenceClip(buf, w, h, clip, localT, alpha)
 					}

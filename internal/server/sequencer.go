@@ -57,45 +57,70 @@ func (s *Server) handleAudioUpload(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusMethodNotAllowed, "POST only")
 		return
 	}
-	if err := r.ParseMultipartForm(16 << 20); err != nil {
-		writeError(w, http.StatusBadRequest, "fichier audio trop lourd ou invalide (max 15 Mo)")
-		return
-	}
-	file, header, err := r.FormFile("audio")
+	// Stream multipart upload directly to disk using a 32 KB buffer (zero RAM spike & zero /tmp usage!)
+	mr, err := r.MultipartReader()
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "champ 'audio' manquant")
+		writeError(w, http.StatusBadRequest, "requête multipart invalide")
 		return
 	}
-	defer file.Close()
+	const maxAudioBytes = 60 << 20 // 60 Mo max
+	for {
+		part, err := mr.NextPart()
+		if err == io.EOF {
+			writeError(w, http.StatusBadRequest, "champ 'audio' manquant")
+			return
+		}
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "erreur lecture fichier audio : "+err.Error())
+			return
+		}
+		if part.FormName() != "audio" {
+			_, _ = io.Copy(io.Discard, io.LimitReader(part, 1<<20))
+			_ = part.Close()
+			continue
+		}
 
-	ext := strings.ToLower(filepath.Ext(header.Filename))
-	switch ext {
-	case ".mp3", ".wav", ".ogg", ".m4a", ".flac", ".aac":
-	default:
-		writeError(w, http.StatusBadRequest, "format audio non supporté (MP3, WAV, OGG, M4A, FLAC)")
-		return
-	}
+		origName := part.FileName()
+		ext := strings.ToLower(filepath.Ext(origName))
+		switch ext {
+		case ".mp3", ".wav", ".ogg", ".m4a", ".flac", ".aac":
+		default:
+			_ = part.Close()
+			writeError(w, http.StatusBadRequest, "format audio non supporté (MP3, WAV, OGG, M4A, FLAC, AAC)")
+			return
+		}
 
-	safeName := fmt.Sprintf("%d_%s", time.Now().Unix(), sanitizeAudioFilename(header.Filename))
-	dstPath := filepath.Join(s.audioDir(), safeName)
-	dst, err := os.Create(dstPath)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		safeName := fmt.Sprintf("%d_%s", time.Now().Unix(), sanitizeAudioFilename(origName))
+		dstPath := filepath.Join(s.audioDir(), safeName)
+		dst, err := os.Create(dstPath)
+		if err != nil {
+			_ = part.Close()
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		buf := make([]byte, 32*1024)
+		n, copyErr := io.CopyBuffer(dst, io.LimitReader(part, maxAudioBytes+1), buf)
+		_ = part.Close()
+		closeErr := dst.Close()
+		if copyErr != nil || closeErr != nil {
+			_ = os.Remove(dstPath)
+			writeError(w, http.StatusInternalServerError, "échec écriture fichier audio")
+			return
+		}
+		if n > maxAudioBytes {
+			_ = os.Remove(dstPath)
+			writeError(w, http.StatusRequestEntityTooLarge, "fichier audio trop lourd (max 60 Mo)")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":   true,
+			"file": safeName,
+			"name": origName,
+			"size": n,
+			"url":  "api/audio/" + url.PathEscape(safeName),
+		})
 		return
 	}
-	defer dst.Close()
-	n, err := io.Copy(dst, io.LimitReader(file, 15<<20))
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":   true,
-		"file": safeName,
-		"name": header.Filename,
-		"size": n,
-		"url":  "api/audio/" + url.PathEscape(safeName),
-	})
 }
 
 func (s *Server) handleAudioServe(w http.ResponseWriter, r *http.Request) {
@@ -740,7 +765,7 @@ func (s *Server) handleLyricsSync(w http.ResponseWriter, r *http.Request) {
 		Duration     float64 `json:"duration"`
 		SyncedLyrics string  `json:"syncedLyrics"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&results); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(&results); err != nil {
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
 	}

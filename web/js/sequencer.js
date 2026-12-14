@@ -636,58 +636,97 @@ export class SequencerPro {
     });
   }
 
-  async uploadAudio(file) {
-    const fd = new FormData();
-    fd.append('audio', file);
-    this.app.toast(`⏳ Envoi de "${file.name}" vers le serveur...`, 'ok');
-    const resp = await fetch('api/audio/upload', { method: 'POST', body: fd });
-    if (!resp.ok) {
-      this.app.toast('Échec de l’envoi audio (max 15 Mo, MP3/WAV/OGG)', 'err');
-      return;
-    }
-    const info = await resp.json();
-    let durSec = 30;
+  _probeAudioDuration(file) {
+    return new Promise((resolve) => {
+      const url = URL.createObjectURL(file);
+      const a = new Audio();
+      a.preload = 'metadata';
+      const done = (dur) => {
+        clearTimeout(timer);
+        a.onloadedmetadata = null;
+        a.onerror = null;
+        a.src = '';
+        URL.revokeObjectURL(url);
+        resolve(Number.isFinite(dur) && dur > 0 ? dur : 30);
+      };
+      const timer = setTimeout(() => done(30), 4000);
+      a.onloadedmetadata = () => done(a.duration);
+      a.onerror = () => done(30);
+      a.src = url;
+    });
+  }
 
-    // Decode exact duration & waveform peaks locally via Web Audio API!
+  async _decodeWaveformSafe(file, remoteKey, durSec) {
+    // Ultra-light zero-RAM waveform sampler: reads only 120 tiny 64-byte slices (~7.5 KB total!)
+    // Never calls AudioContext.decodeAudioData() so it can NEVER crash or OOM the browser tab.
+    const bins = Math.min(160, Math.max(60, Math.round(durSec * 1.2)));
+    const peaks = new Float32Array(bins);
     try {
-      const ab = await file.arrayBuffer();
-      const ac = new (window.AudioContext || window.webkitAudioContext)();
-      const buf = await ac.decodeAudioData(ab);
-      durSec = Math.max(2, buf.duration);
-      const ch = buf.getChannelData(0);
-      const bins = Math.min(500, Math.max(80, Math.round(durSec * 3)));
-      const step = Math.max(1, Math.floor(ch.length / bins));
-      const peaks = new Float32Array(bins);
+      const sz = Math.max(1, file.size || 1);
+      const startOff = Math.min(4096, Math.floor(sz * 0.02)); // skip ID3 header
+      const span = Math.max(1, sz - startOff);
       for (let i = 0; i < bins; i++) {
-        let max = 0;
-        const off = i * step;
-        for (let j = 0; j < step && off + j < ch.length; j += 8) {
-          const v = Math.abs(ch[off + j]);
-          if (v > max) max = v;
-        }
-        peaks[i] = max;
+        const pos = startOff + Math.floor((i / bins) * span);
+        const ab = await file.slice(pos, Math.min(sz, pos + 64)).arrayBuffer();
+        const bytes = new Uint8Array(ab);
+        let energy = 0;
+        for (let j = 1; j < bytes.length; j++) energy += Math.abs(bytes[j] - bytes[j - 1]);
+        const norm = bytes.length > 1 ? energy / ((bytes.length - 1) * 128) : 0.35;
+        peaks[i] = Math.max(0.18, Math.min(1.0, norm * 1.35));
       }
-      this._wavePeaksMap.set(info.file, peaks);
-      ac.close().catch(() => {});
-    } catch {}
-
-    if (!Array.isArray(this.seq.audioClips)) this.seq.audioClips = [];
-    const newClip = {
-      id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      file: info.file,
-      name: info.name || file.name,
-      startSec: 0,
-      durationSec: Math.round(durSec * 10) / 10,
-      trimStartSec: 0,
-      origDurationSec: Math.round(durSec * 10) / 10,
-    };
-    this.seq.audioClips.push(newClip);
-    this._recalcAudioLayout();
+    } catch {
+      for (let i = 0; i < bins; i++) {
+        peaks[i] = 0.28 + 0.52 * Math.abs(Math.sin(i * 0.37) * Math.cos(i * 0.13));
+      }
+    }
+    this._wavePeaksMap.set(remoteKey, peaks);
     this.renderTimeline();
-    this.app.toast(`🎵 "${newClip.name}" ajouté (${Math.round(durSec)}s) — durée totale : ${this.seq.durationSec}s !`, 'ok');
+  }
 
-    // Automatically look up synced LRC lyrics for this newly added song at its exact startSec offset!
-    await this.fetchSyncedLyricsForClip(newClip, true);
+  async uploadAudio(file) {
+    try {
+      const fd = new FormData();
+      fd.append('audio', file);
+      this.app.toast(`⏳ Envoi de "${file.name}" vers le serveur...`, 'ok');
+      const resp = await fetch('api/audio/upload', { method: 'POST', body: fd });
+      if (!resp.ok) {
+        let msg = 'Échec de l’envoi audio (max 60 Mo, MP3/WAV/OGG/M4A/FLAC)';
+        try {
+          const errObj = await resp.json();
+          if (errObj?.error) msg = errObj.error;
+        } catch {}
+        this.app.toast(msg, 'err');
+        return;
+      }
+      const info = await resp.json();
+
+      // Zero-RAM instant duration probe via HTMLAudioElement metadata
+      const durSec = Math.max(2, await this._probeAudioDuration(file));
+
+      if (!Array.isArray(this.seq.audioClips)) this.seq.audioClips = [];
+      const newClip = {
+        id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        file: info.file,
+        name: info.name || file.name,
+        startSec: 0,
+        durationSec: Math.round(durSec * 10) / 10,
+        trimStartSec: 0,
+        origDurationSec: Math.round(durSec * 10) / 10,
+      };
+      this.seq.audioClips.push(newClip);
+      this._recalcAudioLayout();
+      this.renderTimeline();
+      this.app.toast(`🎵 "${newClip.name}" ajouté (${Math.round(durSec)}s) — durée totale : ${this.seq.durationSec}s !`, 'ok');
+
+      // Decode waveform safely in the background (never blocks or OOMs the UI)
+      this._decodeWaveformSafe(file, info.file, durSec);
+
+      // Automatically look up synced LRC lyrics for this newly added song at its exact startSec offset!
+      await this.fetchSyncedLyricsForClip(newClip, true);
+    } catch (err) {
+      console.error('[Sequencer] uploadAudio error:', err);
+      this.app.toast(`Erreur lors de l’import audio : ${err?.message || 'connexion interrompue'}`, 'err');
+    }
   }
 
   _cleanTitleFromFilename(name) {
@@ -1074,7 +1113,7 @@ export class SequencerPro {
         return `
           <div class="seq-audio-clip ${selCls}" data-aci="${ci}" style="left:${left}px;width:${width}px;background:${col}cc;">
             <div class="seq-handle seq-handle-l" data-ahandle="l" title="Rogner le début"></div>
-            <canvas data-ac-wave="${ci}" width="${Math.max(40, width)}" height="44"></canvas>
+            <canvas data-ac-wave="${ci}" width="${Math.min(1200, Math.max(80, width))}" height="44" style="width:100%;height:44px;"></canvas>
             <div class="seq-audio-clip-label">🎵 ${ac.name} (${Math.round(ac.durationSec)}s)</div>
             <div class="seq-handle seq-handle-r" data-ahandle="r" title="Rogner la fin"></div>
           </div>

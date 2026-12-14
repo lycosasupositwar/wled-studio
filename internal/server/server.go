@@ -85,7 +85,11 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		if r.Body != nil && !strings.HasPrefix(r.URL.Path, "/ws/") {
-			r.Body = http.MaxBytesReader(w, r.Body, 16<<20)
+			limit := int64(16 << 20)
+			if r.URL.Path == "/api/audio/upload" {
+				limit = 64 << 20 // streamed directly to disk with 32 KB buffer
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, limit)
 		}
 		s.mux.ServeHTTP(w, r)
 	})

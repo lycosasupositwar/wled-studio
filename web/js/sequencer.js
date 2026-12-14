@@ -638,96 +638,38 @@ export class SequencerPro {
     });
   }
 
-  _probeAudioDuration(file) {
-    return new Promise((resolve) => {
-      const url = URL.createObjectURL(file);
-      const a = new Audio();
-      a.preload = 'metadata';
-      const done = (dur) => {
-        clearTimeout(timer);
-        a.onloadedmetadata = null;
-        a.onerror = null;
-        a.src = '';
-        URL.revokeObjectURL(url);
-        resolve(Number.isFinite(dur) && dur > 0 ? dur : 30);
-      };
-      const timer = setTimeout(() => done(30), 4000);
-      a.onloadedmetadata = () => done(a.duration);
-      a.onerror = () => done(30);
-      a.src = url;
-    });
+  _applyServerAnalysis(remoteKey, info) {
+    if (!remoteKey || !info) return;
+    if (Array.isArray(info.peaks) && info.peaks.length > 0) {
+      const p = new Float32Array(info.peaks.length);
+      for (let i = 0; i < info.peaks.length; i++) p[i] = Math.max(0, Math.min(1, (Number(info.peaks[i]) || 0) / 100));
+      this._wavePeaksMap.set(remoteKey, p);
+    }
+    if (Array.isArray(info.env16) && info.env16.length > 0) {
+      const e = new Float32Array(info.env16.length);
+      for (let i = 0; i < info.env16.length; i++) e[i] = Math.max(0, Math.min(1, (Number(info.env16[i]) || 0) / 100));
+      this._vocalEnvMap.set(remoteKey, { fps: 16, env: e });
+    }
   }
 
-  async _decodeWaveformSafe(file, remoteKey, durSec) {
-    // True acoustic waveform decoded at 8 kHz via OfflineAudioContext (~6x less RAM than 48 kHz AudioContext!)
-    const bins = Math.min(600, Math.max(120, Math.round(durSec * 3)));
-    const peaks = new Float32Array(bins);
-    try {
-      const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-      if (!OAC || file.size > 30 * 1024 * 1024) throw new Error('skip');
-      const ab = await file.arrayBuffer();
-      const oac = new OAC(1, 1, 8000); // 8 kHz target rate -> ~7-15 MB instead of 100+ MB!
-      const buf = await oac.decodeAudioData(ab);
-      const ch = buf.getChannelData(0);
-      const step = Math.max(1, Math.floor(ch.length / bins));
-      let globalMax = 0.001;
-      for (let i = 0; i < bins; i++) {
-        const off = i * step;
-        let peak = 0;
-        let sumSq = 0;
-        let cnt = 0;
-        const stride = Math.max(1, Math.floor(step / 64));
-        for (let j = 0; j < step && off + j < ch.length; j += stride) {
-          const v = Math.abs(ch[off + j]);
-          if (v > peak) peak = v;
-          sumSq += v * v;
-          cnt++;
+  async _ensureServerAnalyses() {
+    const aClips = this.seq.audioClips || [];
+    let updated = false;
+    for (const ac of aClips) {
+      if (!ac.file || this._vocalEnvMap.has(ac.file)) continue;
+      try {
+        const resp = await fetch(`api/audio/analyze?file=${encodeURIComponent(ac.file)}`);
+        if (resp.ok) {
+          const info = await resp.json();
+          this._applyServerAnalysis(ac.file, info);
+          updated = true;
         }
-        const rms = Math.sqrt(sumSq / Math.max(1, cnt));
-        const val = rms * 0.65 + peak * 0.35; // Audacity/xLights style dynamic blend
-        peaks[i] = val;
-        if (val > globalMax) globalMax = val;
-      }
-      for (let i = 0; i < bins; i++) {
-        peaks[i] = Math.min(1, Math.pow(peaks[i] / globalMax, 0.85));
-      }
-
-      // Extract high-resolution 16 Hz (62.5 ms) VOCAL-BAND (300-3000 Hz) RMS envelope for real wave lip-sync!
-      const sr = buf.sampleRate || 8000;
-      const envFps = 16;
-      const hop = Math.max(1, Math.floor(sr / envFps));
-      const nFrames = Math.max(1, Math.ceil(ch.length / hop));
-      const vocalEnv = new Float32Array(nFrames);
-      // Simple 1st-order high-pass (~300 Hz, strips kick drums/bass) + low-pass (~3000 Hz, strips hi-hat hiss)
-      let hp = 0, prevX = 0, lp = 0;
-      let envMax = 0.001;
-      for (let f = 0; f < nFrames; f++) {
-        const start = f * hop;
-        const end = Math.min(ch.length, start + hop);
-        let sumSq = 0;
-        for (let i = start; i < end; i++) {
-          const x = ch[i];
-          hp = 0.78 * (hp + x - prevX);
-          prevX = x;
-          lp = lp + 0.55 * (hp - lp);
-          sumSq += lp * lp;
-        }
-        const rms = Math.sqrt(sumSq / Math.max(1, end - start));
-        vocalEnv[f] = rms;
-        if (rms > envMax) envMax = rms;
-      }
-      for (let f = 0; f < nFrames; f++) {
-        vocalEnv[f] = Math.min(1, vocalEnv[f] / envMax);
-      }
-      this._vocalEnvMap.set(remoteKey, { fps: envFps, env: vocalEnv });
-    } catch {
-      for (let i = 0; i < bins; i++) {
-        peaks[i] = 0.15 + 0.55 * Math.abs(Math.sin(i * 0.25) * Math.cos(i * 0.09));
-      }
+      } catch {}
     }
-    this._wavePeaksMap.set(remoteKey, peaks);
-    this._bakeAllSingingMouthTracks();
-    this.renderTimeline();
+    if (updated) {
+      this._bakeAllSingingMouthTracks();
+      this.renderTimeline();
+    }
   }
 
   _bakeMouthTrackForClip(clip) {
@@ -816,8 +758,10 @@ export class SequencerPro {
       }
       const info = await resp.json();
 
-      // Zero-RAM instant duration probe via HTMLAudioElement metadata
-      const durSec = Math.max(2, await this._probeAudioDuration(file));
+      // All audio analysis (duration, waveform peaks, 16 Hz vocal envelope) is computed on the server!
+      // Zero browser RAM, zero AudioContext, zero decodeAudioData!
+      const durSec = Math.max(2, Number(info.durationSec) || 30);
+      this._applyServerAnalysis(info.file, info);
 
       if (!Array.isArray(this.seq.audioClips)) this.seq.audioClips = [];
       const newClip = {
@@ -831,13 +775,11 @@ export class SequencerPro {
       };
       this.seq.audioClips.push(newClip);
       this._recalcAudioLayout();
+      this._bakeAllSingingMouthTracks();
       this.renderTimeline();
-      this.app.toast(`🎵 "${newClip.name}" ajouté (${Math.round(durSec)}s) — durée totale : ${this.seq.durationSec}s !`, 'ok');
+      this.app.toast(`🎵 "${newClip.name}" importé et analysé sur le serveur (${Math.round(durSec)}s) !`, 'ok');
 
-      // Decode real 8 kHz acoustic waveform first so LRC lyrics can auto-align onto vocal onsets!
-      await this._decodeWaveformSafe(file, info.file, durSec);
-
-      // Automatically look up synced LRC lyrics and align them to the acoustic waveform!
+      // Automatically look up synced LRC lyrics and align them to the server-computed waveform!
       await this.fetchSyncedLyricsForClip(newClip, true);
     } catch (err) {
       console.error('[Sequencer] uploadAudio error:', err);
@@ -1173,6 +1115,7 @@ export class SequencerPro {
     this.selected = null;
     this.renderTimeline();
     this.renderStage(0);
+    this._ensureServerAnalyses();
     this.app.toast(`📂 Show "${this.seq.name}" chargé !`, 'ok');
   }
 

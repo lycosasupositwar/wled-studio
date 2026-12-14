@@ -112,15 +112,34 @@ func (s *Server) handleAudioUpload(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusRequestEntityTooLarge, "fichier audio trop lourd (max 60 Mo)")
 			return
 		}
+		analysis := analyzeAudioFile(dstPath)
 		writeJSON(w, http.StatusOK, map[string]any{
-			"ok":   true,
-			"file": safeName,
-			"name": origName,
-			"size": n,
-			"url":  "api/audio/" + url.PathEscape(safeName),
+			"ok":          true,
+			"file":        safeName,
+			"name":        origName,
+			"size":        n,
+			"url":         "api/audio/" + url.PathEscape(safeName),
+			"durationSec": analysis.DurationSec,
+			"peaks":       analysis.Peaks,
+			"env16":       analysis.Env16,
 		})
 		return
 	}
+}
+
+func (s *Server) handleAudioAnalyze(w http.ResponseWriter, r *http.Request) {
+	file := strings.TrimSpace(r.URL.Query().Get("file"))
+	if file == "" {
+		writeError(w, http.StatusBadRequest, "paramètre 'file' manquant")
+		return
+	}
+	safe := filepath.Base(file)
+	fullPath := filepath.Join(s.audioDir(), safe)
+	if _, err := os.Stat(fullPath); err != nil {
+		writeError(w, http.StatusNotFound, "fichier audio introuvable")
+		return
+	}
+	writeJSON(w, http.StatusOK, analyzeAudioFile(fullPath))
 }
 
 func (s *Server) handleAudioServe(w http.ResponseWriter, r *http.Request) {
@@ -130,7 +149,7 @@ func (s *Server) handleAudioServe(w http.ResponseWriter, r *http.Request) {
 		entries, _ := os.ReadDir(s.audioDir())
 		list := make([]map[string]any, 0, len(entries))
 		for _, e := range entries {
-			if e.IsDir() {
+			if e.IsDir() || strings.HasSuffix(e.Name(), ".meta.json") {
 				continue
 			}
 			info, _ := e.Info()
@@ -152,6 +171,7 @@ func (s *Server) handleAudioServe(w http.ResponseWriter, r *http.Request) {
 
 	if r.Method == http.MethodDelete {
 		_ = os.Remove(fullPath)
+		_ = os.Remove(fullPath + ".meta.json")
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 		return
 	}

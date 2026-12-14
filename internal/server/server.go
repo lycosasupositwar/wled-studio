@@ -167,6 +167,7 @@ func (s *Server) registerRoutes() {
 
 	// Sequencer Pro (xLights-like), Server Audio Hosting & HA / DLNA Wi-Fi Speakers
 	s.mux.HandleFunc("/api/audio/upload", s.handleAudioUpload)
+	s.mux.HandleFunc("/api/audio/analyze", s.handleAudioAnalyze)
 	s.mux.HandleFunc("/api/audio/", s.handleAudioServe)
 	s.mux.HandleFunc("/api/audio", s.handleAudioServe)
 	s.mux.HandleFunc("/api/ha-config", s.handleHAConfig)

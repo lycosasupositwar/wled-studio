@@ -161,6 +161,17 @@ export class DeviceManager {
       const el = this.listEl.querySelector(`[data-health-host="${CSS.escape(d.host)}"]`);
       if (!el) return;
       try {
+        if (d.protocol === 'twinkly') {
+          const resp = await fetch(`api/twinkly/probe?host=${encodeURIComponent(d.host)}&layout=0`);
+          if (!resp.ok) throw new Error();
+          const info = await resp.json();
+          onlineCount++;
+          updateTotal();
+          const prod = info.product ? ` • ${escapeHTML(info.product)}` : '';
+          const prof = info.ledProfile ? ` • ${escapeHTML(info.ledProfile)}` : '';
+          el.innerHTML = `<span style="color:#22c55e;">● En ligne</span> • 🎄 Twinkly${prod} • ${info.ledCount || (d.width * d.height)} LEDs${prof}`;
+          return;
+        }
         const resp = await fetch(`api/wled/info?host=${encodeURIComponent(d.host)}`);
         if (!resp.ok) throw new Error();
         const info = await resp.json();
@@ -193,6 +204,36 @@ export class DeviceManager {
     }
     if (act === 'sync' && dev) {
       try {
+        if (dev.protocol === 'twinkly') {
+          const resp = await fetch(`api/twinkly/probe?host=${encodeURIComponent(dev.host)}&layout=1`);
+          if (!resp.ok) throw new Error();
+          const info = await resp.json();
+          const updated = { ...dev };
+          let changed = false;
+          if (info.ledCount > 0 && (dev.width * Math.max(1, dev.height)) !== info.ledCount) {
+            updated.width = info.ledCount;
+            updated.height = 1;
+            changed = true;
+          }
+          if (Array.isArray(info.customMap) && info.customMap.length >= 4) {
+            updated.customMap = info.customMap;
+            changed = true;
+          }
+          if (Array.isArray(info.customMap3d) && info.customMap3d.length >= 6) {
+            updated.customMap3d = info.customMap3d;
+            changed = true;
+          }
+          if (changed) {
+            await fetch('api/devices', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(updated),
+            });
+            await this.app.loadConfig();
+          }
+          this.app.toast(`🎄 ${dev.name} synchronisé : ${info.ledCount} LEDs (${info.ledProfile || 'RGB'})${info.hasLayout ? (info.is3d ? ' + carte 3D' : ' + carte 2D') : ''} !`, 'ok');
+          return;
+        }
         const resp = await fetch(`api/wled/info?host=${encodeURIComponent(dev.host)}`);
         if (!resp.ok) throw new Error();
         const info = await resp.json();
@@ -242,6 +283,18 @@ export class DeviceManager {
       await this.app.loadConfig();
       this.app.toast(`Contrôleur supprimé`, 'ok');
     } else if (act === 'presets' && host) {
+      if (dev?.protocol === 'twinkly') {
+        this.app.stopStream();
+        await fetch(`api/effect/stop?target=${encodeURIComponent(dev.id)}`, { method: 'POST' }).catch(() => {});
+        const r = await fetch(`api/twinkly/power?host=${encodeURIComponent(host)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ on: true, mode: 'movie' }),
+        });
+        if (r.ok) this.app.toast(`🎄 ${dev.name} repassé sur son effet natif Twinkly (mode Movie)`, 'ok');
+        else this.app.toast(`Impossible de joindre Twinkly sur ${host}`, 'err');
+        return;
+      }
       try {
         const resp = await fetch(`api/wled/presets?host=${encodeURIComponent(host)}`);
         if (!resp.ok) throw new Error();

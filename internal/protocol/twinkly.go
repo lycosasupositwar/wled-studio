@@ -29,10 +29,12 @@ type TwinklyInfo struct {
 }
 
 type twinklySession struct {
-	tokenStr  string
-	token8    [8]byte
-	expiresAt time.Time
-	rtActive  bool
+	tokenStr   string
+	token8     [8]byte
+	expiresAt  time.Time
+	lastSentAt time.Time
+	rtActive   bool
+	isRGBW     bool
 }
 
 var (
@@ -41,35 +43,89 @@ var (
 	twHTTP     = &http.Client{Timeout: 2500 * time.Millisecond}
 )
 
+// detectTwinklyRGBW queries unauthenticated /xled/v1/gestalt to check if the string uses 4-byte RGBW pixels.
+func detectTwinklyRGBW(ctx context.Context, host string) bool {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("http://%s/xled/v1/gestalt", host), nil)
+	if err != nil {
+		return false
+	}
+	resp, err := twHTTP.Do(req)
+	if err != nil {
+		return false
+	}
+	defer resp.Body.Close()
+	var g struct {
+		LEDProfile string `json:"led_profile"`
+	}
+	if json.NewDecoder(resp.Body).Decode(&g) != nil {
+		return false
+	}
+	return strings.Contains(strings.ToUpper(g.LEDProfile), "RGBW")
+}
+
 // ensureTwinklyRT authenticates with a Twinkly controller (/xled/v1/login + /verify)
-// and switches it to Real-Time UDP streaming mode ("rt"), caching the 8-byte token.
-func ensureTwinklyRT(host string) ([8]byte, error) {
+// and switches it to Real-Time UDP streaming mode ("rt"), caching the 8-byte token and RGBW profile.
+// If idle for >15s (Twinkly exits RT mode automatically after ~30s of silence), it re-activates RT mode!
+func ensureTwinklyRT(host string) ([8]byte, bool, error) {
 	host = strings.TrimSpace(host)
+	now := time.Now()
 	twMu.Lock()
 	sess, ok := twSessions[host]
-	if ok && time.Now().Before(sess.expiresAt) && sess.rtActive {
+	if ok && now.Before(sess.expiresAt) && sess.rtActive && now.Sub(sess.lastSentAt) < 15*time.Second {
+		sess.lastSentAt = now
 		tok := sess.token8
+		rgbw := sess.isRGBW
 		twMu.Unlock()
-		return tok, nil
+		return tok, rgbw, nil
+	}
+	var cachedTokStr string
+	var cachedTok8 [8]byte
+	var cachedRGBW bool
+	hasValidToken := ok && now.Before(sess.expiresAt) && sess.tokenStr != ""
+	if hasValidToken {
+		cachedTokStr = sess.tokenStr
+		cachedTok8 = sess.token8
+		cachedRGBW = sess.isRGBW
 	}
 	twMu.Unlock()
 
-	tokStr, tok8, err := twinklyLogin(context.Background(), host)
-	if err != nil {
-		return [8]byte{}, err
+	ctx, cancel := context.WithTimeout(context.Background(), 2500*time.Millisecond)
+	defer cancel()
+
+	// Fast path: token still valid, just re-enable "rt" mode after idle gap
+	if hasValidToken {
+		if err := twinklyPostAuth(ctx, host, cachedTokStr, "/xled/v1/led/mode", map[string]any{"mode": "rt"}); err == nil {
+			twMu.Lock()
+			if s, exists := twSessions[host]; exists && s.tokenStr == cachedTokStr {
+				s.rtActive = true
+				s.lastSentAt = time.Now()
+			}
+			twMu.Unlock()
+			return cachedTok8, cachedRGBW, nil
+		}
 	}
-	// Switch controller to real-time UDP mode
-	_ = twinklyPostAuth(context.Background(), host, tokStr, "/xled/v1/led/mode", map[string]any{"mode": "rt"})
+
+	// Full login + verify + detect RGBW + switch to "rt"
+	isRGBW := detectTwinklyRGBW(ctx, host)
+	tokStr, tok8, err := twinklyLogin(ctx, host)
+	if err != nil {
+		return [8]byte{}, false, err
+	}
+	if err := twinklyPostAuth(ctx, host, tokStr, "/xled/v1/led/mode", map[string]any{"mode": "rt"}); err != nil {
+		return [8]byte{}, false, err
+	}
 
 	twMu.Lock()
 	twSessions[host] = &twinklySession{
-		tokenStr:  tokStr,
-		token8:    tok8,
-		expiresAt: time.Now().Add(3*time.Hour + 30*time.Minute),
-		rtActive:  true,
+		tokenStr:   tokStr,
+		token8:     tok8,
+		expiresAt:  time.Now().Add(3*time.Hour + 30*time.Minute),
+		lastSentAt: time.Now(),
+		rtActive:   true,
+		isRGBW:     isRGBW,
 	}
 	twMu.Unlock()
-	return tok8, nil
+	return tok8, isRGBW, nil
 }
 
 func twinklyLogin(ctx context.Context, host string) (string, [8]byte, error) {
@@ -134,21 +190,41 @@ func twinklyPostAuth(ctx context.Context, host, token, path string, payload any)
 	return nil
 }
 
-// sendTwinklyRT streams RGB pixels to a Twinkly controller using Real-Time UDP v3 (port 7777).
+// sendTwinklyRT streams RGB (or RGBW for RGB+W strings) pixels to a Twinkly controller using Real-Time UDP v3 (port 7777).
 func sendTwinklyRT(conn *net.UDPConn, addr *net.UDPAddr, host string, rgb []byte) (int, int, error) {
-	tok8, err := ensureTwinklyRT(host)
+	tok8, isRGBW, err := ensureTwinklyRT(host)
 	if err != nil {
 		return 0, 0, err
 	}
-	const maxChunk = 900 // 300 RGB LEDs per UDP fragment (Twinkly RT v3 limit)
+	payload := rgb
+	if isRGBW {
+		// Twinkly RGBW expects 4 bytes per LED in W, R, G, B order!
+		nLEDs := len(rgb) / 3
+		payload = make([]byte, nLEDs*4)
+		for i := 0; i < nLEDs; i++ {
+			r, g, b := rgb[i*3], rgb[i*3+1], rgb[i*3+2]
+			w := r
+			if g < w {
+				w = g
+			}
+			if b < w {
+				w = b
+			}
+			payload[i*4] = w
+			payload[i*4+1] = r - w
+			payload[i*4+2] = g - w
+			payload[i*4+3] = b - w
+		}
+	}
+	const maxChunk = 900 // Twinkly RT v3 max 900 bytes per UDP fragment
 	packets, totalBytes := 0, 0
 	frag := byte(0)
-	for offset := 0; offset < len(rgb); offset += maxChunk {
+	for offset := 0; offset < len(payload); offset += maxChunk {
 		end := offset + maxChunk
-		if end > len(rgb) {
-			end = len(rgb)
+		if end > len(payload) {
+			end = len(payload)
 		}
-		chunk := rgb[offset:end]
+		chunk := payload[offset:end]
 		pkt := make([]byte, 12+len(chunk))
 		pkt[0] = 0x03 // RT Protocol v3
 		copy(pkt[1:9], tok8[:])
@@ -170,7 +246,8 @@ func sendTwinklyRT(conn *net.UDPConn, addr *net.UDPAddr, host string, rgb []byte
 // TwinklySetMode switches a Twinkly controller between "off", "movie" (native effects), or "rt".
 func TwinklySetMode(ctx context.Context, host, mode string) error {
 	host = strings.TrimSpace(host)
-	tokStr, _, err := twinklyLogin(ctx, host)
+	isRGBW := detectTwinklyRGBW(ctx, host)
+	tokStr, tok8, err := twinklyLogin(ctx, host)
 	if err != nil {
 		return err
 	}
@@ -178,8 +255,13 @@ func TwinklySetMode(ctx context.Context, host, mode string) error {
 		return err
 	}
 	twMu.Lock()
-	if s, ok := twSessions[host]; ok {
-		s.rtActive = (mode == "rt")
+	twSessions[host] = &twinklySession{
+		tokenStr:   tokStr,
+		token8:     tok8,
+		expiresAt:  time.Now().Add(3*time.Hour + 30*time.Minute),
+		lastSentAt: time.Now(),
+		rtActive:   mode == "rt",
+		isRGBW:     isRGBW,
 	}
 	twMu.Unlock()
 	return nil
@@ -238,11 +320,23 @@ func TwinklyProbe(ctx context.Context, host string, includeLayout bool) (Twinkly
 // TwinklyFetchLayout3D downloads the controller's mapped 2D & 3D LED coordinates from /xled/v1/led/layout/full
 // and normalizes them into [x0, y0, ...] (2D) and [x0, y0, z0, ...] (3D) in 0..1000 space!
 func TwinklyFetchLayout3D(ctx context.Context, host string) ([]int, []int, bool, error) {
-	tokStr, _, err := twinklyLogin(ctx, strings.TrimSpace(host))
+	host = strings.TrimSpace(host)
+	isRGBW := detectTwinklyRGBW(ctx, host)
+	tokStr, tok8, err := twinklyLogin(ctx, host)
 	if err != nil {
 		return nil, nil, false, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("http://%s/xled/v1/led/layout/full", strings.TrimSpace(host)), nil)
+	// Keep session cache in sync so logging in here never leaves a stale token for RT streaming!
+	twMu.Lock()
+	twSessions[host] = &twinklySession{
+		tokenStr:  tokStr,
+		token8:    tok8,
+		expiresAt: time.Now().Add(3*time.Hour + 30*time.Minute),
+		rtActive:  false,
+		isRGBW:    isRGBW,
+	}
+	twMu.Unlock()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("http://%s/xled/v1/led/layout/full", host), nil)
 	if err != nil {
 		return nil, nil, false, err
 	}

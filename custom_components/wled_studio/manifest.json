@@ -1,7 +1,7 @@
 {
   "domain": "wled_studio",
   "name": "WLED Studio",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "documentation": "https://github.com/lycosasupositwar/wled-studio",
   "issue_tracker": "https://github.com/lycosasupositwar/wled-studio/issues",
   "codeowners": ["@lycosasupositwar"],

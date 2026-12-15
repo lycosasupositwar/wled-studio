@@ -2150,9 +2150,10 @@ func (s *Server) handleTwinklyProbe(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "missing host")
 		return
 	}
+	includeLayout := r.URL.Query().Get("layout") != "0"
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	info, err := protocol.TwinklyProbe(ctx, host, true)
+	info, err := protocol.TwinklyProbe(ctx, host, includeLayout)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
